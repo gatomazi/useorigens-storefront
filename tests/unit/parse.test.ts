@@ -100,6 +100,47 @@ describe("resolveCity", () => {
     expect(resolveCity(parsed, product("Votouro | Origem Localidade RS"))).toMatchObject({ ok: false, reason: "city-not-found" });
   });
 
+  describe("a municipality ADDED as a tag (the generic tags stay)", () => {
+    const GENERIC = "Camiseta Regional com Identidade";
+
+    test("given a custom art whose title is not a municipality, when the municipality is a later tag, then it binds as a locality of it", () => {
+      const name = "New Hope | Origem Personalizado RS";
+      const result = resolveCity(cityDesign(name), product(name, { tags: [GENERIC, "Nova Esperança do Sul"] }));
+      expect(result).toMatchObject({ ok: true, city: { name: "Nova Esperança do Sul", uf: "RS" }, localityLabel: "New Hope" });
+    });
+
+    test("given the municipality tag written without accents or case, when resolved, then it still binds", () => {
+      const name = "New Hope | Origem Personalizado RS";
+      expect(resolveCity(cityDesign(name), product(name, { tags: [GENERIC, "nova esperanca do sul"] }))).toMatchObject({ ok: true, city: { name: "Nova Esperança do Sul" } });
+    });
+
+    test("given only the generic tag, when resolved, then it is still not found (never invented as a city)", () => {
+      const name = "New Hope | Origem Personalizado RS";
+      expect(resolveCity(cityDesign(name), product(name, { tags: [GENERIC] }))).toMatchObject({ ok: false, reason: "city-not-found" });
+    });
+
+    test("given a tag that is a municipality of ANOTHER state, when resolved, then it does not count (Nova Esperança is in PR, the art says RS)", () => {
+      const name = "New Hope | Origem Personalizado RS";
+      expect(resolveCity(cityDesign(name), product(name, { tags: [GENERIC, "Nova Esperança"] }))).toMatchObject({ ok: false, reason: "city-not-found" });
+    });
+
+    test("given two municipality tags, when resolved, then the first one wins (the old first-tag rule is unchanged)", () => {
+      const name = "Praia Paraíso | Origem Localidade RS";
+      expect(resolveCity(cityDesign(name), product(name, { tags: ["Torres", "Nova Esperança do Sul"] }))).toMatchObject({ city: { name: "Torres" } });
+    });
+
+    test("given the Coordenadas of a place that is not a municipality, when the municipality is a tag, then it binds as a locality too", () => {
+      const name = "Enseada do Brito | Coordenadas SC";
+      const result = resolveCity(cityDesign(name), product(name, { tags: [GENERIC, "Palhoça"] }));
+      expect(result).toMatchObject({ ok: true, city: { name: "Palhoça", uf: "SC" }, localityLabel: "Enseada do Brito" });
+    });
+
+    test("given a family that is not Origem or Coordenadas, when it has a municipality tag, then the tag is not used", () => {
+      const name = "Feito em Tocantins";
+      expect(resolveCity(cityDesign(name), product(name, { tags: [GENERIC, "Palhoça"] }))).toMatchObject({ ok: false });
+    });
+  });
+
   test("given Pin products in the single store (scoped to the name's UF), when resolved, then city and DF administrative regions bind like any family", () => {
     const resolve = (name: string, uf: string) => resolveCity(cityDesign(name), product(name), [uf]);
     expect(resolve("Curitiba | Pin PR", "PR")).toMatchObject({ ok: true, city: { name: "Curitiba", uf: "PR" } });

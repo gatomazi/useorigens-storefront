@@ -45,6 +45,29 @@ describe("buildStoreIndex", () => {
     });
   });
 
+  test("given a custom art with the municipality ADDED as a tag, when indexed and ranked, then it is a locality of that city, never its primary art", () => {
+    const novaEsperancaDoSul = cityBySlug("RS", "nova-esperanca-do-sul")!;
+    const custom = product("New Hope | Origem Personalizado RS", { id: "4249742", tags: ["Camiseta Regional com Identidade", "Nova Esperança do Sul"] });
+    const base = product("Nova Esperança do Sul | Origem RS", { id: "4300000" });
+    const { bindings, excluded } = buildStoreIndex("use-sul", [custom, base], NOW);
+    expect(excluded).toHaveLength(0);
+    const ranked = rankBindings(bindings, ["use-sul", "use-norte", "use-centro"]);
+    expect(ranked.find((b) => b.inkProductId === "4249742")).toMatchObject({
+      cityId: novaEsperancaDoSul.id,
+      parentCityId: novaEsperancaDoSul.id,
+      localityLabel: "New Hope",
+      designVariant: "personalizado",
+      isPrimary: false,
+    });
+    expect(ranked.find((b) => b.inkProductId === "4300000")?.isPrimary).toBe(true);
+  });
+
+  test("given a custom art with only the generic tag, when indexed, then it stays excluded as before", () => {
+    const { bindings, excluded } = buildStoreIndex("use-sul", [product("New Hope | Origem Personalizado RS", { tags: ["Camiseta Regional com Identidade"] })], NOW);
+    expect(bindings).toHaveLength(0);
+    expect(excluded.map((e) => e.reason)).toEqual(["city-not-found"]);
+  });
+
   test("given a product price, when indexed, then INK's price is stored untouched", () => {
     const index = buildStoreIndex("use-sul", [product("Torres | Legado RS", { price: 109.9 })], NOW);
     expect(index.bindings[0].price).toBe(109.9);
