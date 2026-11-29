@@ -97,8 +97,14 @@ produtos que têm a mesma tag participante.
 tijucas, cidade-tijucas-sc, camiseta tijucas, camiseta santa catarina
 ```
 
-- **A 1ª tag tem de ser o nome da cidade.** O site lê `tags[0]` para achar a cidade do **Gentílico** e da **Origem Localidade**
-  (`resolveCity` em `src/lib/catalog/parse.ts`). Sem ela, o produto sai da página da cidade.
+- **A 1ª tag tem de ser o nome da cidade.** O site lê `tags[0]` para achar a cidade do **Gentílico** (`resolveCity` em
+  `src/lib/catalog/parse.ts`). Sem ela, o produto sai da página da cidade.
+- **Origem e Coordenadas de um lugar que não é município** (localidade, distrito, praia, **personalizada** como
+  `New Hope | Origem Personalizado RS`): o site procura o município em **qualquer** tag, a primeira que for exatamente um município da UF
+  do nome. Então basta **acrescentar** a tag com o nome do município (`Nova Esperança do Sul`), sem tirar `Camiseta Regional com
+  Identidade` nem as outras. O produto passa a ser um "lugar" do município: aparece em "Lugares de {cidade}", entra na busca pela cidade e
+  no conector (MCP) com `design_city` = a cidade. Sem tag de município (ou com município de **outra UF**), continua fora (`city-not-found`).
+  Título que já é município ("Reserva do Iguaçu | Origem Personalizada PR") não precisa de tag: vira versão da estampa da cidade.
 - **`cidade-<slug>-<uf>` é a tag do bump.** Leva a UF porque há cidades com o mesmo nome em estados diferentes.
 - **As duas últimas são as tags de SEO** que o dono quis manter. As demais tags antigas foram descartadas.
 - **DF:** cada região administrativa é um lugar (`cidade-taguatinga-df`, `cidade-ceilandia-df`…), e Brasília fica com `cidade-brasilia-df`.

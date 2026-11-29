@@ -122,15 +122,17 @@ export function resolveCity(
     return { ok: true, city: brasilia, localityLabel: parsed.title, ...(region ? { localityId: region.id } : {}) };
   }
 
-  if (parsed.family === "ponto-de-origem") {
-    // "Praia Paraíso | Origem Localidade RS" with tag "Torres": a locality inside Torres.
+  if (parsed.family === "ponto-de-origem" || parsed.family === "coordenadas") {
+    // "Praia Paraíso | Origem Localidade RS" with tag "Torres": a locality inside Torres. The same for a custom art whose title is not a
+    // municipality ("New Hope | Origem Personalizado RS" with the tag "Nova Esperança do Sul") and for the Coordenadas of a place.
     const stripped = parsed.title.replace(/^sou d[aeo]s?\s+/i, "");
-    if (stripped !== parsed.title) {
+    if (parsed.family === "ponto-de-origem" && stripped !== parsed.title) {
       const viaPrefix = uniqueCity(stripped, ufs);
       if (viaPrefix.ok) return viaPrefix;
     }
-    const tag = product.tags[0];
-    if (tag) {
+    // The municipality is the first tag that names exactly one municipality of the UF. Other tags ("Camiseta Regional com Identidade") are
+    // skipped, so the municipality can be ADDED to a product without removing the tags INK's collections may rely on.
+    for (const tag of product.tags) {
       const parent = uniqueCity(tag, ufs);
       if (parent.ok) return { ok: true, city: parent.city, localityLabel: parsed.title };
     }
