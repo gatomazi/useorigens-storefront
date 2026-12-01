@@ -42,7 +42,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T11. Documentação para a equipe** (R15)
   - How: `docs/personalizacao-editor.md` ganha "Pedido de estampa para bairro (só solicitação)": modelo, campos, a Campanha em duas metades apontando para ele; `docs/ink/painel-manual.md` ganha o passo da equipe (nome "<Bairro> | Origem Personalizado <UF>", tag com o município, conferir "Lugares de <cidade>" depois do sync).
   - Verify: leitura do texto contra o código; nenhum comando que use a API de produto da INK.
-- [ ] **T12. Verificação visual e PR B** (R11–R15, R17, entrega)
+- [x] **T12. Verificação visual e PR B** (R11–R15, R17, entrega)
   - How: com a chave ligada e desligada, enviar um pedido de teste do "Seu bairro" no ambiente local e ver a página de acompanhamento e a fila no painel; capturas desktop e celular; `gh pr create`.
   - Verify: capturas anexadas; `npm run typecheck`, `npm run lint` e `npx vitest run` sem falha nova; PR aberto.
 
