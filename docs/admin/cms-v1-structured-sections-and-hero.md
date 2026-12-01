@@ -23,7 +23,7 @@ Quarto modelo em **Componentes da home** e em **Componentes** das páginas: bloc
 - **Blocos** (`tiles`, de 2 a 12, na ordem da lista): nome (até 40), legenda opcional (até 80), imagem opcional da Mídia e destino. Os destinos são os mesmos de um botão (coleção pública da INK, hotpage/categoria publicada, caminho da própria região, seção da página, URL da loja Use) e passam pelas mesmas regras: loja e rotas só da região, página precisa estar publicada, coleção interna é recusada na publicação. Nada vem do catálogo, então um bloco nunca mostra preço ou contagem que possa ficar errado.
 - **Layout** (`grid`): colunas no desktop (2, 3 ou 4; no celular sempre 2), formato das imagens (retrato 4:5, quadrado, paisagem 4:3) e nome embaixo da imagem ou sobre ela (texto branco com degradê escuro).
 - **Sem imagem**, o bloco vira uma placa na cor da região com uma seta (serve para um "Ver tudo"). As imagens dos blocos são decorativas: o nome é o texto do link.
-- **Ao adicionar**: "Compre por peça" com dois blocos que existem em toda região (Camisetas → busca de estampas; Canecas e ecobags → Outros artigos), antes da campanha de fechamento. Pode haver várias grades.
+- **Ao adicionar**: "Compre por peça" com três blocos que existem em toda região (Camisetas → busca de estampas; Canecas → /canecas; Ecobags → /ecobags), antes da campanha de fechamento. Pode haver várias grades.
 - Erros de preenchimento aparecem em português no editor ("Bloco 2: escolha para onde ele leva."). Um bloco cujo destino não resolve na loja é omitido (nunca link morto); sem blocos, a seção some.
 
 ### Avaliações de clientes (`reviews`, `feature/avaliacoes-secao-painel`)

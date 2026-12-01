@@ -9,6 +9,10 @@ export const ARTICLE_KIND_LABELS: Record<ArticleKind, { singular: string; plural
   ecobag: { singular: "Ecobag", plural: "Ecobags" },
 };
 
+/** The public page of each kind: `/<region>/canecas`, `/<region>/ecobags`. One page per kind, never a shared one. */
+export const ARTICLE_KIND_PATHS: Record<ArticleKind, string> = { caneca: "canecas", ecobag: "ecobags" };
+export const articlePagePath = (region: string, kind: ArticleKind): string => `/${region}/${ARTICLE_KIND_PATHS[kind]}`;
+
 /** One Uma Penca product, reduced from its Google Merchant feed entry. Everything is exactly what the feed said. */
 export type UmaPencaArticle = {
   id: string;

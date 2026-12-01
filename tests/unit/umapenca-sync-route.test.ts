@@ -30,7 +30,8 @@ describe("POST /api/admin/umapenca-sync", () => {
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
     mocks.syncUmaPenca.mockResolvedValueOnce({ ok: true, changed: true, entryCount: 1, articleCount: 1, excluded: [] });
     await POST(call("secret"));
-    expect(mocks.revalidatePath).toHaveBeenCalledWith("/[region]/outros-artigos", "page");
+    expect(mocks.revalidatePath.mock.calls.map((c) => c[0])).toEqual(["/[region]/canecas", "/[region]/ecobags", "/[region]/outros-artigos"]);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/[region]/canecas", "page");
     mocks.syncUmaPenca.mockResolvedValueOnce({ ok: false, error: "feed answered HTTP 404" });
     expect((await POST(call("secret"))).status).toBe(502);
   });

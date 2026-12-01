@@ -74,6 +74,7 @@ export function Header({ region, headerActions }: { region: RegionSlug; headerAc
   // The "Estados" dropdown already leads to the home's state chooser ("Ver estados"): the home's own "Estados" link would say it twice (headerBarItems).
   const items = headerBarItems(navigation);
   const categories = navigation.categories;
+  const articles = navigation.articles;
   const others = navigation.regions;
   // Long lists read down the columns, never one endless column. Collections with descriptions take more room: two columns from five entries.
   const described = categories.some((c) => c.detail);
@@ -160,6 +161,32 @@ export function Header({ region, headerActions }: { region: RegionSlug; headerAc
                 ))}
               </ul>
             </HeaderDropdown>
+          )}
+          {/* "Artigos": a dropdown over the Uma Penca kinds the region has, one page each (Canecas, Ecobags). A region with a single kind has nothing to
+              choose from: it is a plain link, as the bar's own links are. */}
+          {articles.length > 1 && (
+            <HeaderDropdown className="relative">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 whitespace-nowrap py-1 text-[0.9375rem] font-semibold [&::-webkit-details-marker]:hidden" data-testid="header-articles">
+                {navigation.articlesLabel}
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <ul className="absolute left-0 top-full z-50 mt-1 min-w-52 border-2 border-ink bg-white py-1 text-ink">
+                {articles.map((a) => (
+                  <li key={a.href}>
+                    <Link href={a.href} className="flex min-h-11 items-center whitespace-nowrap px-4 text-[0.9375rem] font-semibold hover:bg-ink hover:text-white">
+                      {a.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </HeaderDropdown>
+          )}
+          {articles.length === 1 && (
+            <Link href={articles[0].href} className="link-line whitespace-nowrap py-1 text-[0.9375rem] font-semibold" data-testid="header-articles">
+              {articles[0].label}
+            </Link>
           )}
           {items.length > 0 && (
             <PriorityLinks className="flex h-11 min-w-0 flex-wrap items-center gap-x-6 overflow-hidden xl:gap-x-8">

@@ -222,7 +222,7 @@ function menuChanges(published: ScopeDoc, draft: ScopeDoc, nameOf: CollectionNam
   return out;
 }
 
-const BLOCK_NAME = { primaryBlock: "Comprar", categoriesBlock: "Categorias", statesBlock: "Estados da região", regionsBlock: "Outras regiões" } as const;
+const BLOCK_NAME = { primaryBlock: "Comprar", categoriesBlock: "Categorias", articlesBlock: "Artigos", statesBlock: "Estados da região", regionsBlock: "Outras regiões" } as const;
 const blockText = (b: NavBlockConfig | undefined) => (b ? `"${b.label}", posição ${b.order}, ${b.visible ? "visível" : "oculto"}` : "padrão");
 
 /** What changed in the region's menu configuration (blocks and known links). Pure. */
@@ -231,7 +231,7 @@ function navigationChanges(published: ScopeDoc, draft: ScopeDoc): Change[] {
   const after = draft.navigation;
   if (json(before) === json(after)) return [];
   const out: Change[] = [];
-  for (const key of ["primaryBlock", "categoriesBlock", "statesBlock", "regionsBlock"] as const) {
+  for (const key of ["primaryBlock", "categoriesBlock", "articlesBlock", "statesBlock", "regionsBlock"] as const) {
     if (json(before?.[key]) !== json(after?.[key])) out.push({ kind: "navigation", sectionId: `navigation:${key}`, text: `Navegação, bloco ${BLOCK_NAME[key]}: ${blockText(before?.[key])} → ${blockText(after?.[key])}` });
   }
   for (const destination of ["styles", "speech", "states"] as const) {

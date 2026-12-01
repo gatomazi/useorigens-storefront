@@ -29,10 +29,10 @@ function block(fd: FormReader, key: string, label: string, errors: string[]): Na
   return { label: text(fd, `${key}_label`), visible: checked(fd, `${key}_visible`), order: order(fd, `${key}_order`, label, errors) };
 }
 
-export const NAV_BLOCK_KEYS = { primaryBlock: "Bloco Comprar", categoriesBlock: "Bloco Categorias", statesBlock: "Bloco de estados", regionsBlock: "Bloco de outras regiões" } as const;
+export const NAV_BLOCK_KEYS = { primaryBlock: "Bloco Comprar", categoriesBlock: "Bloco Categorias", articlesBlock: "Bloco Artigos", statesBlock: "Bloco de estados", regionsBlock: "Bloco de outras regiões" } as const;
 
 /**
- * The navigation the editor submitted (always the full set: the four blocks and the known links). The "Personalize" link came after the others: a
+ * The navigation the editor submitted (always the full set: the five blocks and the known links). The "Personalize" link came after the others: a
  * form left open in a tab before it existed has no such row, and is read as before instead of failing on a field it never showed.
  */
 export function parseNavigationForm(fd: FormReader, scope: Scope): Parsed<NavigationConfig> {
@@ -40,6 +40,8 @@ export function parseNavigationForm(fd: FormReader, scope: Scope): Parsed<Naviga
   const config: NavigationConfig = {
     primaryBlock: block(fd, "primaryBlock", NAV_BLOCK_KEYS.primaryBlock, errors),
     categoriesBlock: block(fd, "categoriesBlock", NAV_BLOCK_KEYS.categoriesBlock, errors),
+    // A form drawn before this block existed (a tab left open across a deploy) does not have it: the block keeps its defaults, nothing fails.
+    ...(fd.get("articlesBlock_label") === null ? {} : { articlesBlock: block(fd, "articlesBlock", NAV_BLOCK_KEYS.articlesBlock, errors) }),
     statesBlock: block(fd, "statesBlock", NAV_BLOCK_KEYS.statesBlock, errors),
     regionsBlock: block(fd, "regionsBlock", NAV_BLOCK_KEYS.regionsBlock, errors),
     primaryLinks: NAV_DESTINATIONS.filter((destination) => destination !== "personalize" || fd.get(`link_${destination}_order`) !== null).map((destination): NavPrimaryLink => ({
@@ -57,7 +59,7 @@ export function parseNavigationForm(fd: FormReader, scope: Scope): Parsed<Naviga
 
 /** `navigation.statesBlock.label: a label of 1 to 40 characters` → something an editor can act on. */
 export function readableNavigationError(error: string): string {
-  const where = error.includes("primaryBlock") ? "Bloco Comprar" : error.includes("categoriesBlock") ? "Bloco Categorias" : error.includes("statesBlock") ? "Bloco de estados" : error.includes("regionsBlock") ? "Bloco de outras regiões" : error.includes("primaryLinks") ? "Link principal" : "Navegação";
+  const where = error.includes("primaryBlock") ? "Bloco Comprar" : error.includes("categoriesBlock") ? "Bloco Categorias" : error.includes("articlesBlock") ? "Bloco Artigos" : error.includes("statesBlock") ? "Bloco de estados" : error.includes("regionsBlock") ? "Bloco de outras regiões" : error.includes("primaryLinks") ? "Link principal" : "Navegação";
   if (error.includes(".label")) return `${where}: o rótulo precisa ter de 1 a 40 caracteres, sem quebra de linha.`;
   if (error.includes(".order")) return `${where}: a posição é um número inteiro de 0 a 999.`;
   return `${where}: ${error.replace(/^[^:]*:\s*/, "")}`;

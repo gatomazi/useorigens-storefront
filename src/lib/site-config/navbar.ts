@@ -44,7 +44,27 @@ export type NavbarSite = {
   categories: NavbarSiteLink[];
   bar: NavbarSiteLink[];
   blocks: { kind: NavBlockData["kind"]; label: string; items: NavbarSiteLink[] }[];
+  /**
+   * The "Artigos" dropdown (Canecas, Ecobags: one page each), only when the region has any and the menu shows it. A header that knows this field draws the
+   * dropdown and leaves these links out of `bar`; one that does not (the Worker before it learned it) keeps them where they are, as plain links of `bar`
+   * and of the phone menu's "primary" block: `normalizeSite` drops the WHOLE `site` for a block kind it does not know, so `blocks` never carries "articles".
+   */
+  articles?: { label: string; items: NavbarSiteLink[] };
 };
+
+const sameHref = (items: NavItemData[]): NavItemData[] => items.filter((item, i) => items.findIndex((o) => o.href === item.href) === i);
+
+/**
+ * The phone menu's blocks as the Worker's header knows them: the "articles" block (new) is folded into "Comprar" (`primary`) as plain links, or takes its
+ * place when "Comprar" is hidden, so an older header never sees a block kind it would refuse.
+ */
+export function workerBlocks(blocks: readonly NavBlockData[]): NavBlockData[] {
+  const articles = blocks.find((b) => b.kind === "articles");
+  if (!articles) return [...blocks];
+  const primary = blocks.find((b) => b.kind === "primary");
+  if (!primary) return blocks.map((b) => (b === articles ? { ...b, kind: "primary" as const } : b));
+  return blocks.filter((b) => b !== articles).map((b) => (b === primary ? { ...b, items: sameHref([...b.items, ...articles.items]) } : b));
+}
 
 export function publicNavbar(region: RegionSlug): NavbarConfig {
   const doc = readPublished().bundle.docs[region];
@@ -75,8 +95,9 @@ function siteNavbar(region: RegionSlug): NavbarSite {
     ...(navigation.states.length > 0 && hasStatesSection(doc) ? { statesMore: siteAddress(`${regionPath(region)}#estados`) } : {}),
     categoriesLabel: navigation.categoriesLabel,
     categories: navigation.categories.map(siteLink),
-    bar: headerBarItems(navigation).map(siteLink),
-    blocks: navigation.blocks.map((b) => ({ kind: b.kind, label: b.label, items: b.items.map(siteLink) })),
+    bar: sameHref([...headerBarItems(navigation), ...navigation.articles]).map(siteLink),
+    blocks: workerBlocks(navigation.blocks).map((b) => ({ kind: b.kind, label: b.label, items: b.items.map(siteLink) })),
+    ...(navigation.articles.length > 0 ? { articles: { label: navigation.articlesLabel, items: navigation.articles.map(siteLink) } } : {}),
   };
 }
 

@@ -66,7 +66,7 @@ import { mergeInkFaq, parseInkFaq, suggestedFor } from "@/lib/assistant/ink-faq"
 import { INK_FAQ_COPY, INK_FAQ_COPY_DATE } from "@/lib/assistant/ink-faq-copy";
 import { assistantReply, inkStoreBase } from "@/lib/assistant/sources";
 import type { AssistantReply } from "@/lib/assistant/engine";
-import { ARTICLE_KIND_LABELS, ARTICLE_KINDS } from "@/lib/umapenca/types";
+import { ARTICLE_KIND_LABELS, ARTICLE_KINDS, articlePagePath } from "@/lib/umapenca/types";
 import { isProductSort } from "@/lib/catalog/product-sort";
 
 /**
@@ -160,8 +160,8 @@ export async function addCollectionSection(fd: FormData) {
 }
 
 /**
- * A carousel of Uma Penca articles (canecas, ecobags from the synced feed): no INK collection involved. Its "Ver todos" points at the region's
- * own `/outros-artigos` page. The "Crie a sua" first card is set afterwards in the section editor (same as any carousel).
+ * A carousel of Uma Penca articles (canecas, ecobags from the synced feed): no INK collection involved. Its "Ver todos" points at the page of its
+ * kind (`/<region>/canecas`, `/<region>/ecobags`; with both kinds, at the first). The "Crie a sua" first card is set afterwards in the section editor (same as any carousel).
  */
 export async function addUmaPencaSection(fd: FormData) {
   const { scope } = await editScope(fd);
@@ -171,7 +171,7 @@ export async function addUmaPencaSection(fd: FormData) {
   const display = displayOf(fd);
   const limit = limitOf(fd, display, 8);
   const title = text(fd, "title") || (kinds.length === 1 ? ARTICLE_KIND_LABELS[kinds[0]].plural : "Outros artigos");
-  return run(fd, { type: "add-carousel", title, source: { kind: "umapenca", articleKinds: kinds, limit }, cta: { label: "Ver todos", dest: { kind: "route", path: `/${scope}/outros-artigos` } }, ...(display ? { display } : {}) }, "Seção da Uma Penca criada no rascunho.", "/admin/home", true);
+  return run(fd, { type: "add-carousel", title, source: { kind: "umapenca", articleKinds: kinds, limit }, cta: { label: "Ver todos", dest: { kind: "route", path: articlePagePath(scope, kinds[0]) } }, ...(display ? { display } : {}) }, "Seção da Uma Penca criada no rascunho.", "/admin/home", true);
 }
 
 /** The order a drag in the sections list ended with (JSON list of section ids); the op checks it is the same sections with the fixed ones in place. */

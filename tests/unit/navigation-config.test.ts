@@ -339,6 +339,7 @@ describe("editing: draft operations, forms and the publish screen's list of chan
     form({
       primaryBlock_label: "Comprar", primaryBlock_visible: "on", primaryBlock_order: "10",
       categoriesBlock_label: "Categorias", categoriesBlock_visible: "on", categoriesBlock_order: "15",
+      articlesBlock_label: "Artigos", articlesBlock_visible: "on", articlesBlock_order: "17",
       statesBlock_label: "Estados do Sul", statesBlock_visible: "on", statesBlock_order: "20",
       regionsBlock_label: "Explorar outras regiões", regionsBlock_visible: "on", regionsBlock_order: "30",
       link_styles_label: "Estilos", link_styles_visible: "on", link_styles_order: "10",

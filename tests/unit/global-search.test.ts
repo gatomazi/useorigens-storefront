@@ -78,10 +78,10 @@ function index(opts: { pages?: ScopeDoc["pages"]; collections?: CollectionRecord
   const regions = opts.regions ?? ["sul", "centro-oeste"];
   const map = new Map<RegionSlug, ReturnType<typeof prepareGlobalDocs>>();
   if (regions.includes("sul")) {
-    map.set("sul", prepareGlobalDocs(buildGlobalDocs({ region: "sul", catalog: sulCatalog, garmentIndex, doc: sulDoc(opts.pages ?? []), collections: opts.collections ?? [], umaPencaArticles: 0 })));
+    map.set("sul", prepareGlobalDocs(buildGlobalDocs({ region: "sul", catalog: sulCatalog, garmentIndex, doc: sulDoc(opts.pages ?? []), collections: opts.collections ?? [], umaPencaKinds: [] })));
   }
   if (regions.includes("centro-oeste")) {
-    map.set("centro-oeste", prepareGlobalDocs(buildGlobalDocs({ region: "centro-oeste", catalog: coCatalog, garmentIndex, collections: [], umaPencaArticles: 0 })));
+    map.set("centro-oeste", prepareGlobalDocs(buildGlobalDocs({ region: "centro-oeste", catalog: coCatalog, garmentIndex, collections: [], umaPencaKinds: [] })));
   }
   return map;
 }
@@ -148,7 +148,7 @@ describe("global search: designs", () => {
 
   test("a design without a verified purchase URL is not indexed", () => {
     const bad = { ...binding(BAGE.id, "legado", null), storeProductUrl: "https://evil.example/x" } as CityDesignBinding;
-    const docs = buildGlobalDocs({ region: "sul", catalog: catalogOf({ [BAGE.id]: [entry(bad)] }), garmentIndex, collections: [], umaPencaArticles: 0 });
+    const docs = buildGlobalDocs({ region: "sul", catalog: catalogOf({ [BAGE.id]: [entry(bad)] }), garmentIndex, collections: [], umaPencaKinds: [] });
     expect(docs.some((d) => d.kind === "design")).toBe(false);
   });
 
@@ -170,7 +170,7 @@ describe("global search: editorial", () => {
     const tile = { id: "w2", title: "Semana 2", dest: { kind: "collection-page" as const, store, collectionId: 7 }, opensAt: "2026-11-09" };
     const strip = { ...structuredClone(seed.docs.sul.home!.sections[1]), id: "custom-cp", template: "image-grid" as const, variant: "checkpoints" as const, active: true, tiles: [tile], sealCollections: true as const };
     const doc = { ...sulDoc([]), home: { sections: [...seed.docs.sul.home!.sections, strip] } } as ScopeDoc;
-    const docsOn = (today: string) => buildGlobalDocs({ region: "sul", catalog: sulCatalog, garmentIndex, doc, collections: [collection(7, "Black Week 02", true)], umaPencaArticles: 0, today });
+    const docsOn = (today: string) => buildGlobalDocs({ region: "sul", catalog: sulCatalog, garmentIndex, doc, collections: [collection(7, "Black Week 02", true)], umaPencaKinds: [], today });
     expect(docsOn("2026-11-08").some((d) => d.key === "col:7")).toBe(false);
     expect(docsOn("2026-11-09").some((d) => d.key === "col:7")).toBe(true);
   });
@@ -182,14 +182,14 @@ describe("global search: editorial", () => {
   });
 
   test("the same theme as a home carousel and an INK collection is one result, the storefront one", () => {
-    const docs = buildGlobalDocs({ region: "sul", catalog: sulCatalog, garmentIndex, doc: sulDoc([]), collections: [collection(1, "Da Nossa Terra", true)], carouselItems: () => 3, umaPencaArticles: 0 });
+    const docs = buildGlobalDocs({ region: "sul", catalog: sulCatalog, garmentIndex, doc: sulDoc([]), collections: [collection(1, "Da Nossa Terra", true)], carouselItems: () => 3, umaPencaKinds: [] });
     const terra = docs.filter((d) => d.title.toLowerCase() === "da nossa terra");
     expect(terra).toHaveLength(1);
     expect(terra[0].href).toMatch(/^\/sul#/);
   });
 
   test("a home carousel that renders nothing is not a result (no dead anchor)", () => {
-    const docs = buildGlobalDocs({ region: "sul", catalog: sulCatalog, garmentIndex, doc: sulDoc([]), collections: [], carouselItems: () => 0, umaPencaArticles: 0 });
+    const docs = buildGlobalDocs({ region: "sul", catalog: sulCatalog, garmentIndex, doc: sulDoc([]), collections: [], carouselItems: () => 0, umaPencaKinds: [] });
     expect(docs.some((d) => d.key.startsWith("theme:"))).toBe(false);
   });
 });
@@ -260,7 +260,7 @@ describe("global search: merchandise designs", () => {
     merch("4", "Paranaense | Essência", null),
     merch("5", "Catarinense | Essência", null),
   ];
-  const idx = () => new Map([["sul" as RegionSlug, prepareGlobalDocs([...buildGlobalDocs({ region: "sul", catalog: { ...catalogOf({}), merch: () => products } as unknown as Catalog, garmentIndex, collections: [], umaPencaArticles: 0 })])]]);
+  const idx = () => new Map([["sul" as RegionSlug, prepareGlobalDocs([...buildGlobalDocs({ region: "sul", catalog: { ...catalogOf({}), merch: () => products } as unknown as Catalog, garmentIndex, collections: [], umaPencaKinds: [] })])]]);
 
   test("the pieces of one product_cluster_id are ONE result, titled by the base piece, every piece's name still searchable", () => {
     const r = searchGlobal(idx(), "sul", "mate bom demais");
@@ -273,7 +273,7 @@ describe("global search: merchandise designs", () => {
   test("with the city designs switched off, the other designs stay (with their thumbnail); one with a piece in \"Seu Lugar\" goes", () => {
     const cityCollection = cityCollectionIds([{ ...collection(1, "Seu Lugar", true), matchedCount: 1, allMemberIds: ["3"] } as CollectionRecord, { ...collection(2, "Natal", true), matchedCount: 1, allMemberIds: ["4"] } as CollectionRecord]);
     expect([...cityCollection]).toEqual(["3"]);
-    const docs = buildGlobalDocs({ region: "sul", catalog: { ...sulCatalog, merch: () => products } as unknown as Catalog, garmentIndex, collections: [], umaPencaArticles: 0, cityCollection });
+    const docs = buildGlobalDocs({ region: "sul", catalog: { ...sulCatalog, merch: () => products } as unknown as Catalog, garmentIndex, collections: [], umaPencaKinds: [], cityCollection });
     const off = new Map([["sul" as RegionSlug, prepareGlobalDocs(docs)]]);
     expect(searchGlobal(off, "sul", "essência", true).groups.flatMap((g) => g.items)).toEqual(
       expect.arrayContaining([expect.objectContaining({ kind: "design", title: "Paranaense | Essência", image: "https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/m4.jpg" })]),
@@ -299,7 +299,7 @@ describe("global search: the city's caneca (Uma Penca)", () => {
   });
   const idx = (hideCityDesigns = false) => {
     const docs = buildGlobalDocs({
-      region: "sul", catalog: sulCatalog, garmentIndex, doc: sulDoc([]), collections: [], umaPencaArticles: 2,
+      region: "sul", catalog: sulCatalog, garmentIndex, doc: sulDoc([]), collections: [], umaPencaKinds: ["caneca"],
       umaPencaCityArticles: [caneca("1", "Caneca Lá de Bagé | RS", "RS"), caneca("2", "Caneca Lá de Tijucas", "SC")],
     });
     return { search: (q: string) => searchGlobal(new Map([["sul", prepareGlobalDocs(docs)]]), "sul", q, hideCityDesigns) };
@@ -332,7 +332,7 @@ describe("global search: personalization models", () => {
     pageMockup: { assetId: "img-ok", alt: "", decorative: false }, ...over,
   });
   const docs = (customizers: Customizer[], withMedia = true) =>
-    buildGlobalDocs({ region: "sul", catalog: sulCatalog, garmentIndex, doc: { ...sulDoc([]), customizers }, collections: [], umaPencaArticles: 0, ...(withMedia ? { media } : {}) });
+    buildGlobalDocs({ region: "sul", catalog: sulCatalog, garmentIndex, doc: { ...sulDoc([]), customizers }, collections: [], umaPencaKinds: [], ...(withMedia ? { media } : {}) });
   const keys = (list: GlobalDoc[]) => list.filter((d) => d.key.startsWith("cz")).map((d) => d.key);
 
   test("finds the shirt models the personalization page lists, with or without the art editor, and the caneca, which has its own page", () => {
@@ -352,5 +352,21 @@ describe("global search: personalization models", () => {
       model({ id: "fine" }),
     ]);
     expect(keys(list)).toEqual(["cz:fine"]);
+  });
+});
+
+describe("global search: the pages of the Uma Penca kinds", () => {
+  const docs = (kinds: ("caneca" | "ecobag")[]) => new Map([["sul" as RegionSlug, prepareGlobalDocs(buildGlobalDocs({ region: "sul", catalog: sulCatalog, garmentIndex, doc: sulDoc([]), collections: [], umaPencaKinds: kinds }))]]);
+
+  test("each kind the region has is a page of its own (/sul/canecas, /sul/ecobags); typing either word, or the old name, finds them", () => {
+    const idx = docs(["caneca", "ecobag"]);
+    expect(searchGlobal(idx, "sul", "ecobag").groups.flatMap((g) => g.items).filter((i) => i.kind === "page")).toMatchObject([{ title: "Ecobags", href: "/sul/ecobags", tag: "Página" }]);
+    expect(searchGlobal(idx, "sul", "canecas").groups.flatMap((g) => g.items).filter((i) => i.kind === "page").map((i) => i.href)).toEqual(["/sul/canecas"]);
+    expect(searchGlobal(idx, "sul", "outros artigos").groups.flatMap((g) => g.items).filter((i) => i.kind === "page").map((i) => i.href).sort()).toEqual(["/sul/canecas", "/sul/ecobags"]);
+  });
+
+  test("a kind the region does not have is not a result: no link to a 404", () => {
+    expect(searchGlobal(docs(["caneca"]), "sul", "ecobag").groups.flatMap((g) => g.items).filter((i) => i.href === "/sul/ecobags")).toEqual([]);
+    expect(searchGlobal(docs([]), "sul", "caneca").groups.flatMap((g) => g.items).filter((i) => i.kind === "page")).toEqual([]);
   });
 });

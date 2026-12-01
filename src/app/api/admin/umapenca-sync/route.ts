@@ -5,6 +5,7 @@
 //
 // POST only, Bearer ADMIN_SYNC_TOKEN (unset => 503, never open). No body.
 import { revalidatePath } from "next/cache";
+import { ARTICLE_KIND_PATHS } from "@/lib/umapenca/types";
 import { adminSyncToken } from "@/lib/config/env";
 import { isBearerAuthorized } from "@/lib/config/bearer";
 import { syncUmaPenca } from "@/lib/umapenca/sync";
@@ -18,6 +19,9 @@ export async function POST(request: Request) {
 
   const result = await syncUmaPenca();
   if (!result.ok) return Response.json(result, { status: 502 });
-  if (result.changed) revalidatePath("/[region]/outros-artigos", "page");
+  if (result.changed) {
+    // One page per kind, and the old shared address that redirects to the first of them.
+    for (const segment of [...Object.values(ARTICLE_KIND_PATHS), "outros-artigos"]) revalidatePath(`/[region]/${segment}`, "page");
+  }
   return Response.json(result);
 }

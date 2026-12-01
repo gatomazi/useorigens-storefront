@@ -18,7 +18,7 @@ export type ListableModel = { model: Customizer; ref: MediaRef; info: PublishedB
  * The shirt models of the personalization page: the region's PUBLISHED, active ones, with the art editor (the surname, the plate…) or as a plain
  * request (a neighbourhood, a legend), in the CMS order. Pure; the page, its cards and the site search all read this list, so they never disagree.
  * Same rules as the "Crie a sua" cards (src/lib/umapenca/customizer-cards.ts): a model without a mockup, whose image is not in the bundle, or of
- * another region is left out — never a broken card. Uma Penca models (canecas, ecobags) stay on "Outros artigos".
+ * another region is left out — never a broken card. Uma Penca models (canecas, ecobags) are not here.
  */
 export function listablePersonalizationModels(doc: ScopeDoc | undefined, media: PublishedBundle["media"], region: RegionSlug): ListableModel[] {
   if (!doc || doc.scope !== region) return [];

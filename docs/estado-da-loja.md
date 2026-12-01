@@ -58,7 +58,8 @@ As três regiões respondem 200 e estão no sitemap. Na verificação de produç
 | `/sul/meus-lugares` | Favoritos, guardados no navegador | 200 |
 | `/sul/privacidade` | Política de privacidade | 200 |
 | `/sul/personalizar/<slug>` | Pedido de camiseta personalizada (modelos do CMS) | [código] |
-| `/sul/outros-artigos` | Canecas e ecobags da Uma Penca | [código]; dá 404 sem o feed configurado |
+| `/sul/canecas`, `/sul/ecobags` | Canecas e ecobags da Uma Penca, uma página por tipo (o menu "Artigos" leva a elas) | [código]; dá 404 sem artigo do tipo na região |
+| `/sul/outros-artigos` | Endereço antigo da página única: redireciona (307) para a primeira página de tipo que a região tem | [código] |
 | `/robots.txt`, `/sitemap.xml` | SEO | 200 |
 | `/admin` | CMS, com login pelo Railway (e e-mail + senha de reserva) | [código] |
 
@@ -166,7 +167,7 @@ O proxy não passa pelas rotas `/api`, então elas não têm a trava de catálog
 
 - **`robots.txt`:** permite tudo e aponta o sitemap. As páginas privadas usam `noindex`.
 - **O sitemap inclui** home, privacidade, estados com produto, cidades e RAs cobertas com suas famílias, e páginas do CMS marcadas como indexáveis.
-- **Ficam fora do sitemap:** `/busca`, `/personalizar`, `/meus-lugares`, `/outros-artigos` e as páginas de coleção automáticas.
+- **Ficam fora do sitemap:** `/busca`, `/personalizar`, `/meus-lugares`, `/outros-artigos`, `/canecas`, `/ecobags` e as páginas de coleção automáticas.
 - **Por página:** canonical próprio, Open Graph com foto de produto real e JSON-LD `BreadcrumbList`. A home tem JSON-LD `WebSite` e `Organization`. Não há JSON-LD de `Product`.
 - **Host não canônico** recebe `X-Robots-Tag: noindex`. Enquanto o catálogo não carregou, o site responde 503 com `noindex`.
 
@@ -346,7 +347,7 @@ O proxy não passa pelas rotas `/api`, então elas não têm a trava de catálog
 - **Comprar minha lista:** o id da sessão é assinado com HMAC (`LIST_SESSION_SECRET`) e não fica guardado. A sessão dura 1 h.
 - **Cupons:** vêm do CMS, não da INK. "Copiar" só copia o código; o cupom é aplicado na INK.
 - **Recomendações:** índice construído a partir dos snapshots e do CMS publicado (`recommendations-index.json`). Na loja única, é refeito ao fim de cada sync (cron das 03:30 e botão do painel). Se a validação recusar, a lista anterior continua.
-- **Uma Penca:** feed XML de canecas e ecobags (`UMAPENCA_FEED_URL`), que alimenta `/outros-artigos` e o carrossel da home; os cards levam para umapenca.com.
+- **Uma Penca:** feed XML de canecas e ecobags (`UMAPENCA_FEED_URL`), que alimenta `/canecas`, `/ecobags` e o carrossel da home; os cards levam para umapenca.com.
 - **Pódio:** ranking de vendas a partir dos pedidos pagos da INK, sem dados pessoais. Desliga por região no painel (Home · Seções → O Pódio,
   depois Publicar), o que tira a exibição e para o cálculo diário daquela região; `PODIO_PUBLIC=off` desliga em todas.
 - **Personalização:**
