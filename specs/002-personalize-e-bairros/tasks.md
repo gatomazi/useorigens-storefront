@@ -18,7 +18,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T4. Destino `personalize` no menu** (R8, R9)
   - How: `NAV_DESTINATIONS` ganha `personalize` e `NAV_DESTINATION_LABEL` o nome "Personalize"; `NavigationInput.personalizeHref?` faz `navData` acrescentar o link depois dos da home; sem `personalizeHref`, sem link.
   - Verify: `navigation-config.test.ts` (rótulo, ordem e `visible` editáveis; sem `personalizeHref` não aparece; documento publicado antigo com 3 links continua válido).
-- [ ] **T5. O menu sabe quando a página tem cards e o editor mostra o link** (R9, R10)
+- [x] **T5. O menu sabe quando a página tem cards e o editor mostra o link** (R9, R10)
   - How: `regionChrome` calcula `personalizeHref` com `personalizationCards(doc, media, region).length > 0` do pacote publicado; `NavigationEditor.tsx` (estado inicial e `toConfig`), `navegacao/page.tsx` e `aparencia/page.tsx` passam o mesmo dado; `siteNavbar` não muda.
   - Verify: `navbar.test.ts` com caso novo (o link chega a `bar` e `blocks` com endereço completo; sem cards, não chega); `header-links.test.ts` sem regressão.
 - [ ] **T6. Verificação visual e PR A** (R16, entrega)

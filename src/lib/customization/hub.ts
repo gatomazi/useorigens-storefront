@@ -47,3 +47,20 @@ export function personalizationCards(doc: ScopeDoc | undefined, media: Published
     image: { src: info.src, width: info.width, height: info.height, ...(info.variants ? { variants: info.variants } : {}), alt: ref.decorative ? "" : ref.alt || model.name },
   }));
 }
+
+/**
+ * The address the menu's "Personalize" link leads to, for a PUBLISHED region document: present only while the page has a card to show, so the menu
+ * never leads to an empty page (that page answers 404 without cards).
+ */
+export function personalizeLinkOf(doc: ScopeDoc | undefined, media: PublishedBundle["media"], region: RegionSlug): { personalizeHref: string } | Record<string, never> {
+  return listablePersonalizationModels(doc, media, region).length > 0 ? { personalizeHref: personalizationHubHref(region) } : {};
+}
+
+/**
+ * The same for a DRAFT (the panel's menu preview): a model's image may not be published yet, so only the models count. The storefront decides again
+ * with the published images (`personalizeLinkOf`).
+ */
+export function draftPersonalizeLinkOf(doc: ScopeDoc | undefined, region: RegionSlug): { personalizeHref: string } | Record<string, never> {
+  const any = doc?.scope === region && (doc.customizers ?? []).some((m) => m.active && m.pageMockup && !isUmaPencaSource(m.source));
+  return any ? { personalizeHref: personalizationHubHref(region) } : {};
+}

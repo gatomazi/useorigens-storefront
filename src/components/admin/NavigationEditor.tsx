@@ -113,11 +113,11 @@ export function NavigationEditor({ region, config, data, colors, readOnly, actio
 
         <section className="a-card p-5" aria-labelledby="nav-links">
           <h2 id="nav-links" className="a-h2">Links do bloco Comprar</h2>
-          <p className="a-muted mt-1 max-w-3xl text-[0.9375rem]">Só destinos conhecidos: cada um leva à seção correspondente da home da região. Se a home não tem a seção, o link não aparece (nunca um link morto).</p>
+          <p className="a-muted mt-1 max-w-3xl text-[0.9375rem]">Só destinos conhecidos: cada um leva à seção correspondente da home da região, e “Personalize” leva à página das estampas personalizáveis. Se a home não tem a seção, ou a página não tem nenhuma estampa para mostrar, o link não aparece (nunca um link morto).</p>
           <div className="mt-4 space-y-5">
             {NAV_DESTINATIONS.map((d) => (
               <fieldset key={d} className="border-t border-black/15 pt-4 first:border-t-0 first:pt-0">
-                <legend className="text-[1rem] font-extrabold">{NAV_DESTINATION_LABEL[d]}{!offered.has(d) && <span className="a-badge ml-2">a home não tem esta seção</span>}</legend>
+                <legend className="text-[1rem] font-extrabold">{NAV_DESTINATION_LABEL[d]}{!offered.has(d) && <span className="a-badge ml-2">{d === "personalize" ? "ainda não há estampas personalizáveis" : "a home não tem esta seção"}</span>}</legend>
                 {fields(`link_${d}`, state.links[d], (p) => setLink(d, p), NAV_DESTINATION_LABEL[d])}
               </fieldset>
             ))}
