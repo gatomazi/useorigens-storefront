@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export type EditableField = { key?: string; label: string; placeholder?: string; helperText?: string; required: boolean; maxLength: number; defaultValue?: string };
+export type EditableField = { key?: string; type?: "text" | "city"; label: string; placeholder?: string; helperText?: string; required: boolean; maxLength: number; defaultValue?: string };
 
 /**
  * The model's text fields as editable rows (add, remove, reorder). The list travels to the server as JSON in one hidden input; the server parses it
@@ -20,9 +20,9 @@ export function CustomFieldsEditor({ initial, max = 10 }: { initial: EditableFie
   });
   return (
     <fieldset className="space-y-4">
-      <legend className="a-h2 mb-3">Campos de texto</legend>
+      <legend className="a-h2 mb-3">Campos do formulário</legend>
       <input type="hidden" name="fields_json" value={JSON.stringify(rows)} />
-      <p className="a-muted text-[0.875rem]">Até {max} campos. Cidade, localidade, legenda, nome… o que o modelo pedir. Rótulo, ajuda, exemplo, valor inicial, obrigatoriedade e limite de caracteres são dados do modelo.</p>
+      <p className="a-muted text-[0.875rem]">Até {max} campos. Nome, bairro, legenda… o que o modelo pedir. O tipo “Cidade” faz o cliente escolher o estado e a cidade numa lista do IBGE (a resposta chega à equipe como “Cidade (UF)”, sem erro de escrita). Rótulo, ajuda, exemplo, valor inicial, obrigatoriedade e limite de caracteres são dados do modelo.</p>
       <ol className="space-y-4">
         {rows.map((r, i) => (
           <li key={i} className="border border-black/20 bg-white p-3" data-testid={`field-row-${i}`}>
@@ -35,10 +35,21 @@ export function CustomFieldsEditor({ initial, max = 10 }: { initial: EditableFie
               </div>
             </div>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <div className="md:col-span-2">
+                <label className="a-label" htmlFor={`f-type-${i}`}>Tipo</label>
+                <select id={`f-type-${i}`} className="a-select" value={r.type ?? "text"} onChange={(e) => set(i, e.target.value === "city" ? { type: "city", maxLength: 60, placeholder: undefined, defaultValue: undefined } : { type: "text", maxLength: 30 })}>
+                  <option value="text">Texto livre</option>
+                  <option value="city">Cidade (lista do IBGE)</option>
+                </select>
+              </div>
               <div><label className="a-label" htmlFor={`f-label-${i}`}>Rótulo (o que o cliente vê)</label><input id={`f-label-${i}`} className="a-input" value={r.label} maxLength={60} onChange={(e) => set(i, { label: e.target.value })} /></div>
-              <div><label className="a-label" htmlFor={`f-max-${i}`}>Máximo de caracteres</label><input id={`f-max-${i}`} type="number" min={1} max={200} className="a-input" value={r.maxLength} onChange={(e) => set(i, { maxLength: Number(e.target.value) || 30 })} /></div>
-              <div><label className="a-label" htmlFor={`f-ph-${i}`}>Exemplo (placeholder)</label><input id={`f-ph-${i}`} className="a-input" value={r.placeholder ?? ""} maxLength={80} onChange={(e) => set(i, { placeholder: e.target.value })} /></div>
-              <div><label className="a-label" htmlFor={`f-def-${i}`}>Valor inicial (opcional)</label><input id={`f-def-${i}`} className="a-input" value={r.defaultValue ?? ""} maxLength={120} onChange={(e) => set(i, { defaultValue: e.target.value })} /></div>
+              {(r.type ?? "text") === "text" && (
+                <>
+                  <div><label className="a-label" htmlFor={`f-max-${i}`}>Máximo de caracteres</label><input id={`f-max-${i}`} type="number" min={1} max={200} className="a-input" value={r.maxLength} onChange={(e) => set(i, { maxLength: Number(e.target.value) || 30 })} /></div>
+                  <div><label className="a-label" htmlFor={`f-ph-${i}`}>Exemplo (placeholder)</label><input id={`f-ph-${i}`} className="a-input" value={r.placeholder ?? ""} maxLength={80} onChange={(e) => set(i, { placeholder: e.target.value })} /></div>
+                  <div><label className="a-label" htmlFor={`f-def-${i}`}>Valor inicial (opcional)</label><input id={`f-def-${i}`} className="a-input" value={r.defaultValue ?? ""} maxLength={120} onChange={(e) => set(i, { defaultValue: e.target.value })} /></div>
+                </>
+              )}
               <div className="md:col-span-2"><label className="a-label" htmlFor={`f-help-${i}`}>Texto de ajuda (opcional)</label><input id={`f-help-${i}`} className="a-input" value={r.helperText ?? ""} maxLength={200} onChange={(e) => set(i, { helperText: e.target.value })} /></div>
               <label className="flex items-center gap-2 font-bold"><input type="checkbox" checked={r.required} onChange={(e) => set(i, { required: e.target.checked })} /> Obrigatório</label>
             </div>

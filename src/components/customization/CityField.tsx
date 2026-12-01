@@ -11,7 +11,7 @@ type Option = { key: string; label: string };
  * the text and the options; picking sends the option, leaving the field lets the parent accept a full name typed without picking.
  */
 function Combobox({ id, label, tip, query, onType, options, onPick, onLeave, listLabel, empty, openWhenEmpty = false, picked, disabled, placeholder, invalid, describedBy }: {
-  id: string; label: string; tip?: ReactNode; query: string; onType: (text: string) => void; options: Option[]; onPick: (key: string) => void; onLeave: () => void;
+  id: string; label: ReactNode; tip?: ReactNode; query: string; onType: (text: string) => void; options: Option[]; onPick: (key: string) => void; onLeave: () => void;
   listLabel: string; empty: ReactNode; openWhenEmpty?: boolean; picked: boolean; disabled?: boolean; placeholder: string; invalid?: boolean; describedBy?: string;
 }) {
   const listId = useId();
@@ -72,7 +72,7 @@ function Combobox({ id, label, tip, query, onType, options, onPick, onLeave, lis
  * and exists only once a city of the list is picked; a full state or city name typed without picking counts when its field is left. The city
  * list (IBGE, ~50 KB) loads only where this field is shown.
  */
-export function CityField({ id, label, tip, value, onChange, error, describedBy }: { id: string; label: string; tip?: ReactNode; value: string; onChange: (value: string) => void; error?: string; describedBy: string }) {
+export function CityField({ id, label, tip, value, onChange, error, describedBy }: { id: string; label: ReactNode; tip?: ReactNode; value: string; onChange: (value: string) => void; error?: string; describedBy: string }) {
   const picked = parseCityValue(value);
   const [uf, setUf] = useState(picked?.uf ?? "");
   const [ufQuery, setUfQuery] = useState(picked ? ufLabel(picked.uf) : "");

@@ -82,3 +82,26 @@ describe("model editor form", () => {
     expect(fieldKeyOf("x".repeat(80)).length).toBeLessThanOrEqual(30);
   });
 });
+
+describe("model editor form: the type of a field", () => {
+  const fields = (rows: unknown) => parse({ fields_json: JSON.stringify(rows) });
+
+  test("given a city field and a text field, when parsed, then the city keeps a fixed room and drops the example and the starting value", () => {
+    const { patch, errors } = fields([
+      { label: "Cidade", type: "city", required: true, maxLength: 5, placeholder: "Santiago", defaultValue: "Santiago/RS", helperText: " Escolha na lista " },
+      { label: "Bairro", type: "text", required: true, maxLength: 40, placeholder: "Scharlau" },
+      { label: "Legenda", required: false, maxLength: 20 }, // a row from before the type existed
+    ]);
+    expect(errors).toEqual([]);
+    expect(patch.fields).toEqual([
+      { key: "cidade", label: "Cidade", type: "city", required: true, maxLength: 60, position: 1, helperText: "Escolha na lista" },
+      { key: "bairro", label: "Bairro", type: "text", required: true, maxLength: 40, position: 2, placeholder: "Scharlau" },
+      { key: "legenda", label: "Legenda", type: "text", required: false, maxLength: 20, position: 3 },
+    ]);
+    expect(validateCustomizer({ ...current, fields: patch.fields! } as Customizer, "sul").ok).toBe(true);
+  });
+
+  test("given an unknown type, when parsed, then the field is read as plain text (nothing the editor did not offer reaches the document)", () => {
+    expect(fields([{ label: "X", type: "number", required: false, maxLength: 10 }]).patch.fields).toEqual([expect.objectContaining({ type: "text" })]);
+  });
+});

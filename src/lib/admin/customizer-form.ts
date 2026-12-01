@@ -163,6 +163,8 @@ export function parseCustomizerForm(f: Fields, current: Customizer, region: { st
         for (let n = 2; seen.has(key); n++) key = `${key.slice(0, 26)}_${n}`;
         seen.add(key);
         const text = (name: string) => (typeof r[name] === "string" && (r[name] as string).trim() ? (r[name] as string).trim() : undefined);
+        // A city is picked from IBGE's list: a fixed room for "Nome/UF", and no example or starting value to type over.
+        if (r.type === "city") return { key, label, type: "city", required: r.required === true, maxLength: 60, position: i + 1, ...(text("helperText") ? { helperText: text("helperText") } : {}) };
         const maxLength = Number.isInteger(r.maxLength) ? (r.maxLength as number) : 30;
         return { key, label, type: "text", required: r.required === true, maxLength, position: i + 1, ...(text("placeholder") ? { placeholder: text("placeholder") } : {}), ...(text("helperText") ? { helperText: text("helperText") } : {}), ...(text("defaultValue") ? { defaultValue: text("defaultValue") } : {}) };
       });

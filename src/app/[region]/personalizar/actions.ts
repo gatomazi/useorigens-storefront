@@ -6,6 +6,7 @@ import { CONTACT_NOTICE_VERSION, maskedChannels, validateContact, type ContactIn
 import { expiryFrom, hashToken, IDEMPOTENCY_KEY, retentionDays, shortRef, tokenFor, TOKEN_SHAPE } from "@/lib/customization/requests";
 import { requestSecret, requestStoreOrNull } from "@/lib/customization/server";
 import { snapshotOf, summaryOf, validateSubmission, type FieldError, type SummaryLine } from "@/lib/customization/validate";
+import { brazilCityExists } from "@/lib/geo/brazil-cities-server";
 import { publishedFor } from "@/lib/pages/public";
 import { liveCustomizer } from "@/lib/site-config/pages";
 import { artworkFields, fieldDisplay } from "@/lib/customization/artwork";
@@ -39,7 +40,7 @@ export async function submitCustomizationAction(input: { region: string; slug: s
   const store = requestStoreOrNull();
   const secret = requestSecret();
   if (!store || !secret) return fail("O envio de solicitações não está disponível neste ambiente.");
-  const checked = validateSubmission(model.studioArts?.length ? { ...model, fields: [], lineGroup: undefined } : model, { fields: input.fields, lines: input.lines });
+  const checked = validateSubmission(model.studioArts?.length ? { ...model, fields: [], lineGroup: undefined } : model, { fields: input.fields, lines: input.lines }, { cityExists: brazilCityExists });
   const contact = validateContact(input.contact && typeof input.contact === "object" ? input.contact : {});
   const errors = [...(checked.ok ? [] : checked.errors), ...(contact.ok ? [] : contact.errors)];
   if (!checked.ok || !contact.ok) return fail("Confira os campos destacados.", errors);

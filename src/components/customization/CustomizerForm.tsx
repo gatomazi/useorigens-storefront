@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { initialValues, lineLabelOf, normalizeValue, orderedFields, validateSubmission, type FieldError, type SummaryLine, type Values } from "@/lib/customization/validate";
+import { fieldAnswerText, initialValues, lineLabelOf, normalizeValue, orderedFields, validateSubmission, type FieldError, type SummaryLine, type Values } from "@/lib/customization/validate";
 import { CONTACT_CONFIRM_TEXT, CONTACT_KEYS, CONTACT_NOTICE, validateContact } from "@/lib/customization/contact";
 import type { Customizer } from "@/lib/site-config/schema";
 import type { StartProductsResult, SubmitResult } from "@/app/[region]/personalizar/actions";
@@ -11,6 +11,7 @@ import { choiceLabel, choiceOf, MAX_FAMILY_ARTS, offersChoice, type ArtChoice } 
 import { SHIRT_COLORS, shirtColor, shirtColorsFor } from "@/lib/customization/shirts";
 import type { PrintProject } from "@/lib/print-studio/model";
 import { ArtworkEditor, ArtworkFields } from "./ArtworkEditor";
+import { CityField } from "./CityField";
 import { ArtworkPreview, type PreviewView } from "./ArtworkPreview";
 import { ArtPicker, ShirtSwatches } from "./StudioPickers";
 import { InfoTip } from "./InfoTip";
@@ -32,7 +33,7 @@ const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? 
 /** What the customer has typed so far, in the model's own order and labels (the same text the request will store). Empty values are left out. */
 function liveSummary(model: Customizer, v: Values): SummaryLine[] {
   const out: SummaryLine[] = [];
-  for (const f of orderedFields(model)) if (v.fields[f.key]?.trim()) out.push({ label: f.label, value: normalizeValue(v.fields[f.key]) });
+  for (const f of orderedFields(model)) if (v.fields[f.key]?.trim()) out.push({ label: f.label, value: fieldAnswerText(f, normalizeValue(v.fields[f.key])) });
   v.lines.forEach((l, i) => { if (l.trim()) out.push({ label: lineLabelOf(model, i), value: normalizeValue(l) }); });
   return out;
 }
@@ -407,6 +408,18 @@ export function CustomizerForm({
               {!studio && orderedFields(model).map((f) => {
                 const id = `${uid}-${f.key}`;
                 const value = values.fields[f.key] ?? "";
+                if (f.type === "city") {
+                  // A municipality of Brazil picked from IBGE's list (state, then city): the answer is "Nome/UF", never free text.
+                  return (
+                    <div key={f.key}>
+                      <CityField
+                        id={id}
+                        label={<>{f.label}{f.required ? <span className="text-[#9b1c1c]"> *</span> : <span className="text-ink-mute"> (opcional)</span>}</>}
+                        value={value} onChange={(v) => setField(f.key, v)} error={errors[f.key]} describedBy={`${id}-help`} />
+                      <p id={`${id}-help`} className={`mt-1 text-[0.8125rem] ${errors[f.key] ? "font-bold text-[#9b1c1c]" : "text-ink-mute"}`} role={errors[f.key] ? "alert" : undefined}>{errors[f.key] ?? f.helperText ?? "Escolha o estado e comece a digitar o nome da cidade. Toque na cidade certa na lista."}</p>
+                    </div>
+                  );
+                }
                 return (
                   <div key={f.key}>
                     <label htmlFor={id} className="t-label block">{f.label}{f.required ? <span className="text-[#9b1c1c]"> *</span> : <span className="text-ink-mute"> (opcional)</span>}</label>
