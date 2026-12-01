@@ -33,7 +33,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T8. Campo de cidade no formulário, no envio e no painel** (R11, R13)
   - How: `submitCustomizationAction` passa `cityExists` (lista do IBGE no servidor); `CustomizerForm` desenha o `CityField` no campo `city`; `customizer-form.ts` e o editor de campos do painel escolhem o tipo ("Texto" ou "Cidade (lista do IBGE)").
   - Verify: `customizer-form.test.ts` e `customization-artwork-action.test.ts` com casos novos; captura do formulário "Seu bairro" de teste (desktop e celular) com autocomplete; a fila mostra "Cidade: … (UF)" e "Bairro: …" em linhas separadas.
-- [ ] **T9. Chave `PERSONALIZACAO_SO_SOLICITACAO`** (R17)
+- [x] **T9. Chave `PERSONALIZACAO_SO_SOLICITACAO`** (R17)
   - How: `request-only.ts` (puro) com `requestOnly(env)` e `effectiveDirectPurchase(model, env)`; usado só em `startProductsAction` (responde `fallback: true`) e em `CustomizerPageView` (`direct`); aviso fixo no painel de Personalização quando ligada; `.env.example` documenta, desligada.
   - Verify: `request-only.test.ts` novo (ligada/desligada, valores `on`/`1`/`true`, modelo sem compra direta, valores estranhos); com a chave ligada, o formulário de Natal local fica em "Enviar solicitação".
 - [ ] **T10. Fixar que o envio nunca fala com a INK e os limites** (R12, R14)

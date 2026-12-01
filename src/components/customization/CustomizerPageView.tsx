@@ -7,6 +7,7 @@ import { customizerProductLabel, type Customizer, type PublishedBundle } from "@
 import { loadArtworkBase } from "@/lib/customization/artwork-server";
 import { inkProductClientFor, productStoreOrNull } from "@/lib/customization/products-server";
 import { personalizationCards, personalizationHubHref } from "@/lib/customization/hub";
+import { effectiveDirectPurchase } from "@/lib/customization/request-only";
 
 /**
  * The public personalization page of one model (also used, with `preview`, by the admin). Reads the mockup from the media table. Normally it never links
@@ -24,7 +25,7 @@ export async function CustomizerPageView({ region, model, bundle, preview = fals
     return <div className="wrap py-14"><p className="t-body">Este modelo ainda não tem a imagem da página.</p></div>;
   }
   const mockup: PublicMockup = { src: info.src, width: info.width, height: info.height, ...(info.variants ? { variants: info.variants } : {}), alt: ref.decorative ? "" : ref.alt || `${customizerProductLabel(model.source)} ${model.name}` };
-  const direct = Boolean(model.directPurchase?.enabled && productStoreOrNull() && inkProductClientFor(region));
+  const direct = Boolean(effectiveDirectPurchase(model) && productStoreOrNull() && inkProductClientFor(region));
   // Back to every personalized print, once there are others to see.
   const others = personalizationCards(bundle.docs[region], bundle.media, region).length > 1;
   return (

@@ -17,6 +17,7 @@ import { isTerminal, PRODUCT_TYPE, productJobKey, productName, publicJob, type P
 import { inkProductClientFor, missingProductTable, productStoreOrNull, startProductJob } from "@/lib/customization/products-server";
 import { needsReview } from "@/lib/customization/review-words";
 import { directPrices } from "@/lib/customization/promo";
+import { effectiveDirectPurchase } from "@/lib/customization/request-only";
 import { syncReusedPrice } from "@/lib/customization/promo-sync";
 
 export type SubmitResult =
@@ -124,10 +125,12 @@ export async function startProductsAction(input: { region: string; slug: string;
   const found = publishedFor(String(input.region));
   const model = found ? liveCustomizer(found.bundle.docs[found.region], String(input.slug)) : undefined;
   if (!found || !model) return fail("Este modelo não está disponível.");
-  const direct = model.directPurchase;
+  // The "only requests" switch is checked first: with it on, nothing here may reach INK (its product API is off), so the customer gets the request.
+  const direct = effectiveDirectPurchase(model);
+  if (!direct) return fail("A criação automática não está disponível agora.", true);
   const store = productStoreOrNull();
   const client = inkProductClientFor(found.region);
-  if (!model.studioArts?.length || !direct?.enabled || !store || !client) return fail("A criação automática não está disponível agora.", true);
+  if (!model.studioArts?.length || !store || !client) return fail("A criação automática não está disponível agora.", true);
   const forwarded = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   if (!allow(`czp:${forwarded}`, 10, 10 * 60_000) || !allow(`czpd:${forwarded}`, 40, 24 * 60 * 60_000)) return fail("Muitas tentativas seguidas. Aguarde alguns minutos.");
 
