@@ -21,7 +21,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T5. O menu sabe quando a página tem cards e o editor mostra o link** (R9, R10)
   - How: `regionChrome` calcula `personalizeHref` com `personalizationCards(doc, media, region).length > 0` do pacote publicado; `NavigationEditor.tsx` (estado inicial e `toConfig`), `navegacao/page.tsx` e `aparencia/page.tsx` passam o mesmo dado; `siteNavbar` não muda.
   - Verify: `navbar.test.ts` com caso novo (o link chega a `bar` e `blocks` com endereço completo; sem cards, não chega); `header-links.test.ts` sem regressão.
-- [ ] **T6. Verificação visual e PR A** (R16, entrega)
+- [x] **T6. Verificação visual e PR A** (R16, entrega)
   - How: subir o servidor local com um pacote de teste que tenha Natal, Placa, Lendas e um modelo só por solicitação; abrir desktop 1440×900 e celular 390×844 em `/sul/personalizar`, no menu do topo e no menu do celular; `gh pr create` com corpo em português.
   - Verify: capturas anexadas; `npm run typecheck`, `npm run lint` e `npx vitest run` sem falha nova (as 2 falhas antigas de `pg-stores.test.ts` não contam); PR aberto.
 
