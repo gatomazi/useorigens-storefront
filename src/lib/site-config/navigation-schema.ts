@@ -7,8 +7,11 @@ import type { Scope, ValidationResult } from "./schema";
 
 // ── Types ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The primary links the CMS knows how to place. Each maps to a section of the region's home; nothing is a free URL. */
-export const NAV_DESTINATIONS = ["styles", "speech", "states"] as const;
+/**
+ * The primary links the CMS knows how to place. Each maps to a section of the region's home, except `personalize`, the region's own personalization
+ * page (`/<region>/personalizar`, there only while it has something to list); nothing is a free URL.
+ */
+export const NAV_DESTINATIONS = ["styles", "speech", "states", "personalize"] as const;
 export type NavDestination = (typeof NAV_DESTINATIONS)[number];
 
 export type NavPrimaryLink = { id: string; label: string; destination: NavDestination; visible: boolean; order: number };

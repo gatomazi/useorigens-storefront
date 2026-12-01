@@ -46,7 +46,7 @@ function initial(region: RegionSlug, config: NavigationConfig | undefined, data:
       statesBlock: block("statesBlock", defaultStatesBlockLabel(region), DEFAULT_ORDER.states),
       regionsBlock: block("regionsBlock", DEFAULT_REGIONS_BLOCK_LABEL, DEFAULT_ORDER.regions),
     },
-    links: { styles: link("styles", 0), speech: link("speech", 1), states: link("states", 2) },
+    links: { styles: link("styles", 0), speech: link("speech", 1), states: link("states", 2), personalize: link("personalize", 3) },
   };
 }
 

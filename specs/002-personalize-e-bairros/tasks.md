@@ -15,7 +15,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T3. Cards e textos sem preço** (R2)
   - How: `CreateYourOwnCard` sem `price`/`fullPrice` e com o botão de `card.cta`; `personalizar/page.tsx` e o bloco `personalization-models` da `HomeSections` usam `card.cta`; sai a frase "compra na hora" e a variável `instant`; `customizer-cards.ts` perde os campos de preço.
   - Verify: `personalization-page.test.ts` (renderização do card e do texto da lista simples); `grep -rn "compra na hora" src` sem resultado na seção; captura de `/sul/personalizar` (preço ausente).
-- [ ] **T4. Destino `personalize` no menu** (R8, R9)
+- [x] **T4. Destino `personalize` no menu** (R8, R9)
   - How: `NAV_DESTINATIONS` ganha `personalize` e `NAV_DESTINATION_LABEL` o nome "Personalize"; `NavigationInput.personalizeHref?` faz `navData` acrescentar o link depois dos da home; sem `personalizeHref`, sem link.
   - Verify: `navigation-config.test.ts` (rótulo, ordem e `visible` editáveis; sem `personalizeHref` não aparece; documento publicado antigo com 3 links continua válido).
 - [ ] **T5. O menu sabe quando a página tem cards e o editor mostra o link** (R9, R10)
