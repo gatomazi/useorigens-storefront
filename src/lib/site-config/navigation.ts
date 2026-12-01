@@ -233,7 +233,7 @@ export type ResolvedNavigation = {
 };
 
 /** A primary link the region's home really offers, before the CMS labels / hides / re-orders it. `destination` is null for links the CMS does not manage (custom sections, pages). */
-export type PrimaryCandidate = NavItemData & { destination: NavDestination | null };
+export type PrimaryCandidate = NavItemData & { destination: NavDestination | null; /** The link of a section of Uma Penca articles: the "Artigos" menu stands in for it while that menu is shown. */ articles?: true };
 /**
  * The REAL data a menu is made of, independent of any editor choice here: what the home offers, the region's collection menu (resolved on the server from
  * the synced collections: on the bar, and all of "Categorias"), the launched states, the launched other regions.
@@ -260,7 +260,7 @@ export type NavigationInput = {
 export function navData(input: NavigationInput): NavData {
   const covered = input.coveredUfs && input.coveredUfs.length > 0 ? new Set(input.coveredUfs) : null;
   return {
-    primary: headerLinks(input.doc).map((l) => ({ label: l.label, href: l.href ? l.href(input.region) : `${regionPath(input.region)}#${l.anchor}`, destination: DESTINATION_OF[l.anchor] ?? null })),
+    primary: headerLinks(input.doc).map((l) => ({ label: l.label, href: l.href ? l.href(input.region) : `${regionPath(input.region)}#${l.anchor}`, destination: DESTINATION_OF[l.anchor] ?? null, ...(l.articles ? { articles: true as const } : {}) })),
     collections: input.collections?.top ?? [],
     categories: input.collections?.categories ?? [],
     articles: [...(input.articles ?? [])],
@@ -275,8 +275,11 @@ export function navData(input: NavigationInput): NavData {
 const blockOf = (config: NavBlockConfig | undefined, label: string, order: number): NavBlockConfig => config ?? { label, visible: true, order };
 
 /** The primary links: what the home really has, with the CMS label / visibility / order laid over the known ones (the rest keep the home's own order and label). */
-function orderedPrimary(config: NavigationConfig | undefined, candidates: PrimaryCandidate[]): NavItemData[] {
+function orderedPrimary(config: NavigationConfig | undefined, candidates: PrimaryCandidate[], articlesShown: boolean): NavItemData[] {
   return candidates
+    // A home section of canecas or ecobags that is also a link of the bar ("Canecas") would say it twice next to the "Artigos" menu: it steps out while that
+    // menu is shown (hide the block and the section's own link is back).
+    .filter((c) => !(articlesShown && c.articles))
     .map((c, index) => {
       const own = c.destination ? config?.primaryLinks?.find((l) => l.destination === c.destination) : undefined;
       return { item: { label: own?.label ?? c.label, href: c.href } satisfies NavItemData, visible: own?.visible ?? true, order: own?.order ?? (index + 1) * 10, index };
@@ -288,9 +291,9 @@ function orderedPrimary(config: NavigationConfig | undefined, candidates: Primar
 
 /** Lays a navigation configuration over real data. Also what the admin preview runs, live, on the editor's unsaved choices. */
 export function assembleNavigation(region: RegionSlug, config: NavigationConfig | undefined, data: NavData): ResolvedNavigation {
-  const primary = orderedPrimary(config, data.primary);
-  const categoriesBlock = blockOf(config?.categoriesBlock, DEFAULT_CATEGORIES_BLOCK_LABEL, DEFAULT_ORDER.categories);
   const articlesBlock = blockOf(config?.articlesBlock, DEFAULT_ARTICLES_BLOCK_LABEL, DEFAULT_ORDER.articles);
+  const primary = orderedPrimary(config, data.primary, articlesBlock.visible && data.articles.length > 0);
+  const categoriesBlock = blockOf(config?.categoriesBlock, DEFAULT_CATEGORIES_BLOCK_LABEL, DEFAULT_ORDER.categories);
   const blocks: { block: NavBlockConfig; data: NavBlockData }[] = [
     { block: blockOf(config?.primaryBlock, DEFAULT_PRIMARY_BLOCK_LABEL, DEFAULT_ORDER.primary), data: { kind: "primary", label: "", items: primary } },
     { block: categoriesBlock, data: { kind: "categories", label: "", items: data.categories } },

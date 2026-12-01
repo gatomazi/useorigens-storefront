@@ -90,6 +90,22 @@ describe("the \"Artigos\" block of the menu", () => {
     expect(validateNavigation({ articlesBlock: { label: "Artigos", visible: "yes", order: 17 } }, "sul").ok).toBe(false);
   });
 
+  test("given a home section of canecas that is also a link of the bar, then \"Artigos\" replaces it (never \"Canecas\" twice), and it is back when the block is hidden or empty", () => {
+    const withSection = structuredClone(doc);
+    const template = withSection.home!.sections.find((x) => x.template === "product-carousel")!;
+    withSection.home!.sections.splice(1, 0, { ...structuredClone(template), id: "custom-canecas", anchor: "colecao-canecas", title: "Canecas", active: true, source: { kind: "umapenca", articleKinds: ["caneca"], limit: 8 }, nav: { label: "Canecas" } });
+    const labelsOf = (nav: ReturnType<typeof assembleNavigation>) => nav.primary.map((l) => l.label);
+    const build = (config: NavigationConfig | undefined, articles = items) => assembleNavigation("sul", config, navData({ region: "sul", doc: withSection, launched: REGION_SLUGS, coveredUfs: null, articles }));
+    // Shown: the section's own link steps out of the bar and of Comprar; the dropdown has the pages.
+    const shown = build(undefined);
+    expect(labelsOf(shown)).not.toContain("Canecas");
+    expect(shown.blocks.find((b) => b.kind === "primary")?.items.map((i) => i.label) ?? []).not.toContain("Canecas");
+    expect(shown.articles).toEqual(items);
+    // Hidden by the editor, or nothing to list: the section's link is the only way in, so it stays.
+    expect(labelsOf(build({ articlesBlock: { label: "Artigos", visible: false, order: 17 } }))).toContain("Canecas");
+    expect(labelsOf(build(undefined, []))).toContain("Canecas");
+  });
+
   test("given the block changed in the draft, then the publish review says so", () => {
     const published = structuredClone(doc);
     const draft = structuredClone(doc);
