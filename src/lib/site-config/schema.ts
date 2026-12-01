@@ -453,7 +453,13 @@ export type Page = {
   version: number;
 };
 
-export type CustomField = { key: string; label: string; placeholder?: string; helperText?: string; required: boolean; maxLength: number; defaultValue?: string; position: number; type: "text" };
+/**
+ * A field of a request form. `text` is what the customer types; `city` is a municipality of Brazil picked from IBGE's list and kept as "Nome/UF"
+ * (the same answer the art editor's city field gives), so the team reads a real city, never a spelling.
+ */
+export const CUSTOM_FIELD_TYPES = ["text", "city"] as const;
+export type CustomFieldType = (typeof CUSTOM_FIELD_TYPES)[number];
+export type CustomField = { key: string; label: string; placeholder?: string; helperText?: string; required: boolean; maxLength: number; defaultValue?: string; position: number; type: CustomFieldType };
 /** A repeatable group of text lines (for example the four to six lines of a shirt): the customer sees `initial` lines and may add or remove within min..max. */
 export type LineGroup = { key: string; label: string; helperText?: string; placeholder?: string; lineLabel: string; min: number; initial: number; max: number; maxLength: number; defaults?: string[] };
 /** A model of a shirt: the INK collection it belongs to (same store as the region; an internal collection must be enabled in the Library). */
@@ -1237,7 +1243,8 @@ function checkCustomizer(c: Collector, path: string, v: unknown): void {
     if (!isRecord(f)) return;
     if (typeof f.required !== "boolean") c.fail(`${path}.fields[${i}].required`, "must be boolean");
     if (typeof f.maxLength !== "number" || !Number.isInteger(f.maxLength) || f.maxLength < 1 || f.maxLength > 200) c.fail(`${path}.fields[${i}].maxLength`, "integer 1..200");
-    if (f.type !== "text") c.fail(`${path}.fields[${i}].type`, "V1 supports text only");
+    if (!(CUSTOM_FIELD_TYPES as readonly unknown[]).includes(f.type)) c.fail(`${path}.fields[${i}].type`, `one of ${CUSTOM_FIELD_TYPES.join(", ")}`);
+    else if (f.type === "city" && f.defaultValue !== undefined) c.fail(`${path}.fields[${i}].defaultValue`, "a city is picked from the list: no default");
     if (typeof f.position !== "number" || !Number.isInteger(f.position)) c.fail(`${path}.fields[${i}].position`, "must be an integer");
     if (typeof f.defaultValue === "string" && typeof f.maxLength === "number" && f.defaultValue.length > f.maxLength) c.fail(`${path}.fields[${i}].defaultValue`, "longer than maxLength");
     if (typeof f.key === "string") {

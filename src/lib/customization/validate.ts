@@ -3,6 +3,7 @@
  * the live summary and inline errors, and the server runs the SAME function again on submit (the browser is never trusted). Everything a model
  * defines (labels, limits, required, the repeatable line group) is DATA: nothing here knows about "PAI" or a city.
  */
+import { parseCityValue } from "../geo/brazil-cities";
 import { isUmaPencaSource, type Customizer } from "../site-config/schema";
 import type { RequestArtwork } from "./artwork";
 
@@ -43,7 +44,16 @@ export function initialValues(m: Customizer): Values {
 
 export const orderedFields = (m: Customizer) => [...m.fields].sort((a, b) => a.position - b.position);
 
-export function validateSubmission(m: Customizer, input: { fields?: unknown; lines?: unknown }): SubmissionResult {
+/** How an answer reads to the customer and the team: a city as "Santa Terezinha de Itaipu (PR)", anything else as typed. */
+export function fieldAnswerText(field: Pick<Customizer["fields"][number], "type">, value: string): string {
+  const city = field.type === "city" ? parseCityValue(value) : null;
+  return city ? `${city.name} (${city.uf})` : value;
+}
+
+/** `cityExists`: the server's check of a city answer against IBGE's list (brazil-cities-server); the browser checks only its shape. */
+export type SubmissionChecks = { cityExists?: (value: string) => boolean };
+
+export function validateSubmission(m: Customizer, input: { fields?: unknown; lines?: unknown }, checks: SubmissionChecks = {}): SubmissionResult {
   const errors: FieldError[] = [];
   const raw = input.fields && typeof input.fields === "object" && !Array.isArray(input.fields) ? (input.fields as Record<string, unknown>) : {};
   const known = new Set(m.fields.map((f) => f.key));
@@ -62,9 +72,15 @@ export function validateSubmission(m: Customizer, input: { fields?: unknown; lin
       fields[f.key] = "";
       continue;
     }
+    fields[f.key] = value;
+    if (f.type === "city") {
+      // Only a city of the list counts: "Nome/UF" in shape, and (on the server) a municipality IBGE really has.
+      if (!parseCityValue(value) || (checks.cityExists && !checks.cityExists(value))) errors.push({ key: f.key, message: `${f.label}: escolha a cidade na lista` });
+      else summary.push({ label: f.label, value: fieldAnswerText(f, value) });
+      continue;
+    }
     const problem = problemWith(value, f.maxLength);
     if (problem) errors.push({ key: f.key, message: `${f.label}: ${problem}` });
-    fields[f.key] = value;
     summary.push({ label: f.label, value });
   }
   const g = m.lineGroup;
@@ -109,7 +125,7 @@ export const snapshotOf = (m: Customizer): ModelSnapshot => ({ id: m.id, slug: m
 /** The summary of stored values against the frozen snapshot (labels come from the snapshot, never from the current model). */
 export function summaryOf(snapshot: ModelSnapshot, values: Values): SummaryLine[] {
   const out: SummaryLine[] = [];
-  for (const f of [...snapshot.fields].sort((a, b) => a.position - b.position)) if (values.fields[f.key]) out.push({ label: f.label, value: values.fields[f.key] });
+  for (const f of [...snapshot.fields].sort((a, b) => a.position - b.position)) if (values.fields[f.key]) out.push({ label: f.label, value: fieldAnswerText(f, values.fields[f.key]) });
   const g = snapshot.lineGroup;
   if (g) values.lines.forEach((value, i) => { if (value) out.push({ label: g.lineLabel.replace("{n}", String(i + 1)), value }); });
   if (values.artwork) {

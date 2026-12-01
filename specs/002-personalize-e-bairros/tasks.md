@@ -27,7 +27,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 
 ## PR B · só solicitação (`feat/personalize-solicitacao`, worktree novo, a partir da `main` depois do PR A)
 
-- [ ] **T7. Campo de cidade no modelo e na validação** (R11)
+- [x] **T7. Campo de cidade no modelo e na validação** (R11)
   - How: `CustomField.type: "text" | "city"` no `schema.ts`; `validateSubmission(m, input, checks?)` exige "Nome/UF" (`parseCityValue`) e, no servidor, `cityExists`; `summaryOf` e o resumo ao vivo mostram "Nome (UF)".
   - Verify: `customization-validate.test.ts` (cidade válida, sem UF, fora da lista, UF trocada, campo vazio obrigatório e opcional); o `schema` recusa `type` desconhecido.
 - [ ] **T8. Campo de cidade no formulário, no envio e no painel** (R11, R13)
