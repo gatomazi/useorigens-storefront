@@ -20,7 +20,7 @@ import { findCollection, getStoreCollections } from "@/lib/catalog/collections-f
 import { enabledInternalIds } from "@/lib/site-config/collections-enabled";
 import { customizerHref } from "@/lib/site-config/pages";
 import { MAX_ART_VERSIONS, MAX_CUSTOM_FIELDS, MAX_STUDIO_ARTS, customizerProductLabel, isUmaPencaSource } from "@/lib/site-config/schema";
-import { ARTICLE_KIND_LABELS } from "@/lib/umapenca/types";
+import { ARTICLE_KIND_LABELS, ARTICLE_KIND_PATHS } from "@/lib/umapenca/types";
 import { OriginSelect } from "@/components/admin/OriginSelect";
 import { serverPrintStore } from "@/lib/print-studio/server";
 
@@ -89,7 +89,7 @@ export default async function CustomizerEditor({ params, searchParams }: { param
               <OriginSelect id="source_origin" name="source_origin" defaultValue={umaPenca ? `umapenca:${source.articleKind}` : "ink"} />
               <CollectionCombobox name="source_collection" label="Coleção da INK (só para camisetas, desta loja)" entries={entries} defaultValue={currentRef} libraryFrom={`/admin/personalizacao/${model.id}`} hint="Pública, ou interna habilitada na Biblioteca. Isto não altera a coleção na INK. Ignorada quando a origem é a Uma Penca." />
               {umaPenca ? (
-                <p className="a-muted text-[0.8125rem]">Publicado e ativo, este modelo aparece como o primeiro card (“Crie a sua”) de {ARTICLE_KIND_LABELS[source.articleKind].plural} em <code>/{scope}/outros-artigos</code>. O link do produto pronto, em cada solicitação, precisa ser da Uma Penca.</p>
+                <p className="a-muted text-[0.8125rem]">Publicado e ativo, este modelo pode ser posto como o primeiro card (“Crie a sua”) de um carrossel de {ARTICLE_KIND_LABELS[source.articleKind].plural} da home (na seção, “Destacar um produto personalizável”). Ele não aparece nas páginas <code>/{scope}/{ARTICLE_KIND_PATHS[source.articleKind]}</code>. O link do produto pronto, em cada solicitação, precisa ser da Uma Penca.</p>
               ) : (
                 !collection && <p className="a-flash err">Esta coleção não existe no snapshot sincronizado.</p>
               )}

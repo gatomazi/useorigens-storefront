@@ -35,10 +35,11 @@ export const THEME_COLOR_LABEL: Record<ThemeColorKey, string> = {
 
 export const DEFAULT_PRIMARY_BLOCK_LABEL = "Comprar";
 export const DEFAULT_CATEGORIES_BLOCK_LABEL = "Categorias";
+export const DEFAULT_ARTICLES_BLOCK_LABEL = "Artigos";
 export const DEFAULT_REGIONS_BLOCK_LABEL = "Explorar outras regiões";
 export const defaultStatesBlockLabel = (region: RegionSlug): string => `Estados do ${REGIONS[region].name}`;
 
-export const DEFAULT_ORDER = { primary: 10, categories: 15, states: 20, regions: 30 } as const;
+export const DEFAULT_ORDER = { primary: 10, categories: 15, articles: 17, states: 20, regions: 30 } as const;
 
 /** The colours the storefront uses today, per region: the fallback of every colour the CMS does not set. */
 export function themeDefaults(region: RegionSlug, brandPrimary?: string): ThemeColors {
@@ -213,10 +214,11 @@ export type NavItemData = {
   /** Present only on state entries, so `select_state` can still fire (plain data: the menu is rendered from a Server Component). */
   trackState?: { state: string; region: string };
 };
-export type NavBlockData = { kind: "primary" | "categories" | "states" | "regions"; label: string; items: NavItemData[] };
+export type NavBlockData = { kind: "primary" | "categories" | "articles" | "states" | "regions"; label: string; items: NavItemData[] };
 /**
  * `primary` = the links of the home's sections and pages; `collections` = the collections the owner put on the bar (desktop bar only: on the phone they
- * open "Categorias"); `categories` = every collection of the menu, the bar's first, under `categoriesLabel` (the desktop dropdown).
+ * open "Categorias"); `categories` = every collection of the menu, the bar's first, under `categoriesLabel` (the desktop dropdown); `articles` = one entry per
+ * Uma Penca kind the region has (Canecas, Ecobags), each leading to its own page, under `articlesLabel` (the "Artigos" dropdown).
  */
 export type ResolvedNavigation = {
   blocks: NavBlockData[];
@@ -224,6 +226,8 @@ export type ResolvedNavigation = {
   collections: NavItemData[];
   categories: NavItemData[];
   categoriesLabel: string;
+  articles: NavItemData[];
+  articlesLabel: string;
   states: NavItemData[];
   regions: NavItemData[];
 };
@@ -234,7 +238,7 @@ export type PrimaryCandidate = NavItemData & { destination: NavDestination | nul
  * The REAL data a menu is made of, independent of any editor choice here: what the home offers, the region's collection menu (resolved on the server from
  * the synced collections: on the bar, and all of "Categorias"), the launched states, the launched other regions.
  */
-export type NavData = { primary: PrimaryCandidate[]; collections: NavItemData[]; categories: NavItemData[]; states: NavItemData[]; regions: NavItemData[] };
+export type NavData = { primary: PrimaryCandidate[]; collections: NavItemData[]; categories: NavItemData[]; articles: NavItemData[]; states: NavItemData[]; regions: NavItemData[] };
 export type CollectionNavData = { top: NavItemData[]; categories: NavItemData[] };
 
 export type NavigationInput = {
@@ -247,6 +251,8 @@ export type NavigationInput = {
   coveredUfs: readonly string[] | null;
   /** The region's collection menu with links (`catalog/collection-menu.ts`); none = no collection in the header. */
   collections?: CollectionNavData;
+  /** One entry per Uma Penca kind the region has articles of (`articleNavItems`), each leading to its own page; none = no "Artigos" menu. */
+  articles?: readonly NavItemData[];
   /** Per UF, how many places the state has ("399 cidades"), drawn under its name in the open menus; absent = the name alone. */
   stateDetails?: Readonly<Record<string, string>>;
 };
@@ -257,6 +263,7 @@ export function navData(input: NavigationInput): NavData {
     primary: headerLinks(input.doc).map((l) => ({ label: l.label, href: l.href ? l.href(input.region) : `${regionPath(input.region)}#${l.anchor}`, destination: DESTINATION_OF[l.anchor] ?? null })),
     collections: input.collections?.top ?? [],
     categories: input.collections?.categories ?? [],
+    articles: [...(input.articles ?? [])],
     // The region's own (editorial) order, as the storefront has always listed them; only launched states (with products) when that is known.
     states: REGIONS[input.region].ufs
       .filter((uf) => (covered ? covered.has(uf) : true))
@@ -283,9 +290,11 @@ function orderedPrimary(config: NavigationConfig | undefined, candidates: Primar
 export function assembleNavigation(region: RegionSlug, config: NavigationConfig | undefined, data: NavData): ResolvedNavigation {
   const primary = orderedPrimary(config, data.primary);
   const categoriesBlock = blockOf(config?.categoriesBlock, DEFAULT_CATEGORIES_BLOCK_LABEL, DEFAULT_ORDER.categories);
+  const articlesBlock = blockOf(config?.articlesBlock, DEFAULT_ARTICLES_BLOCK_LABEL, DEFAULT_ORDER.articles);
   const blocks: { block: NavBlockConfig; data: NavBlockData }[] = [
     { block: blockOf(config?.primaryBlock, DEFAULT_PRIMARY_BLOCK_LABEL, DEFAULT_ORDER.primary), data: { kind: "primary", label: "", items: primary } },
     { block: categoriesBlock, data: { kind: "categories", label: "", items: data.categories } },
+    { block: articlesBlock, data: { kind: "articles", label: "", items: data.articles } },
     { block: blockOf(config?.statesBlock, defaultStatesBlockLabel(region), DEFAULT_ORDER.states), data: { kind: "states", label: "", items: data.states } },
     { block: blockOf(config?.regionsBlock, DEFAULT_REGIONS_BLOCK_LABEL, DEFAULT_ORDER.regions), data: { kind: "regions", label: "", items: data.regions } },
   ];
@@ -303,6 +312,8 @@ export function assembleNavigation(region: RegionSlug, config: NavigationConfig 
     collections: data.collections,
     categories: shown("categories", data.categories),
     categoriesLabel: categoriesBlock.label,
+    articles: shown("articles", data.articles),
+    articlesLabel: articlesBlock.label,
     states: shown("states", data.states),
     regions: shown("regions", data.regions),
   };

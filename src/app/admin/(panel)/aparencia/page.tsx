@@ -15,6 +15,7 @@ import { CARD_BUY_STYLE_NAME } from "@/lib/site-config/cards-schema";
 import { carouselEndText, COUNT_TOKEN, DEFAULT_CAROUSEL_END_LABEL, MAX_CAROUSEL_END_LABEL } from "@/lib/site-config/carousel-end-schema";
 import { siteCollectionMenu } from "@/lib/catalog/collection-menu";
 import { coveredUfs } from "@/lib/site-config/chrome";
+import { articleNavItems } from "@/lib/umapenca/nav";
 import { navData, type NavData } from "@/lib/site-config/navigation";
 import { DEFAULT_BUY_LABEL, MAX_BUY_LABEL } from "@/lib/site-config/schema";
 import { modoMundoServidor } from "@/lib/mundo/flag";
@@ -41,7 +42,7 @@ export default async function AppearancePage({ searchParams }: { searchParams: P
     await Promise.all(
       REGION_SCOPES.map(async (r) => {
         const doc = (r === scope ? ws : await loadWorkspace(r)).doc;
-        return [r, navData({ region: r, doc, launched, coveredUfs: coveredUfs(r), collections: siteCollectionMenu(r, doc) })] as const;
+        return [r, navData({ region: r, doc, launched, coveredUfs: coveredUfs(r), collections: siteCollectionMenu(r, doc), articles: articleNavItems(r) })] as const;
       }),
     ),
   ) as Record<RegionSlug, NavData>;

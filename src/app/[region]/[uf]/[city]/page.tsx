@@ -35,6 +35,7 @@ import { CLASSIC_GARMENT_TYPE_ID } from "@/lib/catalog/garments";
 import { storeCardButton } from "@/lib/site-config/cards";
 import { ArticleCard } from "@/components/umapenca/ArticleCard";
 import { umaPencaHoverPhotos } from "@/lib/umapenca/hover";
+import { articleNavItems } from "@/lib/umapenca/nav";
 import { articlesOfPlace } from "@/lib/umapenca/region";
 import { readUmaPencaSnapshot } from "@/lib/umapenca/snapshot";
 
@@ -112,6 +113,8 @@ export default async function CityPage({ params }: { params: Params }) {
   // "Outros artigos de <cidade>": the Uma Penca articles (canecas, ecobags…) that name exactly this place. None, no section.
   const articles = articlesOfPlace(readUmaPencaSnapshot()?.articles ?? [], city);
   const articleHover = articles.length > 0 ? umaPencaHoverPhotos() : {};
+  // Under the section, one link to the page of each kind the region has ("Ver todas as canecas"): the kinds have a page each.
+  const articleKinds = articles.length > 0 ? articleNavItems(region) : [];
 
   const intro = cityIntro(city, city.regionSlug, families.map((entry) => entry.family.name));
 
@@ -207,9 +210,13 @@ export default async function CityPage({ params }: { params: Params }) {
                 </h2>
                 <p className="t-small mt-1 text-ink-soft">Vendidos e entregues pela Uma Penca, nossa parceira: compra separada das camisetas.</p>
               </div>
-              <Link href={`/${region}/outros-artigos`} className="link-line t-small font-semibold">
-                Ver todos os outros artigos
-              </Link>
+              <div className="flex flex-wrap gap-x-5 gap-y-1">
+                {articleKinds.map((kind) => (
+                  <Link key={kind.href} href={kind.href} className="link-line t-small font-semibold">
+                    Ver todas as {kind.label.toLowerCase()}
+                  </Link>
+                ))}
+              </div>
             </div>
             <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
               {articles.map((article) => (

@@ -5,6 +5,7 @@ import { citiesOfRegion } from "../geo/cities";
 import { localitiesOfRegion, stateLocalityCounts, stateLocalityLabel } from "../geo/localities";
 import type { RegionSlug } from "../geo/regions";
 import { launchedRegions } from "../regions/launched";
+import { articleNavItems } from "../umapenca/nav";
 import { siteConfigHomeEnabled } from "./flag";
 import { readPublished } from "./published";
 import { homeThemeCssVars, resolveNavigation, resolveTheme, themeCssVars, type ResolvedNavigation, type ResolvedTheme } from "./navigation";
@@ -48,7 +49,7 @@ export function regionChrome(region: RegionSlug): RegionChrome {
   const { doc, global } = publishedDocs(region);
   const theme = resolveTheme(region, doc, global);
   return {
-    navigation: resolveNavigation({ region, doc, launched: launchedRegions(), coveredUfs: coveredUfs(region), collections: siteCollectionMenu(region, doc), stateDetails: stateDetails(region) }),
+    navigation: resolveNavigation({ region, doc, launched: launchedRegions(), coveredUfs: coveredUfs(region), collections: siteCollectionMenu(region, doc), articles: articleNavItems(region), stateDetails: stateDetails(region) }),
     theme,
     cssVars: { ...themeCssVars(theme.configured, theme.effective), ...homeThemeCssVars(doc, theme.effective) },
     homeTheme: homeThemeOf(doc),

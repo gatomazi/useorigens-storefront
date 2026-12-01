@@ -15,9 +15,8 @@ export { HUB_PAGE_SLUG };
 
 /**
  * The cards of the personalization page: the region's PUBLISHED, active models with the art editor (the surname, the plate…), in the CMS order.
- * Pure. Same rules as the "Crie a sua" cards (src/lib/umapenca/customizer-cards.ts): a model without a mockup, whose image is not in the bundle,
- * or of another region is left out — never a broken card. Uma Penca models stay on "Outros artigos"; the old text-only request forms are not
- * listed. With direct purchase on, the card shows the shirt price (inside the promo window, the promo price and the regular one struck through).
+ * Pure. A model without a mockup, whose image is not in the bundle, or of another region is left out — never a broken card. Uma Penca models
+ * (canecas, ecobags) are not here; the old text-only request forms are not listed. With direct purchase on, the card shows the shirt price (inside the promo window, the promo price and the regular one struck through).
  */
 /** O preço da camiseta no card; dentro da janela da promoção, o promocional e o normal (riscado). */
 function cardPrice(direct: DirectPurchase, now: Date): Pick<CreateYourOwnCard, "price" | "fullPrice"> {

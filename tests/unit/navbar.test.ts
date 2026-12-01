@@ -283,6 +283,26 @@ describe("what the storefront and the Worker read", () => {
       expect(titles(navbar.top)).toEqual(["Feito Para Você", "Novidades"]);
     });
 
+    test("given canecas and ecobags in the Uma Penca feed, when the Worker reads the menu, then `site` keeps only block kinds it knows and also carries `articles`", async () => {
+      vi.stubEnv("SITE_CONFIG_HOME", "on");
+      const article = (id: string, kind: "caneca" | "ecobag", title: string) => ({ id, kind, title, description: "", url: `https://artigos.useorigens.com.br/${kind}/${id}.html`, imageUrl: `https://umapenca.imgix.net/${id}/x.jpg`, additionalImageUrls: [], price: 72.9, salePrice: null, color: null, region: "sul", uf: "RS" });
+      await writeFile(path.join(dir, "umapenca-snapshot.json"), JSON.stringify({ version: 1, syncedAt: "2026-12-01T00:00:00.000Z", articles: [article("1", "caneca", "Caneca Lá de Bagé | RS"), article("2", "ecobag", "Ecobag Lá de Bagé | RS")] }));
+      const { navbar, siteUrl } = await setup({ menu: empty }, seven);
+      const site = navbar.site!;
+      // An older Worker drops the WHOLE `site` for a block kind it does not know: "articles" is folded into Comprar, never sent as a block of its own.
+      expect(site.blocks.map((b) => b.kind).every((k) => ["primary", "categories", "states", "regions"].includes(k))).toBe(true);
+      expect(site.blocks.find((b) => b.kind === "primary")!.items.map((i) => i.label)).toEqual(expect.arrayContaining(["Canecas", "Ecobags"]));
+      // The bar still carries them as plain links (what that Worker draws); one that knows `articles` draws the dropdown instead.
+      expect(site.bar.map((l) => l.label)).toEqual(expect.arrayContaining(["Canecas", "Ecobags"]));
+      expect(site.articles).toEqual({ label: "Artigos", items: [{ label: "Canecas", url: `${siteUrl}/sul/canecas` }, { label: "Ecobags", url: `${siteUrl}/sul/ecobags` }] });
+    });
+
+    test("given no article in the feed, when the Worker reads the menu, then `site` has no `articles`", async () => {
+      vi.stubEnv("SITE_CONFIG_HOME", "on");
+      const { navbar } = await setup({ menu: empty }, seven);
+      expect(navbar.site).not.toHaveProperty("articles");
+    });
+
     test("given a renamed Categorias block, when the Worker reads the menu, then it gets that name", async () => {
       const { navbar } = await setup({ menu: empty }, seven, { navigation: { categoriesBlock: { label: "Coleções", visible: true, order: 15 } } });
       expect(navbar.moreLabel).toBe("Coleções");

@@ -20,6 +20,8 @@ export type NavigationConfig = {
   primaryLinks?: NavPrimaryLink[];
   /** "Categorias": automatic as well (the region's collection menu, `collection-menu.ts`); also the name of the desktop dropdown and of the Worker's. */
   categoriesBlock?: NavBlockConfig;
+  /** "Artigos": the Uma Penca kinds the region has (canecas, ecobags), one page each. Automatic: only its title, visibility and position are editable. */
+  articlesBlock?: NavBlockConfig;
   /** "Estados do <região>": the block is automatic, only its title, visibility and position are editable. */
   statesBlock?: NavBlockConfig;
   /** "Explorar outras regiões": automatic as well. */
@@ -77,7 +79,7 @@ export function validateNavigation(input: unknown, scope: Scope, path = "navigat
   const errors: string[] = [];
   if (scope === "global") return { ok: false, errors: [`${path}: the navigation belongs to a region`] };
   if (!isRecord(input)) return { ok: false, errors: [`${path}: must be an object`] };
-  for (const key of Object.keys(input)) if (!["primaryBlock", "primaryLinks", "categoriesBlock", "statesBlock", "regionsBlock", "headerActions"].includes(key)) errors.push(`${path}.${key}: unknown field`);
+  for (const key of Object.keys(input)) if (!["primaryBlock", "primaryLinks", "categoriesBlock", "articlesBlock", "statesBlock", "regionsBlock", "headerActions"].includes(key)) errors.push(`${path}.${key}: unknown field`);
   if (input.headerActions !== undefined) {
     const h = input.headerActions;
     if (!isRecord(h)) errors.push(`${path}.headerActions: must be { favorites?, account?, search? }`);
@@ -86,7 +88,7 @@ export function validateNavigation(input: unknown, scope: Scope, path = "navigat
       for (const key of HEADER_ACTIONS) if (h[key] !== undefined && !(HEADER_ACTION_STYLES as readonly unknown[]).includes(h[key])) errors.push(`${path}.headerActions.${key}: must be icon | label`);
     }
   }
-  for (const key of ["primaryBlock", "categoriesBlock", "statesBlock", "regionsBlock"] as const) if (input[key] !== undefined) checkBlock(errors, `${path}.${key}`, input[key]);
+  for (const key of ["primaryBlock", "categoriesBlock", "articlesBlock", "statesBlock", "regionsBlock"] as const) if (input[key] !== undefined) checkBlock(errors, `${path}.${key}`, input[key]);
   if (input.primaryLinks !== undefined) {
     if (!Array.isArray(input.primaryLinks) || input.primaryLinks.length > NAV_DESTINATIONS.length) errors.push(`${path}.primaryLinks: a list of at most ${NAV_DESTINATIONS.length} known links`);
     else {

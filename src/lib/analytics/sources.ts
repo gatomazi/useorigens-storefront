@@ -82,7 +82,7 @@ export const SOURCES = {
   assistant: "assistente",
   /** "Comprar minha lista" on `/minhas-estampas`: the click that opens the first product of a buy session. */
   meusLugares: "meus_lugares",
-  /** `/<region>/outros-artigos`: an Uma Penca article (caneca, ecobag) — GA4 only, see `trackGoToUmaPenca`. */
+  /** `/<region>/canecas` and `/<region>/ecobags` (once one page, `outros-artigos`; the name is kept so the history stays one series): an Uma Penca article — GA4 only, see `trackGoToUmaPenca`. */
   outrosArtigos: "outros_artigos",
   /** A city page's "Outros artigos de <cidade>": that city's Uma Penca articles — GA4 + GoToPenca, see `trackGoToUmaPenca`. */
   cityArticles: "city_articles",

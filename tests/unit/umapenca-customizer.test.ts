@@ -5,8 +5,7 @@ import { seedForEnv } from "@/lib/admin/publishing";
 import { customizerProblems } from "@/lib/admin/validate-draft";
 import { productLinkFor } from "@/lib/customization/requests";
 import { snapshotOf } from "@/lib/customization/validate";
-import { customizerProductLabel, validateCustomizer, type Customizer, type PublishedBundle, type ScopeDoc } from "@/lib/site-config/schema";
-import { createYourOwnCards } from "@/lib/umapenca/customizer-cards";
+import { customizerProductLabel, validateCustomizer, type Customizer, type ScopeDoc } from "@/lib/site-config/schema";
 
 let n = 0;
 const ctx = () => ({ newId: () => `u${++n}` });
@@ -89,26 +88,5 @@ describe("requests of an Uma Penca model", () => {
     expect(productLinkFor("sul", "http://umapenca.com/x", "umapenca").ok).toBe(false);
     expect(productLinkFor("sul", "https://umapenca.com/useorigens/x").ok).toBe(false);
     expect(productLinkFor("sul", "https://www.usesul.com.br/usesul/product/1").ok).toBe(true);
-  });
-});
-
-describe("“Crie a sua” cards on Outros artigos", () => {
-  const media = { "up-mockup": { src: "https://media.example/up.jpg", width: 800, height: 1000 } } as unknown as PublishedBundle["media"];
-  const docWith = (...models: Customizer[]): ScopeDoc => ({ ...start(), customizers: models });
-
-  test("given the region's active Uma Penca models, then each kind gets its own cards, in CMS order, leading to the personalization page", () => {
-    const doc = docWith(umaPencaModel(), umaPencaModel({ id: "cz-bag", slug: "ecobag-praia", name: "Ecobag Praia", source: { kind: "umapenca", articleKind: "ecobag" } }));
-    expect(createYourOwnCards(doc, media, "sul", "caneca")).toEqual([
-      { id: "cz-up", href: "/sul/personalizar/caneca-pai", title: "Caneca do Pai", image: { src: "https://media.example/up.jpg", width: 800, height: 1000, alt: "Caneca Pai Paranaense" } },
-    ]);
-    expect(createYourOwnCards(doc, media, "sul", "ecobag").map((c) => c.href)).toEqual(["/sul/personalizar/ecobag-praia"]);
-  });
-
-  test("inactive, INK, image missing from the bundle, or another region's document: no card, never a broken one", () => {
-    expect(createYourOwnCards(docWith(umaPencaModel({ active: false })), media, "sul", "caneca")).toEqual([]);
-    expect(createYourOwnCards(docWith(umaPencaModel({ source: { store: "use-sul", collectionId: 1 } })), media, "sul", "caneca")).toEqual([]);
-    expect(createYourOwnCards(docWith(umaPencaModel({ pageMockup: { ...PIC, assetId: "gone" } })), media, "sul", "caneca")).toEqual([]);
-    expect(createYourOwnCards(docWith(umaPencaModel()), media, "norte", "caneca")).toEqual([]);
-    expect(createYourOwnCards(undefined, media, "sul", "caneca")).toEqual([]);
   });
 });

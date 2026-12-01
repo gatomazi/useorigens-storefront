@@ -81,13 +81,14 @@ export function structuredDefaults(template: StructuredTemplate, region: RegionS
   }
   if (template === "image-grid") {
     const anchor = uniqueAnchor("grade", takenAnchors);
-    // Two real destinations every region has (the shirt search and the Uma Penca articles), as a starting point: the owner swaps in photos and links.
+    // Real destinations every region has (the shirt search and the Uma Penca articles, one page each), as a starting point: the owner swaps in photos and links.
     return {
       id, anchor, headingId: `${anchor}-title`, template, active: true, title: "Compre por peça",
-      grid: { columns: 4, aspect: "portrait", labels: "below" },
+      grid: { columns: 3, aspect: "portrait", labels: "below" },
       tiles: [
         { label: "Camisetas", dest: { kind: "route", path: `/${region}/busca` } },
-        { label: "Canecas e ecobags", dest: { kind: "route", path: `/${region}/outros-artigos` } },
+        { label: "Canecas", dest: { kind: "route", path: `/${region}/canecas` } },
+        { label: "Ecobags", dest: { kind: "route", path: `/${region}/ecobags` } },
       ],
       appearance: noImage(),
     };

@@ -81,7 +81,7 @@ export function ThemeEditor({ scope, region, theme, globalTheme, navigation, nav
   const contrast = useMemo(() => themeContrast(resolved.effective), [resolved]);
   const preview = useMemo(() => neutral ? {
     blocks: [{ kind: "primary" as const, label: "Explorar", items: [{ label: "Todas as regiões", href: "/regioes" }, { label: "Coleções", href: "/regioes#colecoes" }, { label: "Escolher uma região", href: "/" }] }],
-    primary: [{ label: "Todas as regiões", href: "/regioes" }, { label: "Coleções", href: "/regioes#colecoes" }], collections: [], categories: [], categoriesLabel: "Coleções", states: [], regions: [],
+    primary: [{ label: "Todas as regiões", href: "/regioes" }, { label: "Coleções", href: "/regioes#colecoes" }], collections: [], categories: [], categoriesLabel: "Coleções", articles: [], articlesLabel: "Artigos", states: [], regions: [],
   } : assembleNavigation(shownRegion, isGlobal ? undefined : navigation, navData[shownRegion]), [neutral, isGlobal, shownRegion, navigation, navData]);
   const editable = !readOnly && mode === "override";
   const flagged = contrast.filter((c) => c.level !== "ok");

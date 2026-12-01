@@ -10,7 +10,7 @@ import type { NavBlockData, ResolvedNavigation, ThemeColors } from "@/lib/site-c
  * The two surfaces the editor is styling, drawn from the SAME resolved data and the SAME menu component the store uses (MobileMenuPanel), on the colours
  * being edited. Inert on purpose: nothing here links, tracks or requests anything, so opening the editor never reports an event.
  */
-export function ChromePreview({ region, navigation, colors }: { region?: RegionSlug; navigation: Pick<ResolvedNavigation, "blocks" | "primary" | "collections" | "categories" | "categoriesLabel" | "states" | "regions">; colors: ThemeColors }) {
+export function ChromePreview({ region, navigation, colors }: { region?: RegionSlug; navigation: Pick<ResolvedNavigation, "blocks" | "primary" | "collections" | "categories" | "categoriesLabel" | "articles" | "articlesLabel" | "states" | "regions">; colors: ThemeColors }) {
   const logo = region ? `/brand/logo-${region === "centro-oeste" ? "centro" : region}.png` : null;
   const name = region ? REGIONS[region].name : "páginas sem região";
   return (
@@ -27,6 +27,8 @@ export function ChromePreview({ region, navigation, colors }: { region?: RegionS
               {region && <span>Sua cidade</span>}
               {navigation.states.length > 0 && <span>Estados ▾</span>}
               {navigation.categories.length > 0 && <span>{navigation.categoriesLabel} ▾</span>}
+              {/* Like the header: one kind is a plain link, two or more are the "Artigos" dropdown. */}
+              {navigation.articles.length > 1 ? <span>{navigation.articlesLabel} ▾</span> : navigation.articles.map((a) => <span key={a.href}>{a.label}</span>)}
               {[...navigation.primary, ...navigation.collections].map((l) => <span key={l.href} className={l.highlight ? "menu-highlight menu-highlight-static py-1" : undefined} {...highlightProps(l.highlight)}>{l.label}</span>)}
             </span>
             <span className="flex items-center gap-3 text-[0.8125rem] font-semibold">

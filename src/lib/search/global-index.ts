@@ -26,7 +26,7 @@ import type { PublishedBundle, ScopeDoc, Source as CarouselSource } from "../sit
 import { collectionPagePath, collectionUrl, resolveSource, type EditorialItems, type SourceResult } from "../site-config/sources";
 import { umaPencaLookup } from "../umapenca/carousel";
 import { articleCity, isArticleOfRegion } from "../umapenca/region";
-import { ARTICLE_KIND_LABELS, type UmaPencaArticle } from "../umapenca/types";
+import { ARTICLE_KIND_LABELS, ARTICLE_KIND_PATHS, ARTICLE_KINDS, articlePagePath, type ArticleKind, type UmaPencaArticle } from "../umapenca/types";
 import { readUmaPencaSnapshot, umaPencaSnapshotPath } from "../umapenca/snapshot";
 import { prepareGlobalDocs, type GlobalDoc, type PreparedGlobalDoc } from "./global";
 
@@ -57,7 +57,8 @@ export type GlobalIndexInputs = {
   collectionStore?: CommerceStoreKey;
   /** Resolves a home carousel's source the way the home does, so a carousel that renders nothing is never a result. */
   carouselItems?: (source: CarouselSource) => number;
-  umaPencaArticles: number;
+  /** The Uma Penca kinds the region has articles of: each one is a page of its own (`/<region>/canecas`) in the results. */
+  umaPencaKinds: readonly ArticleKind[];
   /** The region's Uma Penca articles that name a city (one result each, see `umaPencaDocs`). */
   umaPencaCityArticles?: readonly UmaPencaArticle[];
   /** Ids of the products in the cities' collection ("Seu Lugar", `cityCollectionIds`): a merchandise design with a piece there is a city design. */
@@ -190,10 +191,11 @@ export function buildGlobalDocs(input: GlobalIndexInputs): GlobalDoc[] {
 
   docs.push(...umaPencaDocs(region, input.umaPencaCityArticles ?? []));
 
-  if (input.umaPencaArticles > 0) {
+  for (const kind of input.umaPencaKinds) {
+    const { singular, plural } = ARTICLE_KIND_LABELS[kind];
     docs.push({
-      key: "page:outros-artigos", kind: "page", region, title: "Outros artigos", subtitle: "Canecas e ecobags", href: `/${region}/outros-artigos`,
-      tag: "Página", rank: 3, names: ["Outros artigos"], strong: ["canecas", "caneca", "ecobags", "ecobag"], weak: [],
+      key: `page:${ARTICLE_KIND_PATHS[kind]}`, kind: "page", region, title: plural, subtitle: "Vendidas pela Uma Penca", href: articlePagePath(region, kind),
+      tag: "Página", rank: 3, names: [plural, "Outros artigos"], strong: [plural.toLowerCase(), singular.toLowerCase()], weak: [],
     });
   }
 
@@ -338,7 +340,7 @@ export function globalSearchIndex(): Built {
     };
     const docs = buildGlobalDocs({
       region, catalog, garmentIndex, doc, media: bundle?.media, collections: store ? collectionsForRegion(region, (s) => catalog.productsOfStore(s)) : [], collectionStore, carouselItems,
-      umaPencaArticles: umaPenca.filter((a) => isArticleOfRegion(a, region)).length, umaPencaCityArticles: umaPenca.filter((a) => a.region === region), cityCollection: cityCollectionIds(store?.collections ?? []), locks,
+      umaPencaKinds: ARTICLE_KINDS.filter((kind) => umaPenca.some((a) => a.kind === kind && isArticleOfRegion(a, region))), umaPencaCityArticles: umaPenca.filter((a) => a.region === region), cityCollection: cityCollectionIds(store?.collections ?? []), locks,
     });
     for (const d of docs) {
       byKind[d.kind] = (byKind[d.kind] ?? 0) + 1;
