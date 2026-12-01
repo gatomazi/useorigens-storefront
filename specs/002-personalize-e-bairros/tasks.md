@@ -27,22 +27,22 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 
 ## PR B · só solicitação (`feat/personalize-solicitacao`, worktree novo, a partir da `main` depois do PR A)
 
-- [ ] **T7. Campo de cidade no modelo e na validação** (R11)
+- [x] **T7. Campo de cidade no modelo e na validação** (R11)
   - How: `CustomField.type: "text" | "city"` no `schema.ts`; `validateSubmission(m, input, checks?)` exige "Nome/UF" (`parseCityValue`) e, no servidor, `cityExists`; `summaryOf` e o resumo ao vivo mostram "Nome (UF)".
   - Verify: `customization-validate.test.ts` (cidade válida, sem UF, fora da lista, UF trocada, campo vazio obrigatório e opcional); o `schema` recusa `type` desconhecido.
-- [ ] **T8. Campo de cidade no formulário, no envio e no painel** (R11, R13)
+- [x] **T8. Campo de cidade no formulário, no envio e no painel** (R11, R13)
   - How: `submitCustomizationAction` passa `cityExists` (lista do IBGE no servidor); `CustomizerForm` desenha o `CityField` no campo `city`; `customizer-form.ts` e o editor de campos do painel escolhem o tipo ("Texto" ou "Cidade (lista do IBGE)").
   - Verify: `customizer-form.test.ts` e `customization-artwork-action.test.ts` com casos novos; captura do formulário "Seu bairro" de teste (desktop e celular) com autocomplete; a fila mostra "Cidade: … (UF)" e "Bairro: …" em linhas separadas.
-- [ ] **T9. Chave `PERSONALIZACAO_SO_SOLICITACAO`** (R17)
+- [x] **T9. Chave `PERSONALIZACAO_SO_SOLICITACAO`** (R17)
   - How: `request-only.ts` (puro) com `requestOnly(env)` e `effectiveDirectPurchase(model, env)`; usado só em `startProductsAction` (responde `fallback: true`) e em `CustomizerPageView` (`direct`); aviso fixo no painel de Personalização quando ligada; `.env.example` documenta, desligada.
   - Verify: `request-only.test.ts` novo (ligada/desligada, valores `on`/`1`/`true`, modelo sem compra direta, valores estranhos); com a chave ligada, o formulário de Natal local fica em "Enviar solicitação".
-- [ ] **T10. Fixar que o envio nunca fala com a INK e os limites** (R12, R14)
+- [x] **T10. Fixar que o envio nunca fala com a INK e os limites** (R12, R14)
   - How: teste que mocka `inkProductClientFor`/`startProductJob` e prova que `submitCustomizationAction` não chama nenhum, e que `startProductsAction` com a chave ligada não chega ao cliente; casos de bairro vazio, só espaços, `<`, emoji e texto longo.
   - Verify: `npx vitest run` do arquivo novo; o teste falha se alguém ligar o envio ao cliente da INK (conferido ao quebrar de propósito uma vez e desfazer).
-- [ ] **T11. Documentação para a equipe** (R15)
+- [x] **T11. Documentação para a equipe** (R15)
   - How: `docs/personalizacao-editor.md` ganha "Pedido de estampa para bairro (só solicitação)": modelo, campos, a Campanha em duas metades apontando para ele; `docs/ink/painel-manual.md` ganha o passo da equipe (nome "<Bairro> | Origem Personalizado <UF>", tag com o município, conferir "Lugares de <cidade>" depois do sync).
   - Verify: leitura do texto contra o código; nenhum comando que use a API de produto da INK.
-- [ ] **T12. Verificação visual e PR B** (R11–R15, R17, entrega)
+- [x] **T12. Verificação visual e PR B** (R11–R15, R17, entrega)
   - How: com a chave ligada e desligada, enviar um pedido de teste do "Seu bairro" no ambiente local e ver a página de acompanhamento e a fila no painel; capturas desktop e celular; `gh pr create`.
   - Verify: capturas anexadas; `npm run typecheck`, `npm run lint` e `npx vitest run` sem falha nova; PR aberto.
 
