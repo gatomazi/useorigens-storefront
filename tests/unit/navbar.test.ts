@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { applyOp, type DraftOp } from "@/lib/admin/draft-ops";
 import { diffDocs } from "@/lib/admin/diff";
-import { MAX_NAVBAR_GROUP, validateScopeDoc, type CollectionMenu, type CollectionRef, type ScopeDoc } from "@/lib/site-config/schema";
+import { MAX_NAVBAR_GROUP, validateScopeDoc, type CollectionMenu, type CollectionRef, type Customizer, type PublishedBundle, type ScopeDoc } from "@/lib/site-config/schema";
 import { effectiveMenu, menuPositionOf, movedOnTop, withMenuPosition } from "@/lib/site-config/collection-menu";
 import { effectiveNavbarGroups } from "@/lib/site-config/navbar-groups";
 import { buildSeedBundle } from "@/lib/site-config/seed";
@@ -187,9 +187,10 @@ describe("what the storefront and the Worker read", () => {
     id, name, slug, position, isAvailable: true, reportedProductCount: 10, matchedCount: 10, merchCount: 10, cityDesignCount: 0, memberIds: ["1", "2", "3"], ...extra,
   });
 
-  async function setup(collectionsKey: Record<string, unknown> | null, collections: unknown[], extraDoc: Partial<ScopeDoc> = {}) {
+  async function setup(collectionsKey: Record<string, unknown> | null, collections: unknown[], extraDoc: Partial<ScopeDoc> = {}, extraMedia: PublishedBundle["media"] = {}) {
     await mkdir(path.join(dir, "site-config"), { recursive: true });
     const bundle = seedBundle();
+    bundle.media = { ...bundle.media, ...extraMedia };
     bundle.docs.sul = { ...bundle.docs.sul, ...extraDoc, ...(collectionsKey ? { collections: { enabled: [], ...collectionsKey } } : {}) } as ScopeDoc;
     bundle.releaseId = "r1";
     await writeFile(path.join(dir, "site-config", "published.json"), JSON.stringify(bundle));
@@ -281,6 +282,35 @@ describe("what the storefront and the Worker read", () => {
       expect(site.blocks.every((b) => b.items.length > 0)).toBe(true);
       // `top`/`more` are untouched by it.
       expect(titles(navbar.top)).toEqual(["Feito Para Você", "Novidades"]);
+    });
+
+    describe("the Personalize link", () => {
+      const request = (over: Partial<Customizer> = {}): Customizer => ({
+        id: "cz-bairro", slug: "seu-bairro", name: "Seu bairro", source: { store: "use-sul", collectionId: 1 }, fields: [], previewMode: "mockupWithTextSummary", active: true, version: 1,
+        pageMockup: { assetId: "img-bairro", alt: "Camiseta Seu bairro", decorative: false }, ...over,
+      });
+      const media = { "img-bairro": { src: "/m/bairro.webp", width: 800, height: 800 } };
+
+      test("given a published model to list, when the Worker reads the menu, then the site's bar and phone menu lead to the page, before the collections", async () => {
+        vi.stubEnv("SITE_CONFIG_HOME", "on");
+        const menu = { top: [ref(4), ref(1)], hidden: [], added: [] };
+        const { navbar, siteUrl } = await setup({ menu }, seven, { customizers: [request()] }, media);
+        const site = navbar.site!;
+        expect(site.bar.map((l) => l.url)).toContain(`${siteUrl}/sul/personalizar`);
+        expect(site.bar.slice(-2).map((l) => l.label)).toEqual(["Feito Para Você", "Novidades"]); // the collections stay last
+        expect(site.blocks.find((b) => b.kind === "primary")!.items.map((i) => [i.label, i.url])).toContainEqual(["Personalize", `${siteUrl}/sul/personalizar`]);
+        expect(titles(navbar.top)).toEqual(["Feito Para Você", "Novidades"]); // `top`/`more` are untouched
+      });
+
+      test("given nothing to list (no model, an inactive one, or its image missing from the bundle), when the Worker reads the menu, then there is no link", async () => {
+        vi.stubEnv("SITE_CONFIG_HOME", "on");
+        for (const [customizers, withMedia] of [[[], media], [[request({ active: false })], media], [[request()], {}]] as const) {
+          vi.resetModules();
+          const { navbar } = await setup({ menu: empty }, seven, { customizers: [...customizers] }, withMedia);
+          expect(navbar.site!.bar.some((l) => l.url.endsWith("/sul/personalizar"))).toBe(false);
+          expect(navbar.site!.blocks.flatMap((b) => b.items).some((i) => i.label === "Personalize")).toBe(false);
+        }
+      });
     });
 
     test("given a renamed Categorias block, when the Worker reads the menu, then it gets that name", async () => {

@@ -54,20 +54,19 @@ export default async function PersonalizationHubPage({ params }: Props) {
   }
   const cards = published ? personalizationCards(published.bundle.docs[region], published.bundle.media, region) : [];
   if (cards.length === 0) notFound();
-  const instant = cards.some((c) => c.price);
 
   return (
     <div className="wrap py-10 lg:py-16">
       <header>
         <h1 className="t-h1">Personalize a sua</h1>
         <p className="t-body mt-3 max-w-[60ch]">
-          Escolha a estampa e coloque o que é seu: o sobrenome da família, a sua cidade, a sua placa. Você vê na camiseta antes de comprar{instant ? " e compra na hora, na loja Use Origens" : ""}.
+          Escolha a estampa e coloque o que é seu: o sobrenome da família, a sua cidade, a sua placa. Você vê na camiseta antes de comprar.
         </p>
       </header>
       <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:mt-14 lg:grid-cols-4">
         {cards.map((card, i) => (
           <li key={card.id}>
-            <CreateYourOwnCard card={card} sizes={SIZES} priority={i < 2} cta="Personalizar" />
+            <CreateYourOwnCard card={card} sizes={SIZES} priority={i < 2} />
           </li>
         ))}
       </ul>

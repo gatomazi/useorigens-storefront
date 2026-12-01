@@ -1,8 +1,7 @@
 import type { RegionSlug } from "../geo/regions";
 import { customizerHref, HUB_PAGE_SLUG } from "../site-config/pages";
-import { isUmaPencaSource, type DirectPurchase, type PublishedBundle, type ScopeDoc } from "../site-config/schema";
+import { isUmaPencaSource, type Customizer, type MediaRef, type PublishedBundle, type ScopeDoc } from "../site-config/schema";
 import type { CreateYourOwnCard } from "../umapenca/customizer-cards";
-import { brl, directPrices } from "./promo";
 
 /** The region's page with every personalized print: `/<region>/personalizar`. */
 export const personalizationHubHref = (region: RegionSlug): string => `/${region}/personalizar`;
@@ -13,36 +12,55 @@ export const personalizationHubHref = (region: RegionSlug): string => `/${region
  */
 export { HUB_PAGE_SLUG };
 
-/**
- * The cards of the personalization page: the region's PUBLISHED, active models with the art editor (the surname, the plate…), in the CMS order.
- * Pure. Same rules as the "Crie a sua" cards (src/lib/umapenca/customizer-cards.ts): a model without a mockup, whose image is not in the bundle,
- * or of another region is left out — never a broken card. Uma Penca models stay on "Outros artigos"; the old text-only request forms are not
- * listed. With direct purchase on, the card shows the shirt price (inside the promo window, the promo price and the regular one struck through).
- */
-/** O preço da camiseta no card; dentro da janela da promoção, o promocional e o normal (riscado). */
-function cardPrice(direct: DirectPurchase, now: Date): Pick<CreateYourOwnCard, "price" | "fullPrice"> {
-  const p = directPrices(direct, "camiseta", now);
-  if (!p) return {};
-  return p.promotionalPrice ? { price: brl(p.promotionalPrice), fullPrice: brl(p.price) } : { price: brl(p.price) };
-}
+export type ListableModel = { model: Customizer; ref: MediaRef; info: PublishedBundle["media"][string] };
 
-export function personalizationCards(doc: ScopeDoc | undefined, media: PublishedBundle["media"], region: RegionSlug, now: Date = new Date()): CreateYourOwnCard[] {
+/**
+ * The shirt models of the personalization page: the region's PUBLISHED, active ones, with the art editor (the surname, the plate…) or as a plain
+ * request (a neighbourhood, a legend), in the CMS order. Pure; the page, its cards and the site search all read this list, so they never disagree.
+ * Same rules as the "Crie a sua" cards (src/lib/umapenca/customizer-cards.ts): a model without a mockup, whose image is not in the bundle, or of
+ * another region is left out — never a broken card. Uma Penca models (canecas, ecobags) stay on "Outros artigos".
+ */
+export function listablePersonalizationModels(doc: ScopeDoc | undefined, media: PublishedBundle["media"], region: RegionSlug): ListableModel[] {
   if (!doc || doc.scope !== region) return [];
   return (doc.customizers ?? []).flatMap((model) => {
-    if (!model.active || !model.pageMockup || isUmaPencaSource(model.source) || !model.studioArts?.length) return [];
+    if (!model.active || !model.pageMockup || isUmaPencaSource(model.source)) return [];
     const ref = model.cardImage ?? model.pageMockup;
     const info = media[ref.assetId];
-    if (!info) return [];
-    const direct = model.directPurchase?.enabled ? model.directPurchase : undefined;
-    return [
-      {
-        id: model.id,
-        href: customizerHref(region, model),
-        title: model.name,
-        ...(model.description ? { description: model.description } : {}),
-        ...(direct ? cardPrice(direct, now) : {}),
-        image: { src: info.src, width: info.width, height: info.height, ...(info.variants ? { variants: info.variants } : {}), alt: ref.decorative ? "" : ref.alt || model.name },
-      },
-    ];
+    return info ? [{ model, ref, info }] : [];
   });
+}
+
+/** What the card's button says: a model with the art editor is personalized on the spot; one without it is a request the team answers. */
+export const personalizationCta = (model: Pick<Customizer, "studioArts">): "Personalizar" | "Solicitar" => (model.studioArts?.length ? "Personalizar" : "Solicitar");
+
+/**
+ * The cards of the personalization page. Never a price or a promise of buying on the spot: the personalization section only invites to personalize
+ * or to ask (the owner's rule), whatever the model's direct purchase says.
+ */
+export function personalizationCards(doc: ScopeDoc | undefined, media: PublishedBundle["media"], region: RegionSlug): CreateYourOwnCard[] {
+  return listablePersonalizationModels(doc, media, region).map(({ model, ref, info }) => ({
+    id: model.id,
+    href: customizerHref(region, model),
+    title: model.name,
+    ...(model.description ? { description: model.description } : {}),
+    cta: personalizationCta(model),
+    image: { src: info.src, width: info.width, height: info.height, ...(info.variants ? { variants: info.variants } : {}), alt: ref.decorative ? "" : ref.alt || model.name },
+  }));
+}
+
+/**
+ * The address the menu's "Personalize" link leads to, for a PUBLISHED region document: present only while the page has a card to show, so the menu
+ * never leads to an empty page (that page answers 404 without cards).
+ */
+export function personalizeLinkOf(doc: ScopeDoc | undefined, media: PublishedBundle["media"], region: RegionSlug): { personalizeHref: string } | Record<string, never> {
+  return listablePersonalizationModels(doc, media, region).length > 0 ? { personalizeHref: personalizationHubHref(region) } : {};
+}
+
+/**
+ * The same for a DRAFT (the panel's menu preview): a model's image may not be published yet, so only the models count. The storefront decides again
+ * with the published images (`personalizeLinkOf`).
+ */
+export function draftPersonalizeLinkOf(doc: ScopeDoc | undefined, region: RegionSlug): { personalizeHref: string } | Record<string, never> {
+  const any = doc?.scope === region && (doc.customizers ?? []).some((m) => m.active && m.pageMockup && !isUmaPencaSource(m.source));
+  return any ? { personalizeHref: personalizationHubHref(region) } : {};
 }

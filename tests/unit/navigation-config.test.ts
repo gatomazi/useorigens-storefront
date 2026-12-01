@@ -4,7 +4,7 @@ import { diffDocs } from "@/lib/admin/diff";
 import { normalizeHex, parseNavigationForm, parseThemeForm } from "@/lib/admin/navigation-form";
 import { themeBlockers } from "@/lib/admin/publishing";
 import { REGION_SLUGS, REGIONS, type RegionSlug } from "@/lib/geo/regions";
-import { assembleNavigation, contrastMessage, navData, resolveNavigation, resolveTheme, themeContrast, themeCssVars, themeDefaults, themeProblems, validateNavigation, validateTheme, type NavigationConfig, type ThemeConfig } from "@/lib/site-config/navigation";
+import { assembleNavigation, contrastMessage, headerBarItems, navData, resolveNavigation, resolveTheme, themeContrast, themeCssVars, themeDefaults, themeProblems, validateNavigation, validateTheme, type NavigationConfig, type ThemeConfig } from "@/lib/site-config/navigation";
 import { sanitizeBundle } from "@/lib/site-config/sanitize";
 import { validateBundle, validateScopeDoc, type ScopeDoc } from "@/lib/site-config/schema";
 import { buildSeedBundle } from "@/lib/site-config/seed";
@@ -144,6 +144,50 @@ describe("regional menu: labels, order and visibility from the CMS", () => {
     const data = navData({ region: "sul", doc, launched: ALL, coveredUfs: null });
     const draft: NavigationConfig = { statesBlock: { label: "Escolha", visible: true, order: 1 } };
     expect(assembleNavigation("sul", draft, data)).toEqual(resolveNavigation({ region: "sul", doc: { ...doc, navigation: draft }, launched: ALL, coveredUfs: null }));
+  });
+});
+
+describe("regional menu: the Personalize link", () => {
+  const withPage = (config?: NavigationConfig) => resolveNavigation({ region: "sul", doc: { ...sulDoc(), ...(config ? { navigation: config } : {}) }, launched: ALL, coveredUfs: null, personalizeHref: "/sul/personalizar" });
+
+  test("given the region's personalization page has something to list, when built, then the bar and the phone menu lead to it, after the home's links", () => {
+    const nav = withPage();
+    expect(block(nav, "primary")!.items.map((i) => [i.label, i.href])).toEqual([["Estilos", "/sul#estilos"], ["Fala daqui", "/sul#fala"], ["Estados", "/sul#estados"], ["Personalize", "/sul/personalizar"]]);
+    expect(headerBarItems(nav).map((i) => i.href)).toContain("/sul/personalizar");
+  });
+
+  test("given nothing to list (no address), when built, then there is no link: the menu never leads to an empty page", () => {
+    expect(block(labels("sul", sulDoc()), "primary")!.items.map((i) => i.label)).not.toContain("Personalize");
+    expect(block(labels("sul", undefined), "primary")!.items.map((i) => i.label)).toEqual(["Estilos", "Fala daqui", "Estados"]);
+  });
+
+  test("given the editor renamed, moved and hid it, when built, then it follows (a hidden one is gone from the bar too)", () => {
+    const moved = withPage({ primaryLinks: [{ id: "personalize", destination: "personalize", label: "Sua estampa", visible: true, order: 5 }] });
+    expect(block(moved, "primary")!.items.map((i) => i.label)).toEqual(["Sua estampa", "Estilos", "Fala daqui", "Estados"]);
+    const hidden = withPage({ primaryLinks: [{ id: "personalize", destination: "personalize", label: "Personalize", visible: false, order: 40 }] });
+    expect(block(hidden, "primary")!.items.map((i) => i.label)).toEqual(["Estilos", "Fala daqui", "Estados"]);
+    expect(headerBarItems(hidden).map((i) => i.href)).not.toContain("/sul/personalizar");
+  });
+
+  test("given a configuration published before the link existed, when validated and built, then it stays valid and the link appears with its defaults", () => {
+    const old: NavigationConfig = { primaryLinks: [
+      { id: "styles", destination: "styles", label: "Estilos", visible: true, order: 10 },
+      { id: "speech", destination: "speech", label: "Fala daqui", visible: true, order: 20 },
+      { id: "states", destination: "states", label: "Estados", visible: true, order: 30 },
+    ] };
+    expect(validateNavigation(old, "sul").ok).toBe(true);
+    expect(block(withPage(old), "primary")!.items.map((i) => i.label)).toEqual(["Estilos", "Fala daqui", "Estados", "Personalize"]);
+  });
+
+  test("given a form left open before the link existed, when parsed, then it is read as before; the full form carries the new row", () => {
+    const rows = (names: string[], prefix: string, label: string) => Object.fromEntries(names.flatMap((k) => [[`${prefix}${k}_label`, label], [`${prefix}${k}_visible`, "on"], [`${prefix}${k}_order`, "10"]]));
+    const before = { ...rows(["primaryBlock", "categoriesBlock", "statesBlock", "regionsBlock"], "", "Bloco"), ...rows(["styles", "speech", "states"], "link_", "Link") };
+    const old = parseNavigationForm(form(before), "sul");
+    expect(old.ok).toBe(true);
+    if (old.ok) expect(old.value.primaryLinks!.map((l) => l.destination)).toEqual(["styles", "speech", "states"]);
+    const full = parseNavigationForm(form({ ...before, ...rows(["personalize"], "link_", "Personalize"), link_personalize_order: "40" }), "sul");
+    expect(full.ok).toBe(true);
+    if (full.ok) expect(full.value.primaryLinks!.find((l) => l.destination === "personalize")).toEqual({ id: "personalize", destination: "personalize", label: "Personalize", visible: true, order: 40 });
   });
 });
 
@@ -300,6 +344,7 @@ describe("editing: draft operations, forms and the publish screen's list of chan
       link_styles_label: "Estilos", link_styles_visible: "on", link_styles_order: "10",
       link_speech_label: "Fala daqui", link_speech_visible: "on", link_speech_order: "20",
       link_states_label: "Estados", link_states_visible: "on", link_states_order: "30",
+      link_personalize_label: "Personalize", link_personalize_visible: "on", link_personalize_order: "40",
       ...over,
     });
 
