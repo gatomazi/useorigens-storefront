@@ -404,7 +404,7 @@ export function HomeSections({
                 {s.subtitle && <p className="t-body mt-2 max-w-[60ch] text-ink-soft">{s.subtitle}</p>}
                 <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:mt-10 lg:grid-cols-4">
                   {cards.map((card) => (
-                    <li key={card.id}><CreateYourOwnCard card={card} sizes="(min-width: 1024px) 25vw, 50vw" cta="Personalizar" /></li>
+                    <li key={card.id}><CreateYourOwnCard card={card} sizes="(min-width: 1024px) 25vw, 50vw" /></li>
                   ))}
                 </ul>
               </section>

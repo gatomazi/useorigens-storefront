@@ -4,12 +4,13 @@ import { getCatalog } from "../catalog/repository";
 import { citiesOfRegion } from "../geo/cities";
 import { localitiesOfRegion, stateLocalityCounts, stateLocalityLabel } from "../geo/localities";
 import type { RegionSlug } from "../geo/regions";
+import { personalizeLinkOf } from "../customization/hub";
 import { launchedRegions } from "../regions/launched";
 import { articleNavItems } from "../umapenca/nav";
 import { siteConfigHomeEnabled } from "./flag";
 import { readPublished } from "./published";
 import { homeThemeCssVars, resolveNavigation, resolveTheme, themeCssVars, type ResolvedNavigation, type ResolvedTheme } from "./navigation";
-import { homeThemeOf, type HomeThemeName, type ScopeDoc } from "./schema";
+import { homeThemeOf, type HomeThemeName, type PublishedBundle, type ScopeDoc } from "./schema";
 import { neutralThemeCssVars } from "./neutral-theme";
 import type { CSSProperties } from "react";
 
@@ -22,11 +23,11 @@ import type { CSSProperties } from "react";
 /** `homeTheme`: the theme of the region's home ("original" / "editorial"): the footer follows it. */
 export type RegionChrome = { navigation: ResolvedNavigation; theme: ResolvedTheme; cssVars: Record<string, string>; homeTheme: HomeThemeName };
 
-function publishedDocs(region: RegionSlug): { doc: ScopeDoc | undefined; global: ScopeDoc | undefined } {
-  if (!siteConfigHomeEnabled()) return { doc: undefined, global: undefined };
+function publishedDocs(region: RegionSlug): { doc: ScopeDoc | undefined; global: ScopeDoc | undefined; media: PublishedBundle["media"] } {
+  if (!siteConfigHomeEnabled()) return { doc: undefined, global: undefined, media: {} };
   const state = readPublished();
   // The seed is the fallback bundle, not a publication: only a real published release may theme or re-label anything.
-  return state.source === "published" ? { doc: state.bundle.docs[region], global: state.bundle.docs.global } : { doc: undefined, global: undefined };
+  return state.source === "published" ? { doc: state.bundle.docs[region], global: state.bundle.docs.global, media: state.bundle.media } : { doc: undefined, global: undefined, media: {} };
 }
 
 /** UFs of the region with at least one product (a state without products has no page worth linking); `null` when nothing is covered at all (no catalog yet). */
@@ -46,10 +47,11 @@ function stateDetails(region: RegionSlug): Record<string, string> {
 }
 
 export function regionChrome(region: RegionSlug): RegionChrome {
-  const { doc, global } = publishedDocs(region);
+  const { doc, global, media } = publishedDocs(region);
   const theme = resolveTheme(region, doc, global);
   return {
-    navigation: resolveNavigation({ region, doc, launched: launchedRegions(), coveredUfs: coveredUfs(region), collections: siteCollectionMenu(region, doc), articles: articleNavItems(region), stateDetails: stateDetails(region) }),
+    // "Personalize" is in the menu only while the personalization page has a card to show (never a link to an empty page).
+    navigation: resolveNavigation({ region, doc, launched: launchedRegions(), coveredUfs: coveredUfs(region), collections: siteCollectionMenu(region, doc), articles: articleNavItems(region), stateDetails: stateDetails(region), ...personalizeLinkOf(doc, media, region) }),
     theme,
     cssVars: { ...themeCssVars(theme.configured, theme.effective), ...homeThemeCssVars(doc, theme.effective) },
     homeTheme: homeThemeOf(doc),

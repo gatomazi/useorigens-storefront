@@ -20,9 +20,9 @@ import { launchedRegions } from "../regions/launched";
 import { siteConfigHomeEnabled } from "../site-config/flag";
 import { customizerHref, landingCollection, pageHref, PAGE_KIND_LABEL } from "../site-config/pages";
 import { bundleCollectionLocks, collectionLocks, todayInBrasilia } from "../site-config/checkpoints";
-import { HUB_PAGE_SLUG, personalizationCards, personalizationHubHref } from "../customization/hub";
+import { HUB_PAGE_SLUG, listablePersonalizationModels, personalizationCards, personalizationHubHref } from "../customization/hub";
 import { readPublished } from "../site-config/published";
-import type { PublishedBundle, ScopeDoc, Source as CarouselSource } from "../site-config/schema";
+import { isUmaPencaSource, type PublishedBundle, type ScopeDoc, type Source as CarouselSource } from "../site-config/schema";
 import { collectionPagePath, collectionUrl, resolveSource, type EditorialItems, type SourceResult } from "../site-config/sources";
 import { umaPencaLookup } from "../umapenca/carousel";
 import { articleCity, isArticleOfRegion } from "../umapenca/region";
@@ -170,8 +170,11 @@ export function buildGlobalDocs(input: GlobalIndexInputs): GlobalDoc[] {
         tag: "Personalize", rank: 1, names: ["Personalize a sua", "Estampas personalizáveis"], strong: ["personalizar", "personalizada", "personalizadas", "personalizavel"], weak: [],
       });
     }
+    // The same shirt models the personalization page lists (never one the page would leave out); the Uma Penca ones (canecas) have their own page and stay as they were.
+    const listed = new Set(listablePersonalizationModels(doc, input.media ?? {}, region).map((m) => m.model.id));
     for (const model of doc.customizers ?? []) {
       if (!model.active || !model.pageMockup) continue;
+      if (!isUmaPencaSource(model.source) && !listed.has(model.id)) continue;
       const ref = model.cardImage ?? model.pageMockup;
       const img = input.media?.[ref.assetId];
       docs.push({

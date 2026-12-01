@@ -145,3 +145,16 @@ Depois:
 | Renomear categoria | Só na tela |
 
 Uma operação nova que virar rotina entra nesta tabela, com o fluxo observado e as travas.
+
+### Atender um pedido de estampa de bairro
+
+O pedido chega pelo modelo "Seu bairro" (`docs/personalizacao-editor.md`) e **não cria nada na INK**: a API de produtos está desligada (§1), então a arte e o produto são feitos à mão.
+
+1. **Ler o pedido**: Personalização → Solicitações → abrir. Aparecem *Cidade (UF)*, *Bairro* e o contato (só no painel). Mudar para **Em criação**.
+2. **Criar a arte** do bairro (geradores em `arte-lojas/`, família Origem). Conferir a grafia do bairro com o cliente se houver dúvida.
+3. **Criar o produto na tela da INK** (§1: é o único caminho), camiseta clássica, com:
+   - **Nome**: `<Bairro> | Origem Personalizado <UF>` (a UF da cidade do pedido). É o padrão dos pedidos de cliente; `Origem Localidade` é das localidades que a loja já vende (ex.: `Scharlau | Origem Localidade RS`).
+   - **Tags**: **acrescentar** o nome do município, escrito como no IBGE (`São Leopoldo`), e manter `Camiseta Regional com Identidade`. É a tag que liga a arte à cidade (§4, "Origem e Coordenadas de um lugar que não é município"): sem ela, a arte fica fora do site e do assistente (`city-not-found`).
+   - Preço, descrição e imagem como as outras Origens.
+4. **Esperar o sync diário do catálogo** (~06:51 UTC) e conferir: a arte aparece em "Lugares de <cidade>" na página da cidade e na busca; pelo conector, `origens_search_products` com `city` = o município (ela entra como lugar da cidade, nunca como a estampa principal). Se continuar fora, `origens_catalog_status` com `include_unclassified` mostra o motivo.
+5. **Voltar à solicitação**: marcar **Arte pronta**, colar o **link do produto** (só aceita a loja INK da região), falar com o cliente pelo contato informado (a pessoa da equipe envia a mensagem; o site não envia nada) e marcar **Cliente contatado**.

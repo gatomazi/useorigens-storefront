@@ -31,7 +31,10 @@ function block(fd: FormReader, key: string, label: string, errors: string[]): Na
 
 export const NAV_BLOCK_KEYS = { primaryBlock: "Bloco Comprar", categoriesBlock: "Bloco Categorias", articlesBlock: "Bloco Artigos", statesBlock: "Bloco de estados", regionsBlock: "Bloco de outras regiões" } as const;
 
-/** The navigation the editor submitted (always the full set: the five blocks and the three known links). */
+/**
+ * The navigation the editor submitted (always the full set: the five blocks and the known links). The "Personalize" link came after the others: a
+ * form left open in a tab before it existed has no such row, and is read as before instead of failing on a field it never showed.
+ */
 export function parseNavigationForm(fd: FormReader, scope: Scope): Parsed<NavigationConfig> {
   const errors: string[] = [];
   const config: NavigationConfig = {
@@ -41,7 +44,7 @@ export function parseNavigationForm(fd: FormReader, scope: Scope): Parsed<Naviga
     ...(fd.get("articlesBlock_label") === null ? {} : { articlesBlock: block(fd, "articlesBlock", NAV_BLOCK_KEYS.articlesBlock, errors) }),
     statesBlock: block(fd, "statesBlock", NAV_BLOCK_KEYS.statesBlock, errors),
     regionsBlock: block(fd, "regionsBlock", NAV_BLOCK_KEYS.regionsBlock, errors),
-    primaryLinks: NAV_DESTINATIONS.map((destination): NavPrimaryLink => ({
+    primaryLinks: NAV_DESTINATIONS.filter((destination) => destination !== "personalize" || fd.get(`link_${destination}_order`) !== null).map((destination): NavPrimaryLink => ({
       id: destination,
       destination,
       label: text(fd, `link_${destination}_label`),

@@ -19,6 +19,7 @@ import { getCollections } from "@/lib/catalog/collections-file";
 import { storeForRegion } from "@/lib/catalog/commerce-mode";
 import { coveredUfs } from "@/lib/site-config/chrome";
 import { articleNavItems } from "@/lib/umapenca/nav";
+import { draftPersonalizeLinkOf } from "@/lib/customization/hub";
 import { navData, resolveTheme } from "@/lib/site-config/navigation";
 
 /**
@@ -31,7 +32,7 @@ export default async function NavigationPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const [ws, global] = await Promise.all([loadWorkspace(scope), loadWorkspace("global")]);
   // The real data the menu is made of, today: the home's own sections (the draft), the launched regions, the states that have products.
-  const data = navData({ region: scope, doc: ws.doc, launched: launchedRegions(), coveredUfs: coveredUfs(scope), collections: siteCollectionMenu(scope, ws.doc), articles: articleNavItems(scope) });
+  const data = navData({ region: scope, doc: ws.doc, launched: launchedRegions(), coveredUfs: coveredUfs(scope), collections: siteCollectionMenu(scope, ws.doc), articles: articleNavItems(scope), ...draftPersonalizeLinkOf(ws.doc, scope) });
   const colors = resolveTheme(scope, ws.doc, global.doc).effective;
   const synced = Boolean(getCollections().stores[storeForRegion(scope)]);
   const sectionLinks = (ws.doc.home?.sections ?? []).filter((s) => s.nav);

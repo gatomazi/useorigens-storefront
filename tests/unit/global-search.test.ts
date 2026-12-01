@@ -8,7 +8,7 @@ import { REGIONS, type RegionSlug } from "@/lib/geo/regions";
 import { placeSearchCopy } from "@/lib/search/copy";
 import { prepareGlobalDocs, searchGlobal, type GlobalDoc } from "@/lib/search/global";
 import { buildGlobalDocs, cityCollectionIds, clusterPieces } from "@/lib/search/global-index";
-import { validateScopeDoc, type ScopeDoc } from "@/lib/site-config/schema";
+import { validateScopeDoc, type Customizer, type PublishedBundle, type ScopeDoc } from "@/lib/site-config/schema";
 import { buildSeedBundle } from "@/lib/site-config/seed";
 import { applyOp } from "@/lib/admin/draft-ops";
 import { diffDocs } from "@/lib/admin/diff";
@@ -321,6 +321,37 @@ describe("global search: the city's caneca (Uma Penca)", () => {
     expect(titles(idx(true).search("bagé"), "designs")).toEqual(["Bagé · Caneca"]);
     expect(titles(idx().search("caneca tijucas"), "designs")).toEqual(["Tijucas · Caneca"]);
     expect(titles(idx().search("caneca bage"), "designs")).toEqual(["Bagé · Caneca"]);
+  });
+});
+
+describe("global search: personalization models", () => {
+  const T = "1793300715844-02b539b5-caf7-4e18-b9cf-0a245d34827c";
+  const media = { "img-ok": { src: "/m/ok.webp", width: 800, height: 800 } } as unknown as PublishedBundle["media"];
+  const model = (over: Partial<Customizer>): Customizer => ({
+    id: "cz", slug: "x", name: "X", source: { store: "use-sul", collectionId: 1 }, fields: [], previewMode: "mockupWithTextSummary", active: true, version: 1,
+    pageMockup: { assetId: "img-ok", alt: "", decorative: false }, ...over,
+  });
+  const docs = (customizers: Customizer[], withMedia = true) =>
+    buildGlobalDocs({ region: "sul", catalog: sulCatalog, garmentIndex, doc: { ...sulDoc([]), customizers }, collections: [], umaPencaKinds: [], ...(withMedia ? { media } : {}) });
+  const keys = (list: GlobalDoc[]) => list.filter((d) => d.key.startsWith("cz")).map((d) => d.key);
+
+  test("finds the shirt models the personalization page lists, with or without the art editor, and the caneca, which has its own page", () => {
+    const list = docs([
+      model({ id: "natal", name: "Natal em família", studioArts: [{ label: "A", versions: [{ templateId: T }] }] }),
+      model({ id: "bairro", name: "Seu bairro" }), // a plain request
+      model({ id: "caneca", name: "Canecas", source: { kind: "umapenca", articleKind: "caneca" } as Customizer["source"] }),
+    ]);
+    expect(keys(list)).toEqual(["cz-hub", "cz:natal", "cz:bairro", "cz:caneca"]);
+    expect(list.find((d) => d.key === "cz:bairro")).toMatchObject({ title: "Seu bairro", href: "/sul/personalizar/x", tag: "Personalize" });
+  });
+
+  test("never offers a model the page would leave out (off, or an image missing from the bundle)", () => {
+    const list = docs([
+      model({ id: "off", active: false }),
+      model({ id: "lost", pageMockup: { assetId: "gone", alt: "", decorative: false } }),
+      model({ id: "fine" }),
+    ]);
+    expect(keys(list)).toEqual(["cz:fine"]);
   });
 });
 

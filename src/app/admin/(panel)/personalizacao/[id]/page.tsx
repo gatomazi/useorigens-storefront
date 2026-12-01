@@ -162,7 +162,7 @@ export default async function CustomizerEditor({ params, searchParams }: { param
 
             <CustomFieldsEditor
               max={MAX_CUSTOM_FIELDS}
-              initial={[...model.fields].sort((a, b) => a.position - b.position).map((f) => ({ key: f.key, label: f.label, placeholder: f.placeholder, helperText: f.helperText, required: f.required, maxLength: f.maxLength, defaultValue: f.defaultValue }))}
+              initial={[...model.fields].sort((a, b) => a.position - b.position).map((f) => ({ key: f.key, type: f.type, label: f.label, placeholder: f.placeholder, helperText: f.helperText, required: f.required, maxLength: f.maxLength, defaultValue: f.defaultValue }))}
             />
 
             <fieldset className="space-y-4">

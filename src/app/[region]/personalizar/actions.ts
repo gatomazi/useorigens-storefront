@@ -6,6 +6,7 @@ import { CONTACT_NOTICE_VERSION, maskedChannels, validateContact, type ContactIn
 import { expiryFrom, hashToken, IDEMPOTENCY_KEY, retentionDays, shortRef, tokenFor, TOKEN_SHAPE } from "@/lib/customization/requests";
 import { requestSecret, requestStoreOrNull } from "@/lib/customization/server";
 import { snapshotOf, summaryOf, validateSubmission, type FieldError, type SummaryLine } from "@/lib/customization/validate";
+import { brazilCityExists } from "@/lib/geo/brazil-cities-server";
 import { publishedFor } from "@/lib/pages/public";
 import { liveCustomizer } from "@/lib/site-config/pages";
 import { artworkFields, fieldDisplay } from "@/lib/customization/artwork";
@@ -16,6 +17,7 @@ import { isTerminal, PRODUCT_TYPE, productJobKey, productName, publicJob, type P
 import { inkProductClientFor, missingProductTable, productStoreOrNull, startProductJob } from "@/lib/customization/products-server";
 import { needsReview } from "@/lib/customization/review-words";
 import { directPrices } from "@/lib/customization/promo";
+import { effectiveDirectPurchase } from "@/lib/customization/request-only";
 import { syncReusedPrice } from "@/lib/customization/promo-sync";
 
 export type SubmitResult =
@@ -39,7 +41,7 @@ export async function submitCustomizationAction(input: { region: string; slug: s
   const store = requestStoreOrNull();
   const secret = requestSecret();
   if (!store || !secret) return fail("O envio de solicitações não está disponível neste ambiente.");
-  const checked = validateSubmission(model.studioArts?.length ? { ...model, fields: [], lineGroup: undefined } : model, { fields: input.fields, lines: input.lines });
+  const checked = validateSubmission(model.studioArts?.length ? { ...model, fields: [], lineGroup: undefined } : model, { fields: input.fields, lines: input.lines }, { cityExists: brazilCityExists });
   const contact = validateContact(input.contact && typeof input.contact === "object" ? input.contact : {});
   const errors = [...(checked.ok ? [] : checked.errors), ...(contact.ok ? [] : contact.errors)];
   if (!checked.ok || !contact.ok) return fail("Confira os campos destacados.", errors);
@@ -123,10 +125,12 @@ export async function startProductsAction(input: { region: string; slug: string;
   const found = publishedFor(String(input.region));
   const model = found ? liveCustomizer(found.bundle.docs[found.region], String(input.slug)) : undefined;
   if (!found || !model) return fail("Este modelo não está disponível.");
-  const direct = model.directPurchase;
+  // The "only requests" switch is checked first: with it on, nothing here may reach INK (its product API is off), so the customer gets the request.
+  const direct = effectiveDirectPurchase(model);
+  if (!direct) return fail("A criação automática não está disponível agora.", true);
   const store = productStoreOrNull();
   const client = inkProductClientFor(found.region);
-  if (!model.studioArts?.length || !direct?.enabled || !store || !client) return fail("A criação automática não está disponível agora.", true);
+  if (!model.studioArts?.length || !store || !client) return fail("A criação automática não está disponível agora.", true);
   const forwarded = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   if (!allow(`czp:${forwarded}`, 10, 10 * 60_000) || !allow(`czpd:${forwarded}`, 40, 24 * 60 * 60_000)) return fail("Muitas tentativas seguidas. Aguarde alguns minutos.");
 

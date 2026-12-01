@@ -16,9 +16,10 @@ import { hasEditorialChrome, homeThemeOf, type CollectionHighlight, type MenuHig
 
 export * from "./navigation-schema";
 
-const ANCHOR_OF: Record<NavDestination, string> = { styles: "estilos", speech: "fala", states: "estados" };
-const DESTINATION_OF: Record<string, NavDestination> = Object.fromEntries(NAV_DESTINATIONS.map((d) => [ANCHOR_OF[d], d]));
-export const NAV_DESTINATION_LABEL: Record<NavDestination, string> = { styles: "Estilos", speech: "Fala daqui", states: "Estados" };
+/** The home section each destination leads to; `personalize` leads to a page, so it has no anchor. */
+const ANCHOR_OF: Partial<Record<NavDestination, string>> = { styles: "estilos", speech: "fala", states: "estados" };
+const DESTINATION_OF: Record<string, NavDestination> = Object.fromEntries(NAV_DESTINATIONS.flatMap((d) => (ANCHOR_OF[d] ? [[ANCHOR_OF[d], d]] : [])));
+export const NAV_DESTINATION_LABEL: Record<NavDestination, string> = { styles: "Estilos", speech: "Fala daqui", states: "Estados", personalize: "Personalize" };
 
 export const THEME_COLOR_LABEL: Record<ThemeColorKey, string> = {
   brandPrimary: "Cor principal",
@@ -255,12 +256,22 @@ export type NavigationInput = {
   articles?: readonly NavItemData[];
   /** Per UF, how many places the state has ("399 cidades"), drawn under its name in the open menus; absent = the name alone. */
   stateDetails?: Readonly<Record<string, string>>;
+  /**
+   * The address of the region's personalization page, set only while it has something to list (`regionChrome` decides, from the published models):
+   * the "Personalize" link of the bar. Absent = no link, so the menu never leads to an empty page.
+   */
+  personalizeHref?: string;
 };
 
 export function navData(input: NavigationInput): NavData {
   const covered = input.coveredUfs && input.coveredUfs.length > 0 ? new Set(input.coveredUfs) : null;
+  const personalize: PrimaryCandidate[] = input.personalizeHref ? [{ label: NAV_DESTINATION_LABEL.personalize, href: input.personalizeHref, destination: "personalize" }] : [];
   return {
-    primary: headerLinks(input.doc).map((l) => ({ label: l.label, href: l.href ? l.href(input.region) : `${regionPath(input.region)}#${l.anchor}`, destination: DESTINATION_OF[l.anchor] ?? null, ...(l.articles ? { articles: true as const } : {}) })),
+    // The home's own links first, then the personalization page: the owner moves it with its position in the menu editor.
+    primary: [
+      ...headerLinks(input.doc).map((l): PrimaryCandidate => ({ label: l.label, href: l.href ? l.href(input.region) : `${regionPath(input.region)}#${l.anchor}`, destination: DESTINATION_OF[l.anchor] ?? null, ...(l.articles ? { articles: true as const } : {}) })),
+      ...personalize,
+    ],
     collections: input.collections?.top ?? [],
     categories: input.collections?.categories ?? [],
     articles: [...(input.articles ?? [])],
