@@ -36,7 +36,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T9. Chave `PERSONALIZACAO_SO_SOLICITACAO`** (R17)
   - How: `request-only.ts` (puro) com `requestOnly(env)` e `effectiveDirectPurchase(model, env)`; usado só em `startProductsAction` (responde `fallback: true`) e em `CustomizerPageView` (`direct`); aviso fixo no painel de Personalização quando ligada; `.env.example` documenta, desligada.
   - Verify: `request-only.test.ts` novo (ligada/desligada, valores `on`/`1`/`true`, modelo sem compra direta, valores estranhos); com a chave ligada, o formulário de Natal local fica em "Enviar solicitação".
-- [ ] **T10. Fixar que o envio nunca fala com a INK e os limites** (R12, R14)
+- [x] **T10. Fixar que o envio nunca fala com a INK e os limites** (R12, R14)
   - How: teste que mocka `inkProductClientFor`/`startProductJob` e prova que `submitCustomizationAction` não chama nenhum, e que `startProductsAction` com a chave ligada não chega ao cliente; casos de bairro vazio, só espaços, `<`, emoji e texto longo.
   - Verify: `npx vitest run` do arquivo novo; o teste falha se alguém ligar o envio ao cliente da INK (conferido ao quebrar de propósito uma vez e desfazer).
 - [ ] **T11. Documentação para a equipe** (R15)
