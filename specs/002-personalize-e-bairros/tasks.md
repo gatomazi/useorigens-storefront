@@ -39,7 +39,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T10. Fixar que o envio nunca fala com a INK e os limites** (R12, R14)
   - How: teste que mocka `inkProductClientFor`/`startProductJob` e prova que `submitCustomizationAction` não chama nenhum, e que `startProductsAction` com a chave ligada não chega ao cliente; casos de bairro vazio, só espaços, `<`, emoji e texto longo.
   - Verify: `npx vitest run` do arquivo novo; o teste falha se alguém ligar o envio ao cliente da INK (conferido ao quebrar de propósito uma vez e desfazer).
-- [ ] **T11. Documentação para a equipe** (R15)
+- [x] **T11. Documentação para a equipe** (R15)
   - How: `docs/personalizacao-editor.md` ganha "Pedido de estampa para bairro (só solicitação)": modelo, campos, a Campanha em duas metades apontando para ele; `docs/ink/painel-manual.md` ganha o passo da equipe (nome "<Bairro> | Origem Personalizado <UF>", tag com o município, conferir "Lugares de <cidade>" depois do sync).
   - Verify: leitura do texto contra o código; nenhum comando que use a API de produto da INK.
 - [ ] **T12. Verificação visual e PR B** (R11–R15, R17, entrega)

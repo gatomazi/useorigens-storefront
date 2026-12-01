@@ -58,10 +58,12 @@ O estúdio preserva esses campos ao abrir e salvar, e renderiza arco, contorno e
 
 ### Página "Personalize a sua" e banner ao vivo
 
-`/<região>/personalizar` reúne os modelos com editor de arte. Sem nada montado, mostra a lista simples (`src/lib/customization/hub.ts`). Em **Personalização → Montar a página Personalize a sua**, ela vira uma página do CMS (hotpage `personalize-a-sua`, servida em `/<região>/personalizar`; o endereço `/h/` redireciona) com dois blocos só de página:
+`/<região>/personalizar` reúne os modelos de **camiseta**: com editor de arte (botão "Personalizar") ou só por solicitação (botão "Solicitar"). **Nunca mostra preço**, nem promoção, nem "compra na hora", seja o modelo de compra direta ou não. Canecas e outros artigos da Uma Penca ficam só em "Outros artigos". Sem nada montado, mostra a lista simples (`src/lib/customization/hub.ts`, a mesma lista que a busca do site usa para as camisetas). Em **Personalização → Montar a página Personalize a sua**, ela vira uma página do CMS (hotpage `personalize-a-sua`, servida em `/<região>/personalizar`; o endereço `/h/` redireciona) com dois blocos só de página:
 
 - **Banner ao vivo** (`personalization-live`): título e texto, os campos do modelo e a camiseta com a arte mudando enquanto o cliente digita. Até alguém tocar, ele "digita" sozinho os exemplos do painel (uma linha por exemplo, respostas na ordem dos campos separadas por " | ", cidade como Nome/UF; o editor aponta a linha que não serve). Para fora da tela e com "reduzir movimento". A arte só baixa quando o banner chega perto da tela, por GET cacheável (`/api/personalizar/<região>/<modelo>/base/<arte>`). O botão leva o que o cliente escreveu (não os exemplos) para a página do modelo pela sessão da aba, nunca pelo endereço (GA4 e pixel leem a URL). A cor do painel de texto é a aparência do bloco.
 - **Estampas personalizáveis** (`personalization-models`): os cards dos modelos publicados.
+- **Peça o seu** não é um bloco novo: é uma **Campanha** na composição **"Dividida"** (foto de um lado, texto do outro) cujo botão aponta para um modelo de personalização ("Página de personalização (um modelo)"). Sem foto própria, a imagem é a imagem de página do modelo, e a campanha some sozinha se o modelo estiver desligado ou for de outra região. Vale na página e, se o dono quiser, na **home** (Home → Componentes → Campanha regional), fora do ar até ele adicionar e publicar.
+- **Link no menu**: o menu superior e o do celular ganham "Personalize" (e o cabeçalho que a loja envia às páginas de produto da INK) enquanto a página tiver ao menos um card. Nome, posição e visibilidade em **Menu → Links do bloco Comprar**.
 
 Uma região que segue as páginas da Sul mostra o seu modelo de mesmo endereço; sem ele, o banner some.
 
@@ -103,10 +105,21 @@ As quatro fontes (OFL) ficam em `assets/print-studio/fonts/` e também entram na
 
 Para publicar em produção: em cada um dos 12 `.origens.json`, `/admin/estampas` → **Importar modelo** → conferir → **Salvar como modelo**. Depois, em `/admin/personalizacao`, um único modelo "Natal em família" (coleção, mockup) com cinco artes: Universitário, Eu vim pela ceia (versões "Adulto", com a base "eu vim pela ceia", e "Infantil", com "eu vim pelo presente"), Ceia dos, Árvore e Pavê ou pacumê, cada versão com a base escura e a clara. Salvar e publicar o modelo.
 
+## Pedido de estampa para bairro (só solicitação)
+
+Enquanto a INK mantém desligada a criação de produto pela API, a estampa de um bairro **não é criada pelo site**: o cliente faz um pedido e a equipe cria a arte e o produto à mão, pelo painel da INK.
+
+**O modelo "Seu bairro"** (Personalização → Novo modelo, camiseta):
+- **Campos**: `Cidade`, tipo **Cidade (lista do IBGE)**, obrigatório; `Bairro`, tipo texto livre, obrigatório, até 60 caracteres. Nada de editor de arte nem compra direta.
+- **O cliente** escolhe o estado, depois a cidade na lista (a resposta fica "Nome/UF" e a fila mostra "Cidade (UF)", sem erro de escrita), escreve o bairro, deixa o contato (nome e WhatsApp ou e-mail) e confirma. O envio só grava a solicitação: o código do envio **nunca** chama a INK (`tests/unit/customization-request-safety.test.ts` fixa isso).
+- **A equipe** atende em Personalização → Solicitações (`Recebida → Em criação → Arte pronta → Cliente contatado`), com a cidade e o bairro em linhas separadas e o contato só no painel. O passo a passo da arte e do produto está em `docs/ink/painel-manual.md` ("Atender um pedido de estampa de bairro").
+- **Na loja**: o card "Seu bairro" na página Personalize a sua (botão "Solicitar") e, se a página estiver montada, uma Campanha "Dividida" "Peça o seu bairro" com o botão para o modelo.
+
 ## Compra direta na INK
 
 Num modelo com artes de **campo** (só o sobrenome), **Compra direta na INK** (na página do modelo) troca a solicitação para a equipe pela compra na hora: o cliente escreve o sobrenome, toca em **Criar minha camiseta**, espera cerca de 1 minuto numa tela própria e vai para o produto na loja. Desligada por padrão; a solicitação continua sendo o plano B.
 
+- **Pausa geral — "só solicitação"**: a variável do servidor `PERSONALIZACAO_SO_SOLICITACAO` (`on`, `1` ou `true`) faz **todo modelo** funcionar como solicitação, sem mexer no painel nem publicar: `startProductsAction` responde com o plano B antes de tocar na INK, e a página do modelo deixa de oferecer a criação (`src/lib/customization/request-only.ts`, o único ponto que decide). Um aviso aparece em Personalização enquanto estiver ligada. Desligar (vazia ou `off`) devolve a compra direta de cada modelo como está no painel. Serve para o período em que a INK mantém a API de produtos desligada.
 - **O que o servidor faz** (`src/lib/customization/product-worker.ts`): desenha as duas artes em 4270 × 4900 a partir das bases imutáveis, com o mesmo `paintProject` da prévia, num canvas nativo (`@napi-rs/canvas`, `src/lib/print-studio/render-server.ts`); cria um produto **oculto** na INK (`visible_in_store: false`, tags `personalizado` e `personalizado-<modelo>`, preço do painel) com a arte escura nas camisetas branca, cinza e amarela e a clara nas outras (a mesma tabela da prévia, `SHIRT_COLORS` em `shirts.ts`); espera a foto da INK por até 60 s e manda o cliente para o link (com a campanha da visita, `carryCampaign`). Um trabalho por vez no processo (cada render ocupa ~84 MB).
 - **Reaproveitamento**: o mesmo texto na mesma versão da arte é o mesmo produto (`productJobKey`): o segundo "Silva" vai direto, sem espera.
 - **Segurança**: a chave de idempotência da INK é o id do trabalho, para sempre a mesma; um 409 "indeterminado" ou um erro depois de a INK ter o produto vira **Conferir na INK** (uma pessoa procura o produto pelo nome antes de qualquer coisa). Nomes com palavrões, ofensas ou links (`review-words.ts`, palavra inteira: "Cunha" e "Pinto" passam), o teto do dia (`CUSTOMIZATION_PRODUCTS_DAILY_CAP`, padrão 300 produtos novos em 24 h), 10 tentativas por pessoa em 10 min e qualquer erro levam ao formulário curto de contato, que registra a solicitação de sempre.
