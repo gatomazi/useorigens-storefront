@@ -12,7 +12,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T2. Lista de modelos: camisetas com ou sem editor, sem caneca, sem preço** (R1, R2, R3, R4)
   - How: em `hub.ts`, `personalizationCards` deixa de exigir `studioArts` (mantém a exclusão de Uma Penca), perde `cardPrice` e ganha `cta`; extrair `listablePersonalizationModels(doc, media)` e usá-la em `global-index.ts` para os modelos de camiseta.
   - Verify: `personalization-hub.test.ts` e `global-search.test.ts` com casos novos (só solicitação aparece, caneca não, nenhum `price`, `cta` certo, sem imagem no pacote some, busca e lista iguais).
-- [ ] **T3. Cards e textos sem preço** (R2)
+- [x] **T3. Cards e textos sem preço** (R2)
   - How: `CreateYourOwnCard` sem `price`/`fullPrice` e com o botão de `card.cta`; `personalizar/page.tsx` e o bloco `personalization-models` da `HomeSections` usam `card.cta`; sai a frase "compra na hora" e a variável `instant`; `customizer-cards.ts` perde os campos de preço.
   - Verify: `personalization-page.test.ts` (renderização do card e do texto da lista simples); `grep -rn "compra na hora" src` sem resultado na seção; captura de `/sul/personalizar` (preço ausente).
 - [ ] **T4. Destino `personalize` no menu** (R8, R9)
