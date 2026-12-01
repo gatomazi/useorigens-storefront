@@ -6,10 +6,10 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 
 ## PR A · lista e menu (`feat/personalize-hub`, worktree `useorigens-personalize-hub`)
 
-- [ ] **T1. Worktree pronta e spec no repo** (entrega)
+- [x] **T1. Worktree pronta e spec no repo** (entrega)
   - How: copiar `data/generated`, `data/admin-dev` e `.env.local` do checkout principal e clonar `node_modules` com `cp -cR`; commitar `specs/002-personalize-e-bairros/` sozinho.
   - Verify: `npm run typecheck` e `npx vitest run tests/unit/personalization-page.test.ts tests/unit/personalization-hub.test.ts` passam antes de qualquer mudança.
-- [ ] **T2. Lista de modelos: camisetas com ou sem editor, sem caneca, sem preço** (R1, R2, R3, R4)
+- [x] **T2. Lista de modelos: camisetas com ou sem editor, sem caneca, sem preço** (R1, R2, R3, R4)
   - How: em `hub.ts`, `personalizationCards` deixa de exigir `studioArts` (mantém a exclusão de Uma Penca), perde `cardPrice` e ganha `cta`; extrair `listablePersonalizationModels(doc, media)` e usá-la em `global-index.ts` para os modelos de camiseta.
   - Verify: `personalization-hub.test.ts` e `global-search.test.ts` com casos novos (só solicitação aparece, caneca não, nenhum `price`, `cta` certo, sem imagem no pacote some, busca e lista iguais).
 - [ ] **T3. Cards e textos sem preço** (R2)

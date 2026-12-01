@@ -11,6 +11,8 @@ export type CreateYourOwnCard = {
   /** Na promoção, o preço normal, mostrado riscado antes de `price` (o promocional). */
   fullPrice?: string;
   image: { src: string; width: number; height: number; variants?: { w: number; src: string }[]; alt: string };
+  /** The button's words when the card says them itself ("Personalizar", "Solicitar"); absent = the page's own. */
+  cta?: string;
 };
 
 /**
