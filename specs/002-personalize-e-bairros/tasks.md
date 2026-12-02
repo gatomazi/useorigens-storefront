@@ -46,6 +46,10 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
   - How: com a chave ligada e desligada, enviar um pedido de teste do "Seu bairro" no ambiente local e ver a página de acompanhamento e a fila no painel; capturas desktop e celular; `gh pr create`.
   - Verify: capturas anexadas; `npm run typecheck`, `npm run lint` e `npx vitest run` sem falha nova; PR aberto.
 
+- [x] **T13. Preço na página do modelo** (R18)
+  - How: `Customizer.price?` ("129.90", validado como os preços da INK) + campo "Preço mostrado" no editor do modelo; `shownPrice(model, direct, now)` devolve o preço da compra direta (com promoção) quando ela vale e senão `model.price`; a página passa o resultado ao formulário, que mostra `ModelPrice` acima do botão. Nenhum outro lugar muda.
+  - Verify: testes do auxiliar, do campo do painel, do esquema e da marcação; as páginas de Natal, Placa, Lendas e Seu bairro mostram "R$ 129,90" depois de preenchido no painel e os cards do hub seguem sem preço.
+
 ## Dados e painel (depois do PR B no ar; o dono entra no painel ou acompanha)
 
 Não são tarefas de código. Cada passo só começa com o OK do dono.
@@ -68,3 +72,6 @@ Não são tarefas de código. Cada passo só começa com o OK do dono.
 - [ ] **D6. Ligar a chave em produção** (R17)
   - How: com o OK do dono naquele momento, `railway variables --set PERSONALIZACAO_SO_SOLICITACAO=on` no serviço `useorigens-storefront`, e conferir Natal e Placa nas três regiões.
   - Verify: o formulário de cada modelo termina em "Enviar solicitação"; nenhum produto novo na INK; logs sem erro de criação.
+- [ ] **D7. Preço 129,90 nos quatro modelos** (R18)
+  - How: com o PR do T13 no ar, preencher "Preço mostrado" = 129,90 em Natal em família, Placa da sua cidade, Lendas e Seu bairro e publicar cada modelo, com o OK do dono.
+  - Verify: as quatro páginas mostram "R$ 129,90" acima do botão; os cards do hub, a campanha e a home continuam sem preço.

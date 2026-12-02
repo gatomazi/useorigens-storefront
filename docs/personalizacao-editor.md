@@ -115,6 +115,15 @@ Enquanto a INK mantém desligada a criação de produto pela API, a estampa de u
 - **A equipe** atende em Personalização → Solicitações (`Recebida → Em criação → Arte pronta → Cliente contatado`), com a cidade e o bairro em linhas separadas e o contato só no painel. O passo a passo da arte e do produto está em `docs/ink/painel-manual.md` ("Atender um pedido de estampa de bairro").
 - **Na loja**: o card "Seu bairro" na página Personalize a sua (botão "Solicitar") e, se a página estiver montada, uma Campanha "Dividida" "Peça o seu bairro" com o botão para o modelo.
 
+## Preço na página do modelo
+
+Cada modelo de camiseta tem o campo **Preço mostrado na página (R$)** (Personalização → o modelo, logo abaixo da descrição; ex.: `129,90`). O valor aparece acima do botão de envio da página do modelo ("Camiseta personalizada R$ 129,90"), para o cliente ver quanto custa antes de pedir ou criar. Vazio = a página não mostra preço (é o caso das canecas da Uma Penca).
+
+- **Só ali.** Os cards da página Personalize a sua, a Campanha "Peça o seu bairro", o bloco da home, o menu e a busca continuam sem preço.
+- **Compra direta ligada** (e a chave de só solicitação desligada): a página mostra o preço da compra direta, o mesmo que a INK recebe, com o promocional na frente e o normal riscado dentro da janela da promoção. O campo "Preço mostrado" fica de reserva e volta a valer quando a compra direta desliga.
+- **Hoje** (chave `PERSONALIZACAO_SO_SOLICITACAO` ligada) todos os modelos são solicitação e mostram o preço do campo. O valor que a INK cobra de verdade é o do produto que a equipe cria: mantenha os dois iguais.
+- Depois de mudar o valor, publique o modelo (**Publicar página de personalização**). Um formulário aberto antes desta versão não apaga o preço ao salvar.
+
 ## Compra direta na INK
 
 Num modelo com artes de **campo** (só o sobrenome), **Compra direta na INK** (na página do modelo) troca a solicitação para a equipe pela compra na hora: o cliente escreve o sobrenome, toca em **Criar minha camiseta**, espera cerca de 1 minuto numa tela própria e vai para o produto na loja. Desligada por padrão; a solicitação continua sendo o plano B.
