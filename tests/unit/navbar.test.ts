@@ -313,18 +313,32 @@ describe("what the storefront and the Worker read", () => {
       });
     });
 
-    test("given canecas and ecobags in the Uma Penca feed, when the Worker reads the menu, then `site` keeps only block kinds it knows and also carries `articles`", async () => {
+    const feed = async (kinds: ("caneca" | "ecobag")[]) => {
       vi.stubEnv("SITE_CONFIG_HOME", "on");
       const article = (id: string, kind: "caneca" | "ecobag", title: string) => ({ id, kind, title, description: "", url: `https://artigos.useorigens.com.br/${kind}/${id}.html`, imageUrl: `https://umapenca.imgix.net/${id}/x.jpg`, additionalImageUrls: [], price: 72.9, salePrice: null, color: null, region: "sul", uf: "RS" });
-      await writeFile(path.join(dir, "umapenca-snapshot.json"), JSON.stringify({ version: 1, syncedAt: "2026-12-01T00:00:00.000Z", articles: [article("1", "caneca", "Caneca Lá de Bagé | RS"), article("2", "ecobag", "Ecobag Lá de Bagé | RS")] }));
-      const { navbar, siteUrl } = await setup({ menu: empty }, seven);
+      await writeFile(path.join(dir, "umapenca-snapshot.json"), JSON.stringify({ version: 1, syncedAt: "2026-12-01T00:00:00.000Z", articles: kinds.map((k, i) => article(String(i + 1), k, `${k === "caneca" ? "Caneca" : "Ecobag"} Lá de Bagé | RS`)) }));
+      return setup({ menu: empty }, seven);
+    };
+
+    test("given canecas and ecobags in the Uma Penca feed, when the Worker reads the menu, then `site.articles` carries the dropdown and the links are in neither `bar` nor `blocks`", async () => {
+      const { navbar, siteUrl } = await feed(["caneca", "ecobag"]);
       const site = navbar.site!;
-      // An older Worker drops the WHOLE `site` for a block kind it does not know: "articles" is folded into Comprar, never sent as a block of its own.
-      expect(site.blocks.map((b) => b.kind).every((k) => ["primary", "categories", "states", "regions"].includes(k))).toBe(true);
-      expect(site.blocks.find((b) => b.kind === "primary")!.items.map((i) => i.label)).toEqual(expect.arrayContaining(["Canecas", "Ecobags"]));
-      // The bar still carries them as plain links (what that Worker draws); one that knows `articles` draws the dropdown instead.
-      expect(site.bar.map((l) => l.label)).toEqual(expect.arrayContaining(["Canecas", "Ecobags"]));
       expect(site.articles).toEqual({ label: "Artigos", items: [{ label: "Canecas", url: `${siteUrl}/sul/canecas` }, { label: "Ecobags", url: `${siteUrl}/sul/ecobags` }] });
+      // The Worker refuses a block kind it does not know (and drops the whole `site`): "articles" is never a block of the payload.
+      expect(site.blocks.map((b) => b.kind).every((k) => ["primary", "categories", "states", "regions"].includes(k))).toBe(true);
+      expect(site.bar.map((l) => l.label)).not.toEqual(expect.arrayContaining(["Canecas"]));
+      expect(site.bar.map((l) => l.label)).not.toEqual(expect.arrayContaining(["Ecobags"]));
+      expect(site.blocks.flatMap((b) => b.items).map((i) => i.label)).not.toEqual(expect.arrayContaining(["Canecas"]));
+      expect(site.blocks.flatMap((b) => b.items).map((i) => i.label)).not.toEqual(expect.arrayContaining(["Ecobags"]));
+    });
+
+    test("given a single kind in the feed, when the Worker reads the menu, then it is a plain link (in `bar` and in Comprar) and there is no `articles`", async () => {
+      const { navbar, siteUrl } = await feed(["caneca"]);
+      const site = navbar.site!;
+      expect(site).not.toHaveProperty("articles");
+      expect(site.bar.find((l) => l.label === "Canecas")?.url).toBe(`${siteUrl}/sul/canecas`);
+      expect(site.blocks.find((b) => b.kind === "primary")!.items.map((i) => i.label)).toContain("Canecas");
+      expect(site.blocks.every((b) => ["primary", "categories", "states", "regions"].includes(b.kind))).toBe(true);
     });
 
     test("given no article in the feed, when the Worker reads the menu, then `site` has no `articles`", async () => {
