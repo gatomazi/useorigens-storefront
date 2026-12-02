@@ -45,9 +45,9 @@ export type NavbarSite = {
   bar: NavbarSiteLink[];
   blocks: { kind: NavBlockData["kind"]; label: string; items: NavbarSiteLink[] }[];
   /**
-   * The "Artigos" dropdown (Canecas, Ecobags: one page each), only when the region has any and the menu shows it. A header that knows this field draws the
-   * dropdown and leaves these links out of `bar`; one that does not (the Worker before it learned it) keeps them where they are, as plain links of `bar`
-   * and of the phone menu's "primary" block: `normalizeSite` drops the WHOLE `site` for a block kind it does not know, so `blocks` never carries "articles".
+   * The "Artigos" dropdown (Canecas, Ecobags: one page each), only when there is something to choose from (two or more kinds). The Worker draws it, and
+   * its phone-menu block, from this field: the links are NOT in `bar` nor in `blocks` (which never carries the kind "articles": `normalizeSite` refuses it
+   * in the input). A single kind is not a dropdown: it is a plain link, in `bar` and in "Comprar", and this field is absent.
    */
   articles?: { label: string; items: NavbarSiteLink[] };
 };
@@ -55,12 +55,14 @@ export type NavbarSite = {
 const sameHref = (items: NavItemData[]): NavItemData[] => items.filter((item, i) => items.findIndex((o) => o.href === item.href) === i);
 
 /**
- * The phone menu's blocks as the Worker's header knows them: the "articles" block (new) is folded into "Comprar" (`primary`) as plain links, or takes its
- * place when "Comprar" is hidden, so an older header never sees a block kind it would refuse.
+ * The phone menu's blocks as the Worker's header knows them. The Worker refuses a block kind it does not know (and then drops the WHOLE `site`), so the
+ * "articles" block never goes out as a block: as a dropdown (`dropdown`: two or more kinds) the Worker builds it from `site.articles` and the block leaves
+ * here; a single kind is a plain link, folded into "Comprar" (`primary`), or taking its place when "Comprar" is hidden.
  */
-export function workerBlocks(blocks: readonly NavBlockData[]): NavBlockData[] {
+export function workerBlocks(blocks: readonly NavBlockData[], dropdown: boolean): NavBlockData[] {
   const articles = blocks.find((b) => b.kind === "articles");
   if (!articles) return [...blocks];
+  if (dropdown) return blocks.filter((b) => b !== articles);
   const primary = blocks.find((b) => b.kind === "primary");
   if (!primary) return blocks.map((b) => (b === articles ? { ...b, kind: "primary" as const } : b));
   return blocks.filter((b) => b !== articles).map((b) => (b === primary ? { ...b, items: sameHref([...b.items, ...articles.items]) } : b));
@@ -87,6 +89,8 @@ const siteLink = (item: NavItemData): NavbarSiteLink => ({
 /** The site's header, from the same resolution the storefront header uses (`regionChrome`), as full addresses on the site. */
 function siteNavbar(region: RegionSlug): NavbarSite {
   const { navigation } = regionChrome(region);
+  // Two or more kinds: the Artigos dropdown (the header draws one link for a single kind, and so does the Worker).
+  const dropdown = navigation.articles.length > 1;
   // The document the site header reads for "Ver estados" (SiteChrome's headerDoc): none while the config-driven home is off.
   const doc = siteConfigHomeEnabled() ? homeBundle().docs[region] : undefined;
   return {
@@ -95,9 +99,9 @@ function siteNavbar(region: RegionSlug): NavbarSite {
     ...(navigation.states.length > 0 && hasStatesSection(doc) ? { statesMore: siteAddress(`${regionPath(region)}#estados`) } : {}),
     categoriesLabel: navigation.categoriesLabel,
     categories: navigation.categories.map(siteLink),
-    bar: sameHref([...headerBarItems(navigation), ...navigation.articles]).map(siteLink),
-    blocks: workerBlocks(navigation.blocks).map((b) => ({ kind: b.kind, label: b.label, items: b.items.map(siteLink) })),
-    ...(navigation.articles.length > 0 ? { articles: { label: navigation.articlesLabel, items: navigation.articles.map(siteLink) } } : {}),
+    bar: (dropdown ? headerBarItems(navigation) : sameHref([...headerBarItems(navigation), ...navigation.articles])).map(siteLink),
+    blocks: workerBlocks(navigation.blocks, dropdown).map((b) => ({ kind: b.kind, label: b.label, items: b.items.map(siteLink) })),
+    ...(dropdown ? { articles: { label: navigation.articlesLabel, items: navigation.articles.map(siteLink) } } : {}),
   };
 }
 

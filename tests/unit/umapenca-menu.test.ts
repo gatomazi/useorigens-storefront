@@ -118,22 +118,30 @@ describe("the payload the INK and Uma Penca headers read (`/api/navbar`)", () =>
   const block = (kind: NavBlockData["kind"], label: string, ...labels: string[]): NavBlockData => ({ kind, label, items: labels.map((l) => ({ label: l, href: `/sul/${l.toLowerCase()}` })) });
   const KNOWN = ["primary", "categories", "states", "regions"];
 
-  test("given the \"articles\" block, then it is folded into Comprar: a block kind the Worker does not know would make it drop the whole `site`", () => {
-    const out = workerBlocks([block("primary", "Comprar", "Estilos"), block("categories", "Categorias", "Novidades"), block("articles", "Artigos", "Canecas", "Ecobags"), block("states", "Estados do Sul", "Paraná")]);
+  test("given the dropdown (two or more kinds), then the \"articles\" block leaves the blocks: the Worker builds it from `site.articles` and refuses a kind it does not know", () => {
+    const out = workerBlocks([block("primary", "Comprar", "Estilos"), block("categories", "Categorias", "Novidades"), block("articles", "Artigos", "Canecas", "Ecobags"), block("states", "Estados do Sul", "Paraná")], true);
     expect(out.map((b) => b.kind)).toEqual(["primary", "categories", "states"]);
-    expect(out[0].items.map((i) => i.label)).toEqual(["Estilos", "Canecas", "Ecobags"]);
+    expect(out[0].items.map((i) => i.label)).toEqual(["Estilos"]);
     expect(out.every((b) => KNOWN.includes(b.kind))).toBe(true);
   });
 
-  test("given Comprar hidden, then Artigos takes its place as a \"primary\" block, with its own title and position", () => {
-    const out = workerBlocks([block("categories", "Categorias", "Novidades"), block("articles", "Artigos", "Canecas", "Ecobags"), block("states", "Estados do Sul", "Paraná")]);
+  test("given a single kind (a plain link), then it is folded into Comprar: a block kind the Worker does not know would make it drop the whole `site`", () => {
+    const out = workerBlocks([block("primary", "Comprar", "Estilos"), block("categories", "Categorias", "Novidades"), block("articles", "Artigos", "Canecas"), block("states", "Estados do Sul", "Paraná")], false);
+    expect(out.map((b) => b.kind)).toEqual(["primary", "categories", "states"]);
+    expect(out[0].items.map((i) => i.label)).toEqual(["Estilos", "Canecas"]);
+    expect(out.every((b) => KNOWN.includes(b.kind))).toBe(true);
+  });
+
+  test("given a single kind and Comprar hidden, then the link takes its place as a \"primary\" block, with its own title and position", () => {
+    const out = workerBlocks([block("categories", "Categorias", "Novidades"), block("articles", "Artigos", "Canecas"), block("states", "Estados do Sul", "Paraná")], false);
     expect(out.map((b) => [b.kind, b.label])).toEqual([["categories", "Categorias"], ["primary", "Artigos"], ["states", "Estados do Sul"]]);
   });
 
   test("given a link already in Comprar, then it is not listed twice; given no articles block, then the blocks are untouched", () => {
-    const out = workerBlocks([block("primary", "Comprar", "Canecas"), block("articles", "Artigos", "Canecas", "Ecobags")]);
-    expect(out[0].items.map((i) => i.label)).toEqual(["Canecas", "Ecobags"]);
+    const out = workerBlocks([block("primary", "Comprar", "Canecas"), block("articles", "Artigos", "Canecas")], false);
+    expect(out[0].items.map((i) => i.label)).toEqual(["Canecas"]);
     const plain = [block("primary", "Comprar", "Estilos"), block("states", "Estados do Sul", "Paraná")];
-    expect(workerBlocks(plain)).toEqual(plain);
+    expect(workerBlocks(plain, true)).toEqual(plain);
+    expect(workerBlocks(plain, false)).toEqual(plain);
   });
 });
