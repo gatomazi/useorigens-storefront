@@ -79,6 +79,11 @@ Status: approved · Date: 2026-12-01 · Spec: `spec.md` (aprovada). Ajuste do do
 - Dados (D7): 129,90 nos quatro modelos, publicando cada um.
 - Fora: preço por versão (Infantil) fora da compra direta; o valor que a INK cobra de verdade continua sendo o do produto que a equipe cria.
 
+## PR D: preço nos cards (R19, pedido do dono em 02/12/2026)
+- `CreateYourOwnCard` (tipo) volta a ter `price?`/`fullPrice?` ("R$ 129,90"; promocional + normal riscado); o componente os desenha na linha de preço de um card de produto e no `aria-label`.
+- `personalizationCards(doc, media, region, now)` preenche os dois a partir de `shownPrice(model, now)`. `shownPrice` passa a decidir a compra direta sozinha (`effectiveDirectPurchase`, respeita a chave), de modo que a página do modelo e o card nunca discordam.
+- Texto do painel (Personalização) e doc atualizados; a Campanha, o bloco da home, o menu e a busca seguem sem preço.
+
 ## Passos de painel e dados (depois do PR B no ar; precisam do login do dono)
 1. **Mockup de Scharlau**: ler o produto 4671451 (só leitura, pelo conector), montar a imagem de página com a camiseta (formato dos outros modelos, vizinho de `pageMockup`), mostrar ao dono. Sem aprovação, não sobe.
 2. **Subir a imagem** na biblioteca de mídia do painel.
@@ -103,6 +108,7 @@ Status: approved · Date: 2026-12-01 · Spec: `spec.md` (aprovada). Ajuste do do
 | R16 | A1, A2 só acendem com o dono publicando o menu; passo 6 | visual |
 | R17 | B2 | `request-only.test.ts` |
 | R18 | C1 `price.ts`, `ModelPrice`, `CustomizerForm`, `customizer-form.ts` + painel | `model-price.test.ts`, `customizer-form.test.ts` |
+| R19 | D1 `hub.ts`, `CreateYourOwnCard`, `customizer-cards.ts` | `personalization-hub.test.ts`, `create-your-own-card.test.ts`, `promo-personalizada.test.ts` |
 
 ## Riscos
 - **Menu do cabeçalho da INK (Worker)**: o Worker lê a lista pronta; um link a mais deve aparecer sem deploy dele. Confirmo no preview antes de dizer que está pronto.

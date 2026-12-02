@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
   return {
     title: `Estampas personalizáveis · Use Origens ${REGIONS[region].name}`,
-    description: "Coloque o sobrenome da família, a sua cidade ou a sua placa numa estampa Use Origens e veja na camiseta antes de comprar.",
+    description: "Coloque o sobrenome da família, a sua cidade ou a sua placa numa estampa Use Origens e veja na camiseta antes de pedir.",
     alternates: { canonical: personalizationHubHref(region) },
     robots: { index: false, follow: true }, // like the models it lists (src/app/sitemap.ts leaves /personalizar out)
   };
@@ -60,7 +60,7 @@ export default async function PersonalizationHubPage({ params }: Props) {
       <header>
         <h1 className="t-h1">Personalize a sua</h1>
         <p className="t-body mt-3 max-w-[60ch]">
-          Escolha a estampa e coloque o que é seu: o sobrenome da família, a sua cidade, a sua placa. Você vê na camiseta antes de comprar.
+          Escolha a estampa e coloque o que é seu: o sobrenome da família, a sua cidade, a sua placa. Você vê na camiseta antes de pedir.
         </p>
       </header>
       <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:mt-14 lg:grid-cols-4">

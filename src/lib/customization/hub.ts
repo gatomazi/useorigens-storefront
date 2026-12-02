@@ -2,6 +2,8 @@ import type { RegionSlug } from "../geo/regions";
 import { customizerHref, HUB_PAGE_SLUG } from "../site-config/pages";
 import { isUmaPencaSource, type Customizer, type MediaRef, type PublishedBundle, type ScopeDoc } from "../site-config/schema";
 import type { CreateYourOwnCard } from "../umapenca/customizer-cards";
+import { shownPrice } from "./price";
+import { brl } from "./promo";
 
 /** The region's page with every personalized print: `/<region>/personalizar`. */
 export const personalizationHubHref = (region: RegionSlug): string => `/${region}/personalizar`;
@@ -34,18 +36,22 @@ export function listablePersonalizationModels(doc: ScopeDoc | undefined, media: 
 export const personalizationCta = (model: Pick<Customizer, "studioArts">): "Personalizar" | "Solicitar" => (model.studioArts?.length ? "Personalizar" : "Solicitar");
 
 /**
- * The cards of the personalization page. Never a price or a promise of buying on the spot: the personalization section only invites to personalize
- * or to ask (the owner's rule), whatever the model's direct purchase says.
+ * The cards of the personalization page, with the model's price like a product's card (the owner's rule of 02/12/2026: R$ 129,90 on every
+ * personalization). A model without a price has none on its card. Never a promise of buying on the spot: the button only invites to personalize or to ask.
  */
-export function personalizationCards(doc: ScopeDoc | undefined, media: PublishedBundle["media"], region: RegionSlug): CreateYourOwnCard[] {
-  return listablePersonalizationModels(doc, media, region).map(({ model, ref, info }) => ({
-    id: model.id,
-    href: customizerHref(region, model),
-    title: model.name,
-    ...(model.description ? { description: model.description } : {}),
-    cta: personalizationCta(model),
-    image: { src: info.src, width: info.width, height: info.height, ...(info.variants ? { variants: info.variants } : {}), alt: ref.decorative ? "" : ref.alt || model.name },
-  }));
+export function personalizationCards(doc: ScopeDoc | undefined, media: PublishedBundle["media"], region: RegionSlug, now: Date = new Date()): CreateYourOwnCard[] {
+  return listablePersonalizationModels(doc, media, region).map(({ model, ref, info }) => {
+    const shown = shownPrice(model, now);
+    return {
+      id: model.id,
+      href: customizerHref(region, model),
+      title: model.name,
+      ...(model.description ? { description: model.description } : {}),
+      cta: personalizationCta(model),
+      ...(shown ? { price: brl(shown.promotionalPrice ?? shown.price), ...(shown.promotionalPrice ? { fullPrice: brl(shown.price) } : {}) } : {}),
+      image: { src: info.src, width: info.width, height: info.height, ...(info.variants ? { variants: info.variants } : {}), alt: ref.decorative ? "" : ref.alt || model.name },
+    };
+  });
 }
 
 /**

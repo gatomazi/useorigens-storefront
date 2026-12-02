@@ -724,7 +724,7 @@ function hubPageOp(doc: ScopeDoc, ctx: OpContext): OpResult {
   if (doc.scope === "global") return fail("global has no pages");
   const pages = (doc.pages ?? []).map((p) => structuredClone(p));
   if (pages.some((p) => p.kind === "hotpage" && p.slug === HUB_PAGE_SLUG)) return fail("a página Personalize a sua já existe nesta região: edite-a em Páginas");
-  const page = newPage({ id: `${PAGE_PREFIX}${ctx.newId()}`, kind: "hotpage", title: "Personalize a sua", slug: HUB_PAGE_SLUG, heroId: `${CUSTOM_PREFIX}${ctx.newId()}`, subtitle: "Escolha a estampa e coloque o que é seu. Você vê na camiseta antes de comprar." });
+  const page = newPage({ id: `${PAGE_PREFIX}${ctx.newId()}`, kind: "hotpage", title: "Personalize a sua", slug: HUB_PAGE_SLUG, heroId: `${CUSTOM_PREFIX}${ctx.newId()}`, subtitle: "Escolha a estampa e coloque o que é seu. Você vê na camiseta antes de pedir." });
   const taken = new Set(page.sections.map((s) => s.anchor));
   const model = firstStudioModel(doc);
   if (model) {
