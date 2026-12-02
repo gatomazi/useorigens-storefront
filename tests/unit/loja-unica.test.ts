@@ -179,6 +179,31 @@ describe("coleções da loja única", () => {
       expect(of("centro-oeste")).toEqual([]);
     });
 
+    test("then the region's count of a collection is worked out once per catalog and record, not on every call (the menu asks for every collection, more than once, on each request)", async () => {
+      const r = montarLojaUnica(classificar(), { modo: "simulacao", syncedAt: "t", fonte: FONTE });
+      const d = path.join(dir, SINGLE_STORE_DIR);
+      mkdirSync(d, { recursive: true });
+      writeFileSync(path.join(d, "catalog-snapshot.json"), JSON.stringify(r.catalogo));
+      const reads = { n: 0 };
+      class Counting<K, V> extends Map<K, V> {
+        override get(key: K): V | undefined { reads.n++; return super.get(key); }
+      }
+      const merch = (id: string, regionSlug: "sul" | "norte"): MerchProduct => ({ inkProductId: id, commerceStoreKey: "use-sul", regionSlug, name: id, slug: id, storeProductUrl: `https://www.usesul.com.br/usesul/product/${id}`, imageUrl: "https://gcp-images.majestic.ink.rsvcloud.com/x.jpg", price: 109.9, totalSalesCount: 0, syncedAt: "t" });
+      const ids = Array.from({ length: 200 }, (_, i) => `s${i}`);
+      const fake: StoreProducts = { merch: new Counting(ids.map((id) => [id, merch(id, "sul")] as const)), cityDesigns: new Map() };
+      const rec = (id: number, name: string, members: string[]): CollectionRecord => ({ id, name, slug: name.toLowerCase().replace(/\s+/g, "-"), position: id, isAvailable: true, reportedProductCount: members.length, matchedCount: members.length, merchCount: members.length, cityDesignCount: 0, memberIds: members, allMemberIds: members });
+      await writeCollectionsFile({ version: 2, stores: { "use-sul": { commerceStoreKey: "use-sul", syncedAt: "t", catalogSyncedAt: "c", totalCount: 2, collections: [rec(1, "Grande", ids), rec(2, "Outra", ids.slice(0, 50))] } } }, collectionsPath(d));
+      const names = () => collectionsForRegion("sul", () => fake).map((x) => [x.name, x.matchedCount]);
+      expect(names()).toEqual([["Grande", 200], ["Outra", 50]]);
+      const first = reads.n;
+      expect(first).toBeGreaterThanOrEqual(250); // the members were really read once
+      for (let i = 0; i < 5; i++) expect(names()).toEqual([["Grande", 200], ["Outra", 50]]);
+      expect(reads.n).toBe(first); // and never again for the same catalog and records
+      // Another catalog (a new sync) is worked out afresh.
+      const next: StoreProducts = { merch: new Counting(ids.slice(0, 100).map((id) => [id, merch(id, "sul")] as const)), cityDesigns: new Map() };
+      expect(collectionsForRegion("sul", () => next).map((x) => [x.name, x.matchedCount])).toEqual([["Grande", 100], ["Outra", 50]]);
+    });
+
     test("then a ref to a store that does not sell in the region resolves to nothing", async () => {
       const r = montarLojaUnica(classificar(), { modo: "simulacao", syncedAt: "t", fonte: FONTE });
       const d = path.join(dir, SINGLE_STORE_DIR);
