@@ -151,6 +151,14 @@ describe("assistente: a mini inteligência (sem IA)", () => {
     expect(searchTerms("quero uma camiseta")).toEqual([]);
   });
 
+  test("an ecobag, like a mug, is a kind of piece: never the theme searched, and asking for it only asks for the place", () => {
+    expect(searchTerms("tem ecobag de Floripa?")).toEqual(["floripa"]);
+    expect(searchTerms("ecobags")).toEqual([]);
+    expect(ask("ecobag")).toMatchObject({ kind: "ask", text: expect.stringMatching(/^Escreva o nome da cidade/) });
+    expect(ask("ecobags")).toMatchObject({ kind: "ask" });
+    expect(ask("tem ecobag de Floripa?")).toMatchObject({ kind: "designs", text: floripa.title });
+  });
+
   test("price and size without the store's answer: where it is, never a number made up", () => {
     expect(ask("quanto custa?")).toMatchObject({ kind: "ask", text: expect.stringMatching(/^O preço aparece em cada estampa/) });
     expect(ask("quanto custa a de floripa?")).toMatchObject({ kind: "designs", text: "Estampas de Florianópolis, com o preço de cada uma:" });
