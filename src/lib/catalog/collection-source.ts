@@ -156,9 +156,23 @@ export function collectionsForRegion(region: RegionSlug, productsOf: (store: Com
   });
 }
 
-/** How many of a collection's products are about `region` (a thematic collection of the single store mixes the three regions). */
+/**
+ * How many of a collection's products are about `region` (a thematic collection of the single store mixes the three regions). It reads EVERY member
+ * of the collection (thousands once the sync keeps the complete lists), and the menu and the collection pages ask it for every collection, more than
+ * once, on each request: it is the cost of the navbar API (about 1.7 s of CPU per call, blocking the server). The answer only changes with the
+ * catalog (`products` is rebuilt with it) or the synced collections (a new record), so it is kept per (products, region, record) and dies with them.
+ */
+const regionCounts = new WeakMap<StoreProducts, Map<RegionSlug, WeakMap<CollectionRecord, number>>>();
 function regionMemberCount(c: CollectionRecord, products: StoreProducts, region: RegionSlug): number {
-  return (completeMembers(c) ?? c.memberIds).filter((id) => servesRegion(products, id, region)).length;
+  let byRegion = regionCounts.get(products);
+  if (!byRegion) regionCounts.set(products, (byRegion = new Map()));
+  let byRecord = byRegion.get(region);
+  if (!byRecord) byRegion.set(region, (byRecord = new WeakMap()));
+  const known = byRecord.get(c);
+  if (known !== undefined) return known;
+  const count = (completeMembers(c) ?? c.memberIds).filter((id) => servesRegion(products, id, region)).length;
+  byRecord.set(c, count);
+  return count;
 }
 
 /** A collection is the region's when it has at least MIN_USABLE_PRODUCTS products of the region; it then shows only those (`regionItem`). */
