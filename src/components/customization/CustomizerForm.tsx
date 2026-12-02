@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { fieldAnswerText, initialValues, lineLabelOf, normalizeValue, orderedFields, validateSubmission, type FieldError, type SummaryLine, type Values } from "@/lib/customization/validate";
 import { CONTACT_CONFIRM_TEXT, CONTACT_KEYS, CONTACT_NOTICE, validateContact } from "@/lib/customization/contact";
 import type { Customizer } from "@/lib/site-config/schema";
@@ -46,7 +46,7 @@ const samePick = (a: Pick, b: Pick) => a.art === b.art && a.version === b.versio
 const inputClass = "block w-full min-h-11 border-2 border-ink bg-white px-3 py-2 text-[1rem] text-ink placeholder:text-ink-mute focus:outline-none focus:ring-2 focus:ring-region-primary aria-[invalid=true]:border-[#9b1c1c]";
 
 export function CustomizerForm({
-  region, model, mockup, firstBase, loadBase, thumbs = "", submit, available, preview = false, direct = false, startProducts,
+  region, model, mockup, firstBase, loadBase, thumbs = "", submit, available, preview = false, direct = false, startProducts, priceLine,
 }: {
   region: string;
   model: Customizer;
@@ -65,6 +65,8 @@ export function CustomizerForm({
   direct?: boolean;
   /** Absent in the admin preview, which never creates anything. */
   startProducts?: StartProducts;
+  /** The price of the model, drawn by the server (`ModelPrice`) and shown right above the send button; absent = no price on the page. */
+  priceLine?: ReactNode;
 }) {
   const uid = useId();
   const arts = useMemo(() => (firstBase && model.studioArts?.length ? model.studioArts : []), [firstBase, model.studioArts]);
@@ -516,6 +518,7 @@ export function CustomizerForm({
               )}
 
               <div>
+                {priceLine}
                 <button type="submit" className="btn w-full sm:w-auto" disabled={phase === "sending" || (!available && !preview) || (studio && (!artworkBase || !artworkReady))}>{phase === "sending" ? (buying ? "Começando…" : "Enviando…") : buying ? (items.length > 1 ? `Criar minhas ${items.length} camisetas` : "Criar minha camiseta") : preview ? "Testar o envio (prévia)" : studio ? (items.length > 1 ? `Enviar solicitação (${items.length} artes)` : "Enviar solicitação") : "Enviar solicitação"}</button>
                 {buying ? (
                   <p className="t-small mt-3 flex max-w-xl items-center text-ink-mute">

@@ -489,6 +489,8 @@ export type Customizer = {
    * takes the customer to it. Off unless `enabled`; the request flow stays as the fallback.
    */
   directPurchase?: DirectPurchase;
+  /** The price the model's page shows before the customer asks or creates, as INK takes it ("129.90"). Absent = the page shows no price. */
+  price?: string;
   fields: CustomField[];
   lineGroup?: LineGroup;
   /** V1: the static mockup plus a live text summary. The mockup already carries printed text, so text is never drawn over it. */
@@ -1220,6 +1222,7 @@ function checkCustomizer(c: Collector, path: string, v: unknown): void {
   if (v.cardImage !== undefined) checkMediaRef(c, `${path}.cardImage`, v.cardImage);
   if (v.pageMockup !== undefined) checkMediaRef(c, `${path}.pageMockup`, v.pageMockup);
   if (v.studioArts !== undefined) checkStudioArts(c, `${path}.studioArts`, v.studioArts);
+  if (v.price !== undefined && (typeof v.price !== "string" || !PRICE.test(v.price))) c.fail(`${path}.price`, "a price like \"129.90\"");
   if (v.directPurchase !== undefined) {
     const d = v.directPurchase;
     if (!isRecord(d) || typeof d.enabled !== "boolean" || typeof d.price !== "string" || !PRICE.test(d.price)) c.fail(`${path}.directPurchase`, "must be { enabled, price: \"109.90\", kidsPrice? }");

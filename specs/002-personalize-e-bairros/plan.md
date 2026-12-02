@@ -71,6 +71,14 @@ Status: approved · Date: 2026-12-01 · Spec: `spec.md` (aprovada). Ajuste do do
 - Integração com o armazenamento de solicitações já existente (`tests/integration`, se o banco estiver disponível) para o pedido do "Seu bairro".
 - Visual em 1440 e 390: formulário "Seu bairro" com autocomplete, envio, página de acompanhamento.
 
+## PR C: preço na página do modelo (R18, pedido do dono em 02/12/2026)
+- Dado: `Customizer.price?: string` ("129.90", mesmo formato da INK, validado por `PRICE` em `schema.ts`). Ausente = a página não mostra preço (canecas da Uma Penca e modelos sem valor).
+- Regra de exibição, uma função pura em `src/lib/customization/price.ts`: `shownPrice(model, direct, now)`. Com a compra direta valendo (`direct`), devolve `directPrices(model.directPurchase, "camiseta", now)` (o preço que a INK recebe, com o promocional na janela); senão `model.price`. Nunca mostra um valor diferente do que seria cobrado.
+- Tela: `ModelPrice` (componente puro) acima do botão de envio do `CustomizerForm`; "Camiseta personalizada R$ 129,90" (riscado + promocional quando há). Só a página do modelo; hub, Campanha, home, menu e busca seguem sem preço (R2).
+- Painel: campo "Preço mostrado na página (R$)" no editor do modelo; só é lido quando o formulário o traz (um formulário aberto antes do deploy não apaga o preço).
+- Dados (D7): 129,90 nos quatro modelos, publicando cada um.
+- Fora: preço por versão (Infantil) fora da compra direta; o valor que a INK cobra de verdade continua sendo o do produto que a equipe cria.
+
 ## Passos de painel e dados (depois do PR B no ar; precisam do login do dono)
 1. **Mockup de Scharlau**: ler o produto 4671451 (só leitura, pelo conector), montar a imagem de página com a camiseta (formato dos outros modelos, vizinho de `pageMockup`), mostrar ao dono. Sem aprovação, não sobe.
 2. **Subir a imagem** na biblioteca de mídia do painel.
@@ -94,6 +102,7 @@ Status: approved · Date: 2026-12-01 · Spec: `spec.md` (aprovada). Ajuste do do
 | R15 | B4 | revisão do texto |
 | R16 | A1, A2 só acendem com o dono publicando o menu; passo 6 | visual |
 | R17 | B2 | `request-only.test.ts` |
+| R18 | C1 `price.ts`, `ModelPrice`, `CustomizerForm`, `customizer-form.ts` + painel | `model-price.test.ts`, `customizer-form.test.ts` |
 
 ## Riscos
 - **Menu do cabeçalho da INK (Worker)**: o Worker lê a lista pronta; um link a mais deve aparecer sem deploy dele. Confirmo no preview antes de dizer que está pronto.

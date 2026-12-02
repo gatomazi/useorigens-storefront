@@ -82,6 +82,11 @@ export default async function CustomizerEditor({ params, searchParams }: { param
                 <p className="a-muted mt-1 text-[0.8125rem]">A página fica em <code>/{scope}/personalizar/{model.slug}</code>. {live ? "Já publicado: o endereço não muda." : "Trava depois da primeira publicação."}</p>
               </div>
               <div><label className="a-label" htmlFor="description">Descrição (aparece na página)</label><textarea id="description" name="description" defaultValue={model.description ?? ""} className="a-textarea" maxLength={300} /></div>
+              <div>
+                <label className="a-label" htmlFor="price">Preço mostrado na página (R$)</label>
+                <input id="price" name="price" className="a-input" inputMode="decimal" placeholder="129,90" defaultValue={model.price ? model.price.replace(".", ",") : ""} />
+                <p className="a-muted mt-1 text-[0.8125rem]">Aparece acima do botão de envio desta página, nunca nos cards, no menu nem na home. Vazio = sem preço. Com a compra direta ligada, a página mostra o preço da compra direta.</p>
+              </div>
             </fieldset>
 
             <fieldset className="space-y-4">

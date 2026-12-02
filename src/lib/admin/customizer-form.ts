@@ -109,6 +109,13 @@ export function parseCustomizerForm(f: Fields, current: Customizer, region: { st
     errors.push(...parsed.errors);
     if (parsed.errors.length === 0) patch.studioArts = parsed.arts.length ? parsed.arts : undefined;
   }
+  // The price the page shows: only when the form carries the field, so a form opened before it existed never erases the price.
+  if (f.get("price") !== null) {
+    const raw = str(f, "price");
+    const price = raw ? inkPrice(raw) : null;
+    if (raw && !price) errors.push("Preço mostrado na página inválido: use o formato 129,90.");
+    else patch.price = price ?? undefined;
+  }
   // Direct purchase: only when the form carries its block (the hidden marker), so a form without it never turns it off.
   if (f.get("direct_form") !== null) {
     const enabled = f.get("direct_enabled") !== null;
