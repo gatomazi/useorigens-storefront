@@ -50,7 +50,7 @@ export function structuredDefaults(template: StructuredTemplate, region: RegionS
     return {
       id, anchor, headingId: `${anchor}-title`, template, active: true,
       title: "Digite. Veja na camiseta.",
-      subtitle: "Escreva aqui e a estampa muda na hora. Quando ficar do seu jeito, é só seguir para a página da estampa e comprar.",
+      subtitle: "Escreva aqui e a estampa muda na hora. Quando ficar do seu jeito, é só seguir para a página da estampa e pedir a sua.",
       live: { customizerId: customizerId ?? "", button: "Personalizar a minha", examples: [] },
       appearance: { ...noImage(), fill: { kind: "solid", color: "token:near-black" } },
     };

@@ -13,18 +13,18 @@ const NOW = new Date("2026-12-02T12:00:00-03:00");
 
 describe("preço mostrado na página do modelo (R18)", () => {
   test("sem preço no modelo, a página não mostra preço; com preço, mostra o do modelo", () => {
-    expect(shownPrice(base, false, NOW)).toBeNull();
-    expect(shownPrice({ ...base, price: "129.90" }, false, NOW)).toEqual({ price: "129.90", promotionalPrice: null });
+    expect(shownPrice(base, NOW, {})).toBeNull();
+    expect(shownPrice({ ...base, price: "129.90" }, NOW, {})).toEqual({ price: "129.90", promotionalPrice: null });
   });
 
   test("com a compra direta valendo, mostra o preço que a INK vai receber, com o promocional só dentro da janela", () => {
     const direct = { enabled: true, price: "109.90", promoPrice: "99.90", promoStartsAt: "2026-12-01T00:00", promoEndsAt: "2026-12-10T00:00" };
     const model = { ...base, price: "129.90", directPurchase: direct };
-    expect(shownPrice(model, true, NOW)).toEqual({ price: "109.90", promotionalPrice: "99.90" });
-    expect(shownPrice(model, true, new Date("2026-12-11T12:00:00-03:00"))).toEqual({ price: "109.90", promotionalPrice: null });
-    // A compra direta que não vale (chave de só solicitação, INK fora do ar) cai no preço do modelo.
-    expect(shownPrice(model, false, NOW)).toEqual({ price: "129.90", promotionalPrice: null });
-    expect(shownPrice({ ...base, directPurchase: direct }, false, NOW)).toBeNull();
+    expect(shownPrice(model, NOW, {})).toEqual({ price: "109.90", promotionalPrice: "99.90" });
+    expect(shownPrice(model, new Date("2026-12-11T12:00:00-03:00"), {})).toEqual({ price: "109.90", promotionalPrice: null });
+    // A chave de só solicitação desliga a compra direta: cai no preço do modelo.
+    expect(shownPrice(model, NOW, { PERSONALIZACAO_SO_SOLICITACAO: "on" })).toEqual({ price: "129.90", promotionalPrice: null });
+    expect(shownPrice({ ...base, directPurchase: direct }, NOW, { PERSONALIZACAO_SO_SOLICITACAO: "on" })).toBeNull();
   });
 
   test("a marcação diz a peça, o valor em reais e, na promoção, o antigo riscado", () => {

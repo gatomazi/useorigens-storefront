@@ -28,7 +28,7 @@ export async function CustomizerPageView({ region, model, bundle, preview = fals
   }
   const mockup: PublicMockup = { src: info.src, width: info.width, height: info.height, ...(info.variants ? { variants: info.variants } : {}), alt: ref.decorative ? "" : ref.alt || `${customizerProductLabel(model.source)} ${model.name}` };
   const direct = Boolean(effectiveDirectPurchase(model) && productStoreOrNull() && inkProductClientFor(region));
-  const shown = shownPrice(model, direct, new Date());
+  const shown = shownPrice(model, new Date());
   const priceLine = shown ? <ModelPrice product={customizerProductLabel(model.source)} shown={shown} /> : undefined;
   // Back to every personalized print, once there are others to see.
   const others = personalizationCards(bundle.docs[region], bundle.media, region).length > 1;

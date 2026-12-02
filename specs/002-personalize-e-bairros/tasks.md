@@ -50,6 +50,10 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
   - How: `Customizer.price?` ("129.90", validado como os preços da INK) + campo "Preço mostrado" no editor do modelo; `shownPrice(model, direct, now)` devolve o preço da compra direta (com promoção) quando ela vale e senão `model.price`; a página passa o resultado ao formulário, que mostra `ModelPrice` acima do botão. Nenhum outro lugar muda.
   - Verify: testes do auxiliar, do campo do painel, do esquema e da marcação; as páginas de Natal, Placa, Lendas e Seu bairro mostram "R$ 129,90" depois de preenchido no painel e os cards do hub seguem sem preço.
 
+- [x] **T14. Preço nos cards** (R19)
+  - How: `price`/`fullPrice` voltam ao cartão; `personalizationCards` os preenche com `shownPrice(model, now)` e `shownPrice` passa a olhar a chave sozinha; a página do modelo usa a mesma função.
+  - Verify: testes do hub, do cartão, da promoção e do preço; `/sul/personalizar` mostra "R$ 129,90" em cada card com preço (capturas desktop e celular) e a Campanha segue sem preço.
+
 ## Dados e painel (depois do PR B no ar; o dono entra no painel ou acompanha)
 
 Não são tarefas de código. Cada passo só começa com o OK do dono.
@@ -74,4 +78,4 @@ Não são tarefas de código. Cada passo só começa com o OK do dono.
   - Verify: o formulário de cada modelo termina em "Enviar solicitação"; nenhum produto novo na INK; logs sem erro de criação.
 - [ ] **D7. Preço 129,90 nos quatro modelos** (R18)
   - How: com o PR do T13 no ar, preencher "Preço mostrado" = 129,90 em Natal em família, Placa da sua cidade, Lendas e Seu bairro e publicar cada modelo, com o OK do dono.
-  - Verify: as quatro páginas mostram "R$ 129,90" acima do botão; os cards do hub, a campanha e a home continuam sem preço.
+  - Verify: as quatro páginas mostram "R$ 129,90" acima do botão e os quatro cards de `/sul/personalizar` mostram o mesmo valor; a campanha e a home continuam sem preço.

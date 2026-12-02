@@ -85,13 +85,16 @@ describe("promo in the model editor", () => {
   });
 });
 
-describe("the personalization card never shows a price", () => {
+describe("the personalization card shows the price INK would receive", () => {
   const media = { img: { src: "/m/x.webp", width: 800, height: 800 } } as unknown as PublishedBundle["media"];
   const doc = { scope: "sul", customizers: [{ ...model, directPurchase: BLACK }] } as unknown as ScopeDoc;
-  test("with direct purchase and a promo running, the card only invites to personalize", () => {
-    const [card] = personalizationCards(doc, media, "sul");
-    expect(card).toMatchObject({ title: "Sobrenome", cta: "Personalizar" });
-    expect(card).not.toHaveProperty("price");
+  test("with direct purchase and a promo running, the card shows the promotional price and the normal one struck out", () => {
+    const [card] = personalizationCards(doc, media, "sul", at("2026-11-15T12:00:00-03:00"));
+    expect(card).toMatchObject({ title: "Sobrenome", cta: "Personalizar", price: "R$ 89,90", fullPrice: "R$ 109,90" });
+  });
+  test("outside the window the card shows only the normal price", () => {
+    const [card] = personalizationCards(doc, media, "sul", at("2026-12-02T12:00:00-03:00"));
+    expect(card).toMatchObject({ price: "R$ 109,90" });
     expect(card).not.toHaveProperty("fullPrice");
   });
 });
