@@ -57,7 +57,7 @@ const SEARCH_FILLERS = new Set(
   "quanto custa custam preco precos valor valores barato barata presente presentes vende vendem venda procuro procurando procura quero queria gostaria busco buscando buscar achar acho encontrar existe existem estampa estampas estampada estampado desenho desenhos tema temas modelo modelos peca pecas roupa roupas alguma algum algo loja site colecao colecoes linha cidade estado opcao opcoes".split(" "),
 );
 /** Garment types: never the theme ("camiseta de pai" → "pai"). Kept out of the terms: the catalog lists designs, not garments. */
-const GARMENTS = new Set("camiseta camisetas camisa camisas blusa blusas moletom moletons body bodies cropped regata regatas oversized babylook infantil feminina feminino masculina masculino unissex caneca canecas bone bones".split(" "));
+const GARMENTS = new Set("camiseta camisetas camisa camisas blusa blusas moletom moletons body bodies cropped regata regatas oversized babylook infantil feminina feminino masculina masculino unissex caneca canecas ecobag ecobags bone bones".split(" "));
 /** Common ways of saying the themes the catalog names otherwise. Each one is tried after the word itself. */
 const SYNONYMS: Record<string, string[]> = {
   mamae: ["mae"], mainha: ["mae"], maezinha: ["mae"], papai: ["pai"], painho: ["pai"], paizao: ["pai"],
@@ -72,7 +72,7 @@ const SENSITIVE = /(\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b|\bcpf\b|cart[aã]o de cr[e�
 const ORDER_INTENT = /(meu pedido|minha compra|meus pedidos|rastre|rastreio|c[oó]digo de rastreio|status do pedido|onde est[aá] (o )?(meu|minha)|n[aã]o chegou|ainda n[aã]o recebi|atrasad|n[uú]mero do pedido|acompanhar (o )?(meu )?pedido|cancelar (o )?(meu )?pedido)/i;
 const EXCHANGE_INTENT = /(troca|trocar|devolu|devolver|reembolso|estorno|veio errad|veio com defeito|defeito)/i;
 const HUMAN_INTENT = /(falar com (algu[eé]m|uma pessoa|atendente|humano|voc[eê]s)|atendente|atendimento humano|whats|zap|telefone|ligar pra|contato)/i;
-const PRODUCT_INTENT = /\b(procur|quero|queria|gostaria|busc|tem\b|t[eê]m\b|vende|camis|moletom|body|cropped|caneca|presente|estamp|desenho|tema|cole[cç]|modelo|pe[cç]a|roupa|infantil|feminin|masculin|oversized|cidade)/i;
+const PRODUCT_INTENT = /\b(procur|quero|queria|gostaria|busc|tem\b|t[eê]m\b|vende|camis|moletom|body|cropped|caneca|ecobag|presente|estamp|desenho|tema|cole[cç]|modelo|pe[cç]a|roupa|infantil|feminin|masculin|oversized|cidade)/i;
 const GREETING = /^(oi+|ol[aá]|opa|e a[ií]|bom dia|boa tarde|boa noite|hey|hello|eae|eai|tudo bem\??)[\s!.,?]*$/i;
 /** A greeting before the question ("oi, tem de Floripa?"): taken off, the question is answered right away. */
 const LEADING_GREETING = /^(oi+|ol[aá]|opa|e a[ií]|bom dia|boa tarde|boa noite|eae|eai)( tudo (bem|bom))?[\s!.,?]+(?=\S)/i;
