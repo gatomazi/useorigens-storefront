@@ -12,6 +12,7 @@ import { compareIds } from "../catalog/ranking";
 import { getCatalog, getGarmentIndex, type Catalog } from "../catalog/repository";
 import type { MerchProduct } from "../catalog/types";
 import { formatPrice } from "../format";
+import { processSlot } from "../process-slot";
 import { localitiesOfRegion, localityKindLabel, localitySubtitle } from "../geo/localities";
 import { REGIONS, STATE_NAMES, type CommerceStoreKey, type RegionSlug } from "../geo/regions";
 import { normalizeText } from "../geo/text";
@@ -291,7 +292,8 @@ export function umaPencaDocs(region: RegionSlug, articles: readonly UmaPencaArti
 
 export type GlobalIndexStats = { regions: RegionSlug[]; documents: number; byKind: Record<string, number>; approxBytes: number; buildMs: number; builtAt: string };
 type Built = { key: string; byRegion: Map<RegionSlug, PreparedGlobalDoc[]>; stats: GlobalIndexStats };
-let built: Built | null = null;
+// A process slot (process-slot.ts): one prepared index per process, not one per module graph.
+const builtSlot = processSlot<Built>("global-search-index");
 
 const mtime = (path: string): number => {
   try {
@@ -319,7 +321,7 @@ export function globalSearchIndex(): Built {
   const collectionsKey = regions.map((r) => `${storeForRegion(r)}:${getStoreCollections(storeForRegion(r))?.syncedAt ?? "-"}`).join("|");
   // The day too: a collection the Black calendar opens today must reach the search without waiting for a publish or a sync.
   const key = [catalog.syncedAt, garmentIndexMtimeMs(), published?.checksum ?? (cms ? "seed" : "off"), collectionsKey, mtime(umaPencaSnapshotPath()), regions.join(","), todayInBrasilia()].join("#");
-  if (built && built.key === key) return built;
+  if (builtSlot.value && builtSlot.value.key === key) return builtSlot.value;
 
   const started = performance.now();
   const garmentIndex = getGarmentIndex();
@@ -359,6 +361,7 @@ export function globalSearchIndex(): Built {
     buildMs: Math.round(performance.now() - started),
     builtAt: new Date().toISOString(),
   };
-  built = { key, byRegion, stats };
-  return built;
+  const fresh: Built = { key, byRegion, stats };
+  builtSlot.value = fresh;
+  return fresh;
 }

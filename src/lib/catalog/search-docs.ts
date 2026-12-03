@@ -1,5 +1,6 @@
 import "server-only";
 import { STATE_NAMES, type RegionSlug } from "../geo/regions";
+import { processSlot } from "../process-slot";
 import { prepareDocs, type PreparedDoc, type SearchDoc } from "../search/catalog-search";
 import { purchaseUrl } from "./commerce";
 import { completeMembers, type CollectionRecord } from "./collections";
@@ -110,10 +111,12 @@ export function buildSearchDocs(catalog: Catalog, region: RegionSlug, collection
   return prepareDocs(docs);
 }
 
-const cache = new Map<RegionSlug, { catalog: Catalog; collectionsKey: string; docs: PreparedDoc[] }>();
+// A process slot (process-slot.ts): the prepared docs are compared with the catalog by identity, so one set per process, not per module graph.
+const docsSlot = processSlot<Map<RegionSlug, { catalog: Catalog; collectionsKey: string; docs: PreparedDoc[] }>>("region-search-docs");
 
 /** Cached per region; rebuilt when the catalog snapshot (a new `Catalog` object) or the collections snapshot changes. */
 export function regionSearchDocs(region: RegionSlug): PreparedDoc[] {
+  const cache = (docsSlot.value ??= new Map());
   const catalog = getCatalog();
   const storeKey = storeForRegion(region);
   const store = getStoreCollections(storeKey);

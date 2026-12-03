@@ -1,5 +1,6 @@
 import "server-only";
 import { commerceStorePriorityOverride } from "../config/env";
+import { processSlot } from "../process-slot";
 import { commercePlan, SINGLE_STORE_KEY, type CommercePlan } from "./commerce-mode";
 import { allCities, cityById, type City } from "../geo/cities";
 import { localityById } from "../geo/localities";
@@ -73,22 +74,24 @@ function storeOrderFor(region: RegionSlug, plan: CommercePlan): CommerceStoreKey
 /** The stores a region's cards come from right now, in priority order (the single store, in single-store mode). */
 export const storesServing = (region: RegionSlug): CommerceStoreKey[] => storeOrderFor(region, commercePlan());
 
-let cache: { key: string; mtimeMs: number; catalog: Catalog } | null = null;
+// A process slot, not a module `let`: the bundler loads this file in more than one graph and each copy would keep its own ~125 MB catalog (process-slot.ts).
+const catalogSlot = processSlot<{ key: string; mtimeMs: number; catalog: Catalog }>("catalog");
 
 /**
  * The garment-piece index has its own mtime-keyed cache, independent of the base snapshot's: a re-sync of
  * pieces never forces a catalog rebuild, and a missing/corrupt file is just an empty index (no tabs), so the
  * optional index can never take the storefront down.
  */
-let garmentIndexCache: { file: string; mtimeMs: number; index: GarmentIndex } | null = null;
+const garmentIndexSlot = processSlot<{ file: string; mtimeMs: number; index: GarmentIndex }>("garment-index");
 
 /** The garment-piece index, cached by file mtime (shared with the global search, so the 20 MB file is parsed once per change). */
 export function getGarmentIndex(): GarmentIndex {
   const file = garmentIndexPath(commercePlan().dataDir);
   const mtimeMs = garmentIndexMtimeMs(file);
-  if (garmentIndexCache && garmentIndexCache.file === file && garmentIndexCache.mtimeMs === mtimeMs) return garmentIndexCache.index;
+  const known = garmentIndexSlot.value;
+  if (known && known.file === file && known.mtimeMs === mtimeMs) return known.index;
   const { index } = mtimeMs === 0 ? { index: emptyGarmentIndex() } : readGarmentIndexSync(file);
-  garmentIndexCache = { file, mtimeMs, index };
+  garmentIndexSlot.value = { file, mtimeMs, index };
   return index;
 }
 
@@ -285,9 +288,10 @@ export function getCatalog(): Catalog {
   const file = snapshotPath(plan.dataDir);
   const mtimeMs = snapshotMtimeMs(file);
   const key = `${plan.effective}|${plan.simulation}|${file}`;
-  if (cache && cache.key === key && cache.mtimeMs === mtimeMs) return cache.catalog;
+  const known = catalogSlot.value;
+  if (known && known.key === key && known.mtimeMs === mtimeMs) return known.catalog;
   const built = build(file, plan);
-  cache = { key, mtimeMs: built.mtimeMs, catalog: built.catalog };
+  catalogSlot.value = { key, mtimeMs: built.mtimeMs, catalog: built.catalog };
   return built.catalog;
 }
 

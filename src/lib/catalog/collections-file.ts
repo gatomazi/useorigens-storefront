@@ -3,6 +3,7 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { catalogSnapshotDir } from "../config/env";
+import { processSlot } from "../process-slot";
 import { servedDataDir } from "./commerce-mode";
 import type { CommerceStoreKey } from "../geo/regions";
 import { EMPTY_COLLECTIONS, normalizeCollectionsSnapshot, type CollectionRecord, type CollectionsSnapshot, type StoreCollections } from "./collections";
@@ -37,7 +38,8 @@ export async function writeCollectionsFile(snapshot: CollectionsSnapshot, filePa
   await rename(tmp, filePath);
 }
 
-let cache: { mtimeMs: number; filePath: string; snapshot: CollectionsSnapshot } | null = null;
+// A process slot (process-slot.ts): one copy of the snapshot per process, not one per module graph.
+const collectionsSlot = processSlot<{ mtimeMs: number; filePath: string; snapshot: CollectionsSnapshot }>("collections");
 
 /** Cached by mtime, like `getCatalog()`. Readers default to the SERVED data set. */
 export function getCollections(filePath: string = servedCollectionsPath()): CollectionsSnapshot {
@@ -47,9 +49,10 @@ export function getCollections(filePath: string = servedCollectionsPath()): Coll
   } catch {
     /* absent */
   }
-  if (cache && cache.filePath === filePath && cache.mtimeMs === mtimeMs) return cache.snapshot;
+  const known = collectionsSlot.value;
+  if (known && known.filePath === filePath && known.mtimeMs === mtimeMs) return known.snapshot;
   const { snapshot } = readCollectionsFile(filePath);
-  cache = { mtimeMs, filePath, snapshot };
+  collectionsSlot.value = { mtimeMs, filePath, snapshot };
   return snapshot;
 }
 
