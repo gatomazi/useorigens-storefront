@@ -1,5 +1,6 @@
 // Prévia exata das bases do "Seu bairro", pelo mesmo desenho do servidor: cada exemplo vira um PNG sobre camiseta escura (a base escura) e clara (a
-// base clara). Serve para conferir a composição, o encolhimento de um nome comprido e o município pintado nos três estados antes de importar as bases.
+// base clara), uma por região. Serve para conferir a composição, o sublinhado, a cor de cada região e o encolhimento de um nome comprido antes de
+// importar as bases.
 //
 //   NODE_OPTIONS=--conditions=react-server npx tsx scripts/bairro-previa.mts output/bairro-base
 import { readFileSync, writeFileSync } from "node:fs";
@@ -16,13 +17,15 @@ const SAMPLES: Record<string, Record<string, string>> = {
   foz: { cidade: "Foz do Iguaçu/PR", artigo: "DE", bairro: "Vila Portes" },
   longo: { cidade: "Santa Terezinha de Itaipu/PR", artigo: "DA", bairro: "Jardim Botânico Alto" },
 };
-for (const [slug, shirt] of [["seu-bairro-escura", "#151515"], ["seu-bairro-clara", "#ffffff"]] as const) {
+const SHIRTS = [["escura", "#151515"], ["clara", "#ffffff"]] as const;
+for (const [region, shirt] of ["sul", "norte", "centro-oeste"].flatMap((r) => SHIRTS.map(([s, c]) => [r, c, s] as const).map(([r2, c2, s2]) => [`${r2}-${s2}`, c2] as const))) {
+  const slug = `seu-bairro-${region}`;
   const base = parseProjectFile(readFileSync(path.join(out, `${slug}.origens.json`), "utf8"));
   for (const [name, values] of Object.entries(SAMPLES)) {
     const checked = validateArtworkFields(base, "previa", values);
     if (!checked.ok) throw new Error(`${name}: ${checked.errors.map((e) => e.message).join("; ")}`);
     const png = await renderProjectPng(composeArtwork(base, fieldEdits(base, values)), 1000);
-    writeFileSync(path.join(out, `previa-${slug.replace("seu-bairro-", "")}-${name}.png`), await sharp(png).flatten({ background: shirt }).png().toBuffer());
-    if (shirt === "#151515") console.log(name, checked.artwork.layers.map((l) => l.text).filter(Boolean).join(" | "));
+    writeFileSync(path.join(out, `previa-${region}-${name}.png`), await sharp(png).flatten({ background: shirt }).png().toBuffer());
+    if (region === "sul-escura") console.log(name, checked.artwork.layers.map((l) => l.text).filter(Boolean).join(" | "));
   }
 }

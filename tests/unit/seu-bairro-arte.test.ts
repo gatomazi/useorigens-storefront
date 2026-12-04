@@ -11,24 +11,24 @@ const render = (values: Record<string, string> = {}, errors: Record<string, stri
 const ticked = (group: string) => [...group.matchAll(/<input type="radio"[^>]*>/g)].map((m) => m[0]).filter((tag) => tag.includes('checked=""')).map((tag) => /value="([^"]+)"/.exec(tag)![1]);
 
 describe("\"Seu bairro\" em modo Arte", () => {
-  test("pergunta a cidade (o mapa), o artigo e o bairro, nessa ordem", () => {
+  test("pergunta a cidade, o artigo e o bairro, nessa ordem", () => {
     expect(artworkFields(bairro()).map((f) => [f.id, f.input])).toEqual([["cidade", "city"], ["artigo", "choice"], ["bairro", "line"]]);
     expect(initialFieldValues(bairro())).toEqual({ cidade: "São Leopoldo/RS", artigo: "DE", bairro: "Scharlau" });
   });
 
-  test("a cidade dá o município do mapa e o artigo e o bairro dão o texto", () => {
+  test("a cidade não imprime nada: só o artigo e o bairro dão o texto, com o sublinhado do nome", () => {
     const edits = fieldEdits(bairro(), { cidade: "Florianópolis/SC", artigo: "DO", bairro: "centro" });
-    expect(edits.map((e) => [e.id, e.text])).toEqual([["mapa", "Florianópolis/SC"], ["bairro", "LÁ DO CENTRO"]]);
+    expect(edits.map((e) => [e.id, e.text])).toEqual([["cidade", ""], ["bairro", "LÁ DO CENTRO"]]);
     const composed = composeArtwork(bairro(), edits);
-    expect(composed.layers[0]).toMatchObject({ kind: "image", map: { city: "Florianópolis/SC" } });
-    expect(composed.layers[1]).toMatchObject({ kind: "text", text: "LÁ DO CENTRO", color: "#f2f0ef" });
+    expect(composed.layers[0]).toMatchObject({ kind: "text", text: "" });
+    expect(composed.layers[1]).toMatchObject({ kind: "text", text: "LÁ DO CENTRO", color: "#f2f0ef", underline: { color: "#d6ba8d", skip: 2 } });
   });
 
   test("o servidor exige a cidade da lista e o bairro, aceita DE, DA e DO e guarda a cidade como o painel a lê", () => {
     const check = (fields: Record<string, string>, cityExists = () => true) => validateArtworkInput(bairro(), bairroTemplateId, { fields }, { cityExists });
     const ok = check({ cidade: "São Leopoldo/RS", artigo: "DA", bairro: "Scharlau" });
     expect(ok.ok && ok.artwork.fields?.map((f) => [f.id, f.value])).toEqual([["cidade", "São Leopoldo/RS"], ["artigo", "DA"], ["bairro", "Scharlau"]]);
-    expect(ok.ok && ok.artwork.layers.map((l) => l.text)).toEqual(["São Leopoldo/RS", "LÁ DA SCHARLAU"]);
+    expect(ok.ok && ok.artwork.layers.map((l) => l.text)).toEqual(["", "LÁ DA SCHARLAU"]);
     expect((check({ artigo: "DE", bairro: "Scharlau" }) as { errors: { key: string }[] }).errors.map((e) => e.key)).toEqual(["artwork.cidade"]);
     expect((check({ cidade: "São Leopoldo/RS" }) as { errors: { key: string }[] }).errors.map((e) => e.key)).toEqual(["artwork.bairro"]);
     expect((check({ cidade: "Cidade Inventada/RS", bairro: "Centro" }, () => false) as { errors: { key: string }[] }).errors.map((e) => e.key)).toEqual(["artwork.cidade"]);
@@ -51,7 +51,7 @@ describe("\"Seu bairro\" em modo Arte", () => {
     expect(fieldsCopy(bairro())).toMatchObject({ legend: "Personalize a estampa", check: "Conferi o que vai na estampa" });
   });
 
-  test("só a base com mapa avisa que a prévia é uma ilustração", () => {
+  test("só a base com pergunta que não imprime avisa que a prévia é uma ilustração", () => {
     expect(previewNotice(bairro())).toBe("Esta é só uma prévia para você visualizar. A arte final é criada pela nossa equipe depois do pedido.");
     expect(previewNotice(lendas())).toBeNull();
     const hidden = bairro();
