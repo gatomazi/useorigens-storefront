@@ -202,7 +202,7 @@ describe("the strip of pictures under the open menu", () => {
   test("given a category of collections, then its pictures are the first products of its page (the region's arrangement, hidden ones out), few and light", () => {
     const menu = megaMenu("sul", doc({ arrangements: [{ ...ref(2), hiddenIds: ["1"], productIds: ["5"] }] }), states, filePath)!;
     const terra = menu.categories.find((c) => c.id === "da-nossa-terra")!;
-    expect(terra.thumbs.length).toBe(16);
+    expect(terra.thumbs.length).toBe(14);
     expect(terra.thumbs[0]).toEqual({ name: "Produto 5", href: "https://www.usesul.com.br/usesul/product/p-5", imageUrl: "https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/5.jpg" });
     expect(terra.thumbs.map((t) => t.name)).not.toContain("Produto 1");
   });

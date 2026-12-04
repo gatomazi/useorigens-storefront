@@ -1150,10 +1150,10 @@ dialog::backdrop {
 /* Menu "Produtos" (desktop header): the strip of pictures under the open menu turns slowly; it stops under the pointer or the focus, and for people who asked
    for less motion it is a still row to scroll (the repeated half is hidden). */
 @keyframes mega-thumbs-turn { to { transform: translateX(-50%); } }
-.mega-thumbs-track { animation: mega-thumbs-turn var(--mega-turn, 50s) linear infinite; }
+.mega-thumbs-track { animation: mega-thumbs-turn 50s linear infinite; }
 .mega-thumbs:hover .mega-thumbs-track, .mega-thumbs:focus-within .mega-thumbs-track { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .mega-thumbs { overflow-x: auto; }
   .mega-thumbs-track { animation: none; }
-  .mega-thumbs-track > ul[aria-hidden="true"], .mega-thumbs-copy { display: none; }
+  .mega-thumbs-track > ul[aria-hidden="true"] { display: none; }
 }
