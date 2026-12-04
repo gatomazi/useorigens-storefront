@@ -221,6 +221,9 @@ test.describe("home, menu and overlays", () => {
         // "Produtos" takes the place of "Categorias" and of the states block: each category is a row that opens its own screen.
         await expect(products.getByRole("button")).not.toHaveCount(0);
         await expect(page.locator("[data-block=categories]")).toHaveCount(0);
+        // ... and the "Comprar" block (the home's shortcuts, which Produtos covers) is gone: a page such as "Personalize" is a row of Produtos instead.
+        await expect(page.locator("[data-block=primary]")).toHaveCount(0);
+        await expect(page.getByRole("dialog", { name: "Menu" }).getByText("Comprar", { exact: true })).toHaveCount(0);
       } else {
         const block = page.locator("[data-block=categories]");
         await expect(block).toBeVisible();

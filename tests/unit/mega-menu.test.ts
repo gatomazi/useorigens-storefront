@@ -9,6 +9,7 @@ import type { CollectionRecord } from "@/lib/catalog/collections";
 import type { StoreProducts } from "@/lib/catalog/repository";
 import type { MerchProduct } from "@/lib/catalog/types";
 import type { NavItemData } from "@/lib/site-config/navigation";
+import { coveredByProducts } from "@/lib/site-config/navigation";
 import { sanitizeBundle } from "@/lib/site-config/sanitize";
 import { buildSeedBundle } from "@/lib/site-config/seed";
 import { validateScopeDoc, type ScopeDoc } from "@/lib/site-config/schema";
@@ -275,5 +276,12 @@ describe("the owner's placement in the document", () => {
     if (!b.ok) throw new Error(b.errors.join());
     expect(diffDocs(a.doc, b.doc, names).map((c) => c.text)).toEqual(["Menu Produtos: “Identidade” sai do menu"]);
     expect(diffDocs(b.doc, sul(), names).map((c) => c.text)).toEqual(["Menu Produtos: “Identidade” volta ao automático"]);
+  });
+});
+
+describe("the phone menu without 'Comprar'", () => {
+  test("given the home's own shortcuts, then 'Produtos' covers them on a phone; a page or a section the owner chose is kept as a row", () => {
+    for (const covered of ["/sul#estados", "/sul#fala", "/sul#estilos"]) expect(coveredByProducts(covered), covered).toBe(true);
+    for (const kept of ["/sul/personalizar", "/sul#canecas", "/sul#black-friday", "/sul/colecoes/natal"]) expect(coveredByProducts(kept), kept).toBe(false);
   });
 });

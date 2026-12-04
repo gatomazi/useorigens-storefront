@@ -8,7 +8,7 @@ import { INSTAGRAM_URLS, LEGACY_STORE_URLS } from "@/lib/site";
 import { homeBundle, siteConfigHomeEnabled } from "@/lib/site-config/flag";
 import { regionChrome, regionMegaMenu } from "@/lib/site-config/chrome";
 import { hasStatesSection } from "@/lib/site-config/nav";
-import { headerBarItems, regionPath } from "@/lib/site-config/navigation";
+import { coveredByProducts, headerBarItems, regionPath } from "@/lib/site-config/navigation";
 import { headerActionsOf, type HeaderAction, type HeaderActionStyle } from "@/lib/site-config/navigation-schema";
 
 /** Another region: this site's own page once that region is publicly launched, otherwise the legacy INK store it has always linked to. */
@@ -80,6 +80,8 @@ export function Header({ region, headerActions }: { region: RegionSlug; headerAc
   // "Estampas": one big menu (states, categories and what is inside them) in place of the two dropdowns below. Only while the owner shows "Categorias" and there is
   // something to draw; otherwise the two dropdowns are drawn as before.
   const mega = categories.length > 0 ? regionMegaMenu(region, states) : null;
+  // On a phone "Produtos" takes over the "Comprar" block: the home's shortcuts it covers go, the rest (a page such as "Personalize", a section the owner chose) are rows of it.
+  const phoneLinks = mega ? navigation.primary.filter((item) => !coveredByProducts(item.href)) : [];
   // Long lists read down the columns, never one endless column. Collections with descriptions take more room: two columns from five entries.
   const described = categories.some((c) => c.detail);
   const columns = described ? (categories.length > 4 ? 2 : 1) : categories.length > 16 ? 3 : categories.length > 8 ? 2 : 1;
@@ -99,6 +101,7 @@ export function Header({ region, headerActions }: { region: RegionSlug; headerAc
             account={accountLinks(storeForRegion(region))}
             favorites={`/${region}/minhas-estampas`}
             mega={mega}
+            shortcuts={phoneLinks}
             region={region}
           />
           <Link href={regionPath(region)} className="hidden min-h-11 items-center gap-2.5 sm:flex" aria-label={home}>

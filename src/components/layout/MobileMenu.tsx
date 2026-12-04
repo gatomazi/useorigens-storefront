@@ -92,13 +92,15 @@ const CLOSE_ICON = (
  * Escape closes it. On top of that: the first focus lands on the menu itself (predictable, no stray ring on the close control), focus returns to the
  * button that opened it, the page behind does not scroll, and the close row stays put while the list scrolls (safe areas respected).
  */
-export function MobileMenu({ blocks, search, account = [], favorites, mega = null, region }: {
+export function MobileMenu({ blocks, search, account = [], favorites, mega = null, shortcuts = [], region }: {
   blocks: NavBlockData[];
   /**
    * The big "Produtos" menu's data (catalog/mega-menu.ts), when the region has one: its categories take the place of the "Categorias" and "Estados" blocks, in two
    * steps (a list, then the category's own screen). Absent = the blocks as before.
    */
   mega?: MegaMenuData | null;
+  /** With `mega`: the links of the "Comprar" block that are still worth a row (pages, sections the owner chose); the block itself is gone. */
+  shortcuts?: NavItemData[];
   region?: RegionSlug;
   /** "Sua cidade": the city journey (place, design, piece on one screen), first thing in the menu. */
   search?: ReactNode;
@@ -119,9 +121,9 @@ export function MobileMenu({ blocks, search, account = [], favorites, mega = nul
   const scrolledTo = useRef(0);
   const openedFrom = useRef<string | null>(null);
   const category = mega && openId ? mega.categories.find((c) => c.id === openId) : undefined;
-  // Showing the states of "Seu Lugar" on its own screen replaces the block of states; the block of categories is replaced by the block "Produtos".
+  // Showing the states of "Seu Lugar" on its own screen replaces the block of states; the blocks of categories and of "Comprar" are replaced by the block "Produtos".
   const hasPlaces = Boolean(mega?.categories.some((c) => c.kind === "places"));
-  const rest = mega ? blocks.filter((b) => b.kind !== "categories" && !(b.kind === "states" && hasPlaces)) : blocks;
+  const rest = mega ? blocks.filter((b) => b.kind !== "categories" && b.kind !== "primary" && !(b.kind === "states" && hasPlaces)) : blocks;
 
   // Any navigation closes the menu, also one that did not come from its own links (a city chosen in the search opened from it, back/forward).
   useEffect(() => {
@@ -237,7 +239,7 @@ export function MobileMenu({ blocks, search, account = [], favorites, mega = nul
                 )}
               </Link>
             )}
-            {mega && <ProductsRoot menu={mega} onOpen={openCategory} onNavigate={() => dialog.current?.close()} />}
+            {mega && <ProductsRoot menu={mega} extra={shortcuts} last={rest.length === 0} onOpen={openCategory} onNavigate={() => dialog.current?.close()} />}
             <MobileMenuPanel
               blocks={rest}
               onNavigate={(item) => {

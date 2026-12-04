@@ -7,6 +7,7 @@ import { SOURCES } from "@/lib/analytics/sources";
 import { trackSelectState } from "@/lib/analytics/track";
 import type { MegaCategory, MegaMenuData, MegaPlace, MegaThumb } from "@/lib/catalog/mega-menu";
 import type { RegionSlug } from "@/lib/geo/regions";
+import type { NavItemData } from "@/lib/site-config/navigation";
 
 /**
  * "Produtos" on the phone, in two steps inside the full-screen menu (MobileMenu): this block lists the categories and the occasions; touching a
@@ -22,10 +23,13 @@ const Chevron = ({ back = false }: { back?: boolean }) => (
   </svg>
 );
 
-/** The block on the menu's first screen: one row per category (name and what it is), then the occasions as chips. */
-export function ProductsRoot({ menu, onOpen, onNavigate }: { menu: MegaMenuData; onOpen: (id: string) => void; onNavigate: () => void }) {
+/**
+ * The block on the menu's first screen: one row per category (name and what it is), the links that are not a category (a page such as "Personalize") as plain rows
+ * after them, then the occasions as chips.
+ */
+export function ProductsRoot({ menu, extra = [], last = false, onOpen, onNavigate }: { menu: MegaMenuData; extra?: NavItemData[]; /** Nothing but the account comes after it: the account block draws the line, not this one. */ last?: boolean; onOpen: (id: string) => void; onNavigate: () => void }) {
   return (
-    <div role="group" aria-labelledby="mobile-products" data-block="products" className="mb-7 border-b border-current/25 pb-6">
+    <div role="group" aria-labelledby="mobile-products" data-block="products" className={last ? "" : "mb-7 border-b border-current/25 pb-6"}>
       <h2 id="mobile-products" className={HEADING}>
         <span aria-hidden="true" className="inline-block h-[3px] w-5" style={{ background: "var(--region-accent, currentColor)" }} />
         {menu.label}
@@ -40,6 +44,14 @@ export function ProductsRoot({ menu, onOpen, onNavigate }: { menu: MegaMenuData;
               </span>
               <Chevron />
             </button>
+          </li>
+        ))}
+        {extra.map((item) => (
+          <li key={item.href}>
+            <Link href={item.href} onClick={onNavigate} className={`${ROW} text-[1.25rem] font-semibold leading-snug`}>
+              {item.label}
+              <Chevron />
+            </Link>
           </li>
         ))}
       </ul>
