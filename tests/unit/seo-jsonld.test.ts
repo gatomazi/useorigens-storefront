@@ -34,6 +34,13 @@ describe("JSON-LD builders", () => {
     });
   });
 
+  test("given the name a region was known by, when site and organisation are built, then both carry it as alternateName", () => {
+    expect(webSite(SITE, "Use Norte")).toMatchObject({ name: "Use Origens", alternateName: "Use Norte" });
+    expect(organization(SITE, { logoPath: "/brand/logo-norte.png", sameAs: [], alternateName: "Use Norte" })).toMatchObject({ name: "Use Origens", alternateName: "Use Norte" });
+    expect(webSite(SITE)).not.toHaveProperty("alternateName");
+    expect(organization(SITE, { logoPath: "/brand/logo-sul.png", sameAs: [] })).not.toHaveProperty("alternateName");
+  });
+
   test("given no profile links, when the organisation is built, then sameAs is omitted", () => {
     expect(organization(SITE, { logoPath: "/brand/logo-sul.png", sameAs: [] })).not.toHaveProperty("sameAs");
   });

@@ -18,7 +18,7 @@ const breadcrumbNames = (source: string) => {
 test.describe("SEO: what a crawler reads in the initial HTML", () => {
   test("given the Sul home, when fetched, then title, description, canonical, one H1 and site + organisation data are present", async ({ request }) => {
     const source = await html(request, "/sul");
-    expect(one(source, /<title>([^<]*)<\/title>/)).toBe("Camisetas do Sul e da Sua Cidade | Use Origens");
+    expect(one(source, /<title>([^<]*)<\/title>/)).toBe("Use Sul: Camisetas do Sul e da Sua Cidade | Use Origens");
     expect(one(source, /<meta name="description" content="([^"]*)"/)).toContain("cidades do Paraná, de Santa Catarina e do Rio Grande do Sul");
     expect(one(source, /<link rel="canonical" href="([^"]*)"/)).toBe("https://www.useorigens.com.br/sul");
     expect(h1s(source)).toHaveLength(1);

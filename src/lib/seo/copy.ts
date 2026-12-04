@@ -30,16 +30,19 @@ const stylesCount = (n: number): string => (n === 1 ? "1 estilo" : `${n} estilos
 
 // ── Region home ─────────────────────────────────────────────────────────────────────────────────────────
 
-const MAX_STATES_LISTED = 4;
-
+/** Leads with the brand people search for ("Use Norte"): the old regional stores ranked and were followed under that name. */
 export function regionTitle(region: RegionSlug): string {
-  return `Camisetas do ${REGIONS[region].name} e da Sua Cidade`;
+  const { brand, name } = REGIONS[region];
+  return `${brand}: Camisetas do ${name} e da Sua Cidade`;
 }
 
+/** Names the states in full while they fit a snippet; otherwise the region and its UFs ("do Norte (AC, AM, AP, PA, RO, RR e TO)"). */
 export function regionDescription(region: RegionSlug): string {
-  const { name, ufs } = REGIONS[region];
-  const where = ufs.length <= MAX_STATES_LISTED ? joinStatesOf(ufs) : `do ${name}`;
-  return fitDescription(`Encontre camisetas de cidades ${where}. Escolha sua cidade, explore as estampas e vista suas origens.`);
+  const { brand, name, ufs } = REGIONS[region];
+  const lead = `${brand}: camisetas de cidades`;
+  const tail = "Escolha sua cidade, explore as estampas e vista suas origens.";
+  const full = `${lead} ${joinStatesOf(ufs)}. ${tail}`;
+  return full.length <= MAX_DESCRIPTION ? full : `${lead} do ${name} (${listNames(ufs)}). ${tail}`;
 }
 
 // ── State ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -99,7 +102,7 @@ export function cityDescription(city: Place, styleNames: readonly string[]): str
 /** 40–80 words about the real styles on the page; returns null when the city has none (the page then shows its own "coming soon" line). */
 export function cityIntro(city: Place, region: RegionSlug, styleNames: readonly string[]): string | null {
   if (styleNames.length === 0) return null;
-  const store = `Use ${REGIONS[region].name}`;
+  const store = REGIONS[region].brand;
   return (
     `Camisetas de ${city.name}, ${whereIs(city)}. Na ${store} há ${stylesCount(styleNames.length)} para vestir ${city.name}: ${listNames(styleNames)}. ` +
     `Cada estilo abre a página do modelo, com as versões disponíveis e o caminho para comprar na loja, onde você define tamanho, cor, frete e pagamento.`
