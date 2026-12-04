@@ -13,7 +13,8 @@
 .help { display: flex; justify-content: space-between; gap: .75rem; color: var(--color-ink-mute, #565656); font-size: .8125rem; margin-top: .3rem; }
 .error { color: #9b1c1c; font-size: .875rem; font-weight: 600; }
 .preview { min-width: 0; width: 100%; margin: 0; container-type: inline-size; }
-.canvasWrap { width: 100%; aspect-ratio: 4270 / 4900; overflow: hidden; }
+/* `position: relative`: the plain `.layer` inside is absolute (it fills the shirt stage), so without it the art view's canvas escaped to the nearest positioned ancestor. */
+.canvasWrap { position: relative; width: 100%; aspect-ratio: 4270 / 4900; overflow: hidden; }
 .canvas { display: block; width: 100%; height: 100%; }
 .caption { color: var(--color-ink-mute, #565656); font-size: .8125rem; line-height: 1.5; margin-top: .6rem; }
 .background { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: .875rem; margin-top: 1rem; }
