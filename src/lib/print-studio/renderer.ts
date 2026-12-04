@@ -1,8 +1,11 @@
-import { BUILTIN_FONTS, type PrintLayer, type PrintProject, type TextLayer } from "./model";
+import { parseCityValue } from "../geo/brazil-cities";
+import { BUILTIN_FONTS, type ImageLayer, type MapSpec, type PrintLayer, type PrintProject, type TextLayer } from "./model";
+import { loadMaps, type MapData } from "./maps";
 import { pdfFontCharacterError } from "./pdf-fonts";
 
 export type LayerBounds = { id: string; x: number; y: number; width: number; height: number };
-export type RenderResources = { families: Map<string, string>; images: Map<string, HTMLImageElement> };
+export type RenderResources = { families: Map<string, string>; images: Map<string, HTMLImageElement>; /** Present when the project has a map layer. */ maps?: MapData };
+export const hasMap = (project: PrintProject) => project.layers.some((l) => l.kind === "image" && l.visible && l.map);
 const loadedFonts = new Map<string, { dataUrl: string; weight: number; face: FontFace }>();
 const loadedImages = new Map<string, { dataUrl: string; image: Promise<HTMLImageElement> }>();
 
@@ -41,13 +44,14 @@ export async function loadResources(project: PrintProject): Promise<RenderResour
   await Promise.all(BUILTIN_FONTS.map((font) => document.fonts.load(`400 20px ${families.get(font.id)}`)));
   const images = new Map<string, HTMLImageElement>();
   for (const id of loadedImages.keys()) if (!project.layers.some((l) => l.id === id && l.kind === "image")) loadedImages.delete(id);
-  await Promise.all(project.layers.filter((layer) => layer.kind === "image").map(async (layer) => {
+  // A map layer is drawn from the map data; its picture only gives the box its proportions and is never loaded.
+  await Promise.all(project.layers.filter((layer): layer is ImageLayer => layer.kind === "image" && !layer.map).map(async (layer) => {
     if (loadedImages.get(layer.id)?.dataUrl !== layer.asset.dataUrl) loadedImages.set(layer.id, { dataUrl: layer.asset.dataUrl, image: loadImage(layer.asset.dataUrl) });
     const img = await loadedImages.get(layer.id)!.image;
     if (img.naturalWidth !== layer.asset.width || img.naturalHeight !== layer.asset.height) throw new Error(`As dimensões de “${layer.asset.name}” não correspondem à imagem.`);
     images.set(layer.id, img);
   }));
-  return { families, images };
+  return { families, images, ...(hasMap(project) ? { maps: await loadMaps() } : {}) };
 }
 
 function setTextStyle(context: CanvasRenderingContext2D, layer: TextLayer, resources: RenderResources) {
@@ -115,6 +119,44 @@ function blockWidths(context: CanvasRenderingContext2D, project: PrintProject, r
   return widths;
 }
 
+/**
+ * The customer's state with every municipality outlined and their own filled. The state is fitted into the layer's box and centred in it. A base
+ * nobody has answered yet (the studio, a saved template's thumbnail) draws the slot's example city; an answer that is no city, or a state the map
+ * data does not have, draws nothing (the page says the preview is only an illustration).
+ */
+function paintMap(context: CanvasRenderingContext2D, map: MapSpec, box: LayerBounds, maps: MapData | undefined) {
+  const city = parseCityValue(map.city ?? map.slot.example);
+  const state = city ? maps?.[city.uf] : undefined;
+  if (!city || !state) return;
+  const fit = Math.min(box.width / state.w, box.height / state.h);
+  const [x0, y0] = [box.x + (box.width - state.w * fit) / 2, box.y + (box.height - state.h * fit) / 2];
+  const trace = (rings: number[][]) => {
+    for (const ring of rings) {
+      context.moveTo(x0 + ring[0] * fit, y0 + ring[1] * fit);
+      for (let i = 2; i < ring.length; i += 2) context.lineTo(x0 + ring[i] * fit, y0 + ring[i + 1] * fit);
+      context.closePath();
+    }
+  };
+  context.save();
+  context.lineJoin = "round";
+  context.lineWidth = map.stroke;
+  context.strokeStyle = map.ink;
+  context.beginPath();
+  for (const rings of Object.values(state.cities)) trace(rings);
+  context.stroke();
+  const own = state.cities[city.name];
+  if (own) {
+    context.beginPath();
+    trace(own);
+    context.fillStyle = map.highlight;
+    context.strokeStyle = map.highlight;
+    context.lineWidth = map.stroke * 2;
+    context.fill("evenodd");
+    context.stroke();
+  }
+  context.restore();
+}
+
 function drawText(context: CanvasRenderingContext2D, text: string, x: number, y: number, stroke: number) {
   if (stroke > 0) { context.lineWidth = stroke; context.strokeText(text, x, y); }
   context.fillText(text, x, y);
@@ -158,7 +200,9 @@ export function paintProject(canvas: HTMLCanvasElement, project: PrintProject, r
     const layer = pusher?.kind === "text" ? { ...entry, y: entry.y + extraLinesHeight(context, pusher, resources) } : entry;
     const box = measureLayer(context, layer, resources);
     bounds.push(box);
-    if (layer.kind === "image") {
+    if (layer.kind === "image" && layer.map) {
+      paintMap(context, layer.map, box, resources.maps);
+    } else if (layer.kind === "image") {
       const img = resources.images.get(layer.id);
       if (!img) throw new Error(`A imagem “${layer.name}” não foi carregada.`);
       context.drawImage(img, layer.x, layer.y, box.width, box.height);

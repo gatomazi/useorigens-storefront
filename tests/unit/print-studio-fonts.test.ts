@@ -20,6 +20,7 @@ describe("fontes Mont fornecidas", () => {
       { name: "Montserrat SemiBold", weight: 600 },
       { name: "Origens Placa", weight: 400 },
       { name: "Handelson Six", weight: 400 },
+      { name: "Xiangcui Kesong", weight: 400 },
     ]);
     const hashes = [
       "fa08f98300eb0541983986eb5eb2ea823a231791b854dcc0a26bd87d247c4e1e",
@@ -33,6 +34,7 @@ describe("fontes Mont fornecidas", () => {
       "9d6d7ddc09b5f0f2eb570d8622cf8f8c9742fdcb7c1801cb76b37fa45866accf",
       "7d7f608b75877a2ca44903bd80d155c437f51453bb7ba3cb8345c523617099b0",
       "3b61001fc984e6c533193ee24f9b7af6357d0d8bbbe7a5f39c95967a52a8e08d",
+      "ae37febccb64c0cca50249ec5ab89d194a29fd1c667e331aab0740e888c3062f",
     ];
     const preset = createPreset("peleia");
     const project = { ...preset, fonts, layers: preset.layers.map((layer, index) => ({ ...layer, fontId: fonts[index].id, weight: fonts[index].weight! })) };
@@ -44,6 +46,12 @@ describe("fontes Mont fornecidas", () => {
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(hashes[index]);
     });
     expect(() => parseProject({ ...project, fonts: [{ ...fonts[0], weight: 901 }] })).toThrow();
+  });
+  it("a Kesong da Origem desenha toda letra que o nome de um bairro pode pedir, em maiúsculas", async () => {
+    const font = (await availableStudioFonts()).find((entry) => entry.id === "font-xiangcui-kesong")!;
+    const hasGlyph = unicodeGlyphChecker(Buffer.from(font.dataUrl.split(",")[1], "base64"));
+    const typed = "abcdefghijklmnopqrstuvwxyzàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþ0123456789 ,.'’!?&-"; // sem "ÿ": a linha da arte não o aceita
+    for (const character of typed.toLocaleUpperCase("pt-BR")) expect(hasGlyph(character.codePointAt(0)!), character).toBe(true);
   });
   it("a Handelson Six desenha toda letra que a estampa do Lendas pode pedir, em maiúsculas", async () => {
     const font = (await availableStudioFonts()).find((entry) => entry.id === "font-handelson-six")!;

@@ -39,16 +39,16 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 
 ## PR 2 · Seu bairro (`feat/arte-bairro`, worktree novo a partir da `main` depois do PR 1)
 
-- [ ] **T11. Escolha que preenche o texto (DE, DA, DO)** (R6)
+- [x] **T11. Escolha que preenche o texto (DE, DA, DO)** (R6)
   - How: `SlotChoice.target` aceita `"text"`; o `template` usa `{artigo}` (ex.: "LÁ {artigo} {bairro}"); `fieldEdits` troca `{artigo}` pelo valor escolhido; `default` = "DE".
   - Verify: testes de `parseProject` e de `fieldEdits` ("LÁ DE SCHARLAU", "LÁ DA SCHARLAU", "LÁ DO CENTRO"); recusa `{artigo}` sem escolha ligada.
-- [ ] **T12. Dados dos mapas de RS, SC e PR** (R7)
+- [x] **T12. Dados dos mapas de RS, SC e PR** (R7)
   - How: `scripts/malha-sul.mjs` baixa a malha municipal do IBGE (`api/v3/malhas/estados/{43,42,41}?intrarregiao=municipio`), simplifica os traços (limite de tamanho, ≤ 400 KB juntos) e grava `src/lib/print-studio/maps/sul.json` com o contorno do estado e o desenho de cada município por código IBGE.
   - Verify: os 1.191 códigos de `data/geo/municipios-brasil.json` (RS, SC, PR) têm desenho; o arquivo pesa no máximo o limite; o script roda do zero.
-- [ ] **T13. Camada de mapa no estúdio** (R7, R10)
-  - How: `PrintLayer` ganha `kind: "map"` (`x`, `y`, `width`, `cityField`, cores de traço e de preenchimento); `parseProject` valida; `renderer.ts` desenha com `Path2D` o estado da cidade escolhida e pinta o município (o mesmo `paintProject` serve ao navegador e ao servidor); sem cidade, mostra o exemplo; os dados do mapa carregam sob demanda, só na página do modelo.
+- [x] **T13. Camada de mapa no estúdio** (R7, R10)
+  - How: o mapa é uma camada de imagem com `map` (`slot` de cidade, cores de traço e de destaque; a imagem só dá a proporção da caixa), o que deixa o estúdio e a lista de camadas como estão, em vez de um terceiro tipo de camada; `parseProject` valida; `renderer.ts` desenha com `Path2D` o estado da cidade escolhida e pinta o município (o mesmo `paintProject` serve ao navegador e ao servidor); sem cidade, mostra o exemplo; os dados do mapa carregam sob demanda, só na página do modelo.
   - Verify: testes de `parseProject` e de desenho (navegador simulado e servidor `renderProjectPng`): Scharlau/São Leopoldo, Foz do Iguaçu, Florianópolis e o menor município de cada estado, comparados por imagem; as bases de Placa, Natal e Lendas desenham igual a antes.
-- [ ] **T14. Base do "Seu bairro" e aviso na página** (R6, R7, R8, R9)
+- [x] **T14. Base do "Seu bairro" e aviso na página** (R6, R7, R8, R9)
   - How: `scripts/bairro-base.py` grava `bairro.origens.json` com a camada de mapa, "LÁ {artigo} {bairro}" na Kesong (`font/xiangcui-kesong`, fonte registrada como no T5), campo de cidade, campo de bairro e a escolha DE/DA/DO; `fieldsCopy` e o formulário mostram, abaixo da prévia, "Esta é só uma prévia para você visualizar. A arte final é criada pela nossa equipe depois do pedido." quando a base tem camada de mapa; a solicitação guarda cidade, estado e bairro como hoje.
   - Verify: testes do aviso (aparece só em base com mapa), do envio e do pedido; prévia local de Scharlau (referência) e de outra cidade de cada estado; capturas 1440×900 e 390×844; PR 2 aberto.
 - [ ] **T15. Passos de painel do "Seu bairro"** (dados, com o login do dono, depois do PR 2 no ar)

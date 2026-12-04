@@ -48,12 +48,19 @@ export type TextLayer = BaseLayer & {
 export type TextSlot = { field: string; label: string; template: string; textCase: "upper" | "title" | "none"; maxLength: number; example: string; maxLines?: number; dropParticle?: boolean; input?: "city" | "plate" | "line"; optional?: boolean; choice?: SlotChoice };
 /**
  * A pick-one answer tied to a text slot, asked as its own field next to the slot's text. `target: "color"`: the options are colours (#RRGGBB) and the
- * picked one paints the slot's layer, so a line of a shirt can be orange or blue while font, size and position stay locked.
+ * picked one paints the slot's layer, so a line of a shirt can be orange or blue while font, size and position stay locked. `target: "text"`: the
+ * options are short words ("DE", "DA", "DO") and the picked one goes where the slot's template says `{field}` ("LÁ {artigo} {bairro}").
  * `optional` on the slot: the answer may stay empty, and an empty layer draws nothing (the lines 5 and 6 of a Lendas shirt).
  */
-export type SlotChoice = { field: string; label: string; target: "color"; options: { value: string; label: string }[]; default: string };
+export type SlotChoice = { field: string; label: string; target: "color" | "text"; options: { value: string; label: string }[]; default: string };
+/**
+ * An image layer that is drawn as the map of a customer's state instead of its picture (the asset only gives the box its proportions): every
+ * municipality of the state in `ink`, thin lines of `stroke` px, and the customer's own municipality filled with `highlight`. `slot` is the city
+ * question (`input: "city"`); `city` is the answer, "Nome/UF", put in by `composeArtwork`.
+ */
+export type MapSpec = { slot: TextSlot; city?: string; ink: string; highlight: string; stroke: number };
 /** `pushedBy`: id of a text layer above the image; the image moves down by the height of that text's extra lines. */
-export type ImageLayer = BaseLayer & { kind: "image"; asset: ImageAsset; width: number; pushedBy?: string };
+export type ImageLayer = BaseLayer & { kind: "image"; asset: ImageAsset; width: number; pushedBy?: string; map?: MapSpec };
 export type PrintLayer = TextLayer | ImageLayer;
 export type PrintProject = {
   version: 1;
@@ -125,21 +132,37 @@ function slot(value: unknown): TextSlot {
   if (!["upper", "title", "none"].includes(String(s.textCase))) throw new Error("O projeto contém um campo de personalização inválido.");
   if (s.input !== undefined && s.input !== "city" && s.input !== "plate" && s.input !== "line") throw new Error("O projeto contém um campo de personalização inválido.");
   if (s.optional !== undefined && typeof s.optional !== "boolean") throw new Error("O projeto contém um campo de personalização inválido.");
-  return { field, label: string(s.label, 60), template, textCase: s.textCase as TextSlot["textCase"], maxLength: number(s.maxLength, 1, 60), example: string(s.example, 60), ...(s.maxLines === undefined ? {} : { maxLines: number(s.maxLines, 1, 3) }), ...(s.dropParticle === undefined ? {} : { dropParticle: s.dropParticle === true }), ...(s.input === undefined ? {} : { input: s.input as TextSlot["input"] }), ...(s.optional === true ? { optional: true } : {}), ...(s.choice === undefined ? {} : { choice: slotChoice(s.choice, field) }) };
+  const picked = s.choice === undefined ? undefined : slotChoice(s.choice, field);
+  // A text choice fills a hole of the template: without `{artigo}` the answer would go nowhere.
+  if (picked?.target === "text" && !template.includes(`{${picked.field}}`)) throw new Error("O projeto contém uma escolha de personalização inválida.");
+  return { field, label: string(s.label, 60), template, textCase: s.textCase as TextSlot["textCase"], maxLength: number(s.maxLength, 1, 60), example: string(s.example, 60), ...(s.maxLines === undefined ? {} : { maxLines: number(s.maxLines, 1, 3) }), ...(s.dropParticle === undefined ? {} : { dropParticle: s.dropParticle === true }), ...(s.input === undefined ? {} : { input: s.input as TextSlot["input"] }), ...(s.optional === true ? { optional: true } : {}), ...(picked ? { choice: picked } : {}) };
 }
-/** Colours are kept in lower case, the way `composeArtwork` paints them, so an answer is compared with the options as-is. */
+/** Colours are kept in lower case, the way `composeArtwork` paints them, so an answer is compared with the options as-is; a text option is capital letters. */
 function slotChoice(value: unknown, textField: string): SlotChoice {
   const c = object(value);
   const field = string(c.field, 30);
-  if (!/^[a-z][a-z0-9-]*$/.test(field) || field === textField || c.target !== "color") throw new Error("O projeto contém uma escolha de personalização inválida.");
-  if (!Array.isArray(c.options) || c.options.length < 2 || c.options.length > 8) throw new Error("A escolha de cores precisa de 2 a 8 opções.");
+  const target = c.target;
+  if (!/^[a-z][a-z0-9-]*$/.test(field) || field === textField || (target !== "color" && target !== "text")) throw new Error("O projeto contém uma escolha de personalização inválida.");
+  if (!Array.isArray(c.options) || c.options.length < 2 || c.options.length > 8) throw new Error("A escolha precisa de 2 a 8 opções.");
   const options = c.options.map((entry) => {
     const o = object(entry);
+    if (target === "text") {
+      const word = string(o.value, 12);
+      if (!/^[A-ZÀ-ÖØ-Þ]{1,12}$/.test(word)) throw new Error("As opções de texto da escolha são palavras em maiúsculas.");
+      return { value: word, label: string(o.label, 40) };
+    }
     return { value: color(o.value).toLowerCase(), label: string(o.label, 40) };
   });
-  const standing = String(c.default).toLowerCase();
-  if (new Set(options.map((o) => o.value)).size !== options.length || !options.some((o) => o.value === standing)) throw new Error("A escolha de cores tem opção repetida ou o padrão não está entre as opções.");
-  return { field, label: string(c.label, 60), target: "color", options, default: standing };
+  const standing = target === "color" ? String(c.default).toLowerCase() : String(c.default);
+  if (new Set(options.map((o) => o.value)).size !== options.length || !options.some((o) => o.value === standing)) throw new Error("A escolha tem opção repetida ou o padrão não está entre as opções.");
+  return { field, label: string(c.label, 60), target, options, default: standing };
+}
+function mapSpec(value: unknown): MapSpec {
+  const m = object(value);
+  const answer = m.city === undefined ? undefined : string(m.city, 70);
+  const asked = slot(m.slot);
+  if (asked.input !== "city" || (answer !== undefined && !/^[^/]{1,60}\/[A-Z]{2}$/.test(answer))) throw new Error("O mapa do projeto precisa de uma pergunta de cidade.");
+  return { slot: asked, ...(answer === undefined ? {} : { city: answer }), ink: color(m.ink), highlight: color(m.highlight), stroke: number(m.stroke, 1, 60) };
 }
 function imageAsset(value: unknown): ImageAsset {
   const a = object(value);
@@ -166,7 +189,7 @@ export function parseProject(input: unknown): PrintProject {
     const l = object(entry);
     if (typeof l.visible !== "boolean") throw new Error("Visibilidade de camada inválida.");
     const base = { id: string(l.id, 100), name: string(l.name, 100), x: number(l.x, -10000, 10000), y: number(l.y, -10000, 10000), visible: l.visible, ...(l.groupId === undefined ? {} : { groupId: string(l.groupId, 100) }) };
-    if (l.kind === "image") return { ...base, kind: "image", asset: imageAsset(l.asset), width: number(l.width, 1, 10000), ...(l.pushedBy === undefined ? {} : { pushedBy: string(l.pushedBy, 100) }) };
+    if (l.kind === "image") return { ...base, kind: "image", asset: imageAsset(l.asset), width: number(l.width, 1, 10000), ...(l.pushedBy === undefined ? {} : { pushedBy: string(l.pushedBy, 100) }), ...(l.map === undefined ? {} : { map: mapSpec(l.map) }) };
     if (l.kind !== "text" || !fontIds.has(String(l.fontId)) || !["left", "center", "right"].includes(String(l.align))) throw new Error("O projeto contém uma camada ou fonte desconhecida.");
     return { ...base, kind: "text", text: string(l.text, 3000), fontId: String(l.fontId), fontSize: number(l.fontSize, 8, 2000), weight: number(l.weight, 100, 900), color: color(l.color), letterSpacing: number(l.letterSpacing, -100, 300), lineHeight: number(l.lineHeight, 0.7, 3), align: l.align as TextLayer["align"], ...(l.maxWidth === undefined ? {} : { maxWidth: number(l.maxWidth, 1, 8000) }), ...(l.boxWidth === undefined ? {} : { boxWidth: number(l.boxWidth, 1, 8000) }), ...(l.arc === undefined ? {} : { arc: number(l.arc, 100, 50000) }), ...(l.stroke === undefined ? {} : { stroke: number(l.stroke, 0, 200) }), ...(l.blockCenter === true ? { blockCenter: true } : {}), ...(l.slot === undefined ? {} : { slot: slot(l.slot) }) };
   });

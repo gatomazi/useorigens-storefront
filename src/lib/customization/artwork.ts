@@ -18,10 +18,17 @@ export type RequestArtwork = {
  * `input: "choice"` is a pick-one answer (a line's colour): `options` are its answers, `example` the one it starts on and `for` the text field it
  * belongs to. `optional` fields may stay empty (the lines of a shirt after the first).
  */
-export type ArtworkField = { id: string; label: string; maxLength: number; example: string; input?: TextSlot["input"] | "choice"; optional?: boolean; options?: { value: string; label: string }[]; for?: string };
+export type ArtworkField = { id: string; label: string; maxLength: number; example: string; input?: TextSlot["input"] | "choice"; optional?: boolean; options?: { value: string; label: string }[]; for?: string; /** What a pick-one answer does: a colour of the line, or a word of the text. */ pick?: SlotChoice["target"] };
 export type ArtworkInput = { layers?: unknown; fields?: unknown };
 
-const slotLayers = (project: PrintProject) => project.layers.filter((l): l is TextLayer & { slot: TextSlot } => l.visible && l.kind === "text" && Boolean(l.slot));
+/** A layer the customer answers a question for: a text with a slot, or a map (its slot is the city; it has no font or colour). */
+type SlotLayer = { id: string; name: string; fontId: string; color: string; slot: TextSlot; map: boolean };
+const slotLayers = (project: PrintProject): SlotLayer[] => project.layers.flatMap((l): SlotLayer[] => {
+  if (!l.visible) return [];
+  if (l.kind === "text" && l.slot) return [{ id: l.id, name: l.name, fontId: l.fontId, color: l.color, slot: l.slot, map: false }];
+  if (l.kind === "image" && l.map) return [{ id: l.id, name: l.name, fontId: "", color: "", slot: l.map.slot, map: true }];
+  return [];
+});
 /**
  * One question per slot field, in layer order, each followed by its pick-one field when the slot has one (`linha1, cor1, linha2, cor2`). A base
  * with slots locks every other text, font and colour: the customer's only colour is the one a slot offers.
@@ -29,9 +36,12 @@ const slotLayers = (project: PrintProject) => project.layers.filter((l): l is Te
 export function artworkFields(project: PrintProject): ArtworkField[] {
   const out: ArtworkField[] = [];
   for (const { slot } of slotLayers(project)) {
-    if (!out.some((f) => f.id === slot.field)) out.push({ id: slot.field, label: slot.label, maxLength: slot.maxLength, example: slot.example, ...(slot.input ? { input: slot.input } : {}), ...(slot.optional ? { optional: true } : {}) });
     const pick = slot.choice;
-    if (pick && !out.some((f) => f.id === pick.field)) out.push({ id: pick.field, label: pick.label, maxLength: 7, example: pick.default, input: "choice", options: pick.options, for: slot.field });
+    const asked = pick && !out.some((f) => f.id === pick.field) ? { id: pick.field, label: pick.label, maxLength: 12, example: pick.default, input: "choice" as const, options: pick.options, for: slot.field, pick: pick.target } : null;
+    // A word of the text ("LÁ DE …") is asked before the text it opens; a colour comes after the line it paints.
+    if (asked && asked.pick === "text") out.push(asked);
+    if (!out.some((f) => f.id === slot.field)) out.push({ id: slot.field, label: slot.label, maxLength: slot.maxLength, example: slot.example, ...(slot.input ? { input: slot.input } : {}), ...(slot.optional ? { optional: true } : {}) });
+    if (asked && asked.pick === "color") out.push(asked);
   }
   return out;
 }
@@ -51,8 +61,9 @@ function applyCase(value: string, textCase: TextSlot["textCase"]) {
   return value.toLocaleLowerCase("pt-BR").replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+/g, (word, at: number) => at > 0 && PARTICLES.has(word) ? word : word[0].toLocaleUpperCase("pt-BR") + word.slice(1));
 }
 
-// A line of a stacked text: letters, digits and the marks a line takes. Every glyph is checked against the font when the base is prepared.
-const LINE = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9 '’.,!?&-]*$/;
+// A line of a stacked text: letters, digits and the marks a line takes. The Latin-1 letters stop at þ: "ÿ" is no Portuguese letter and one of the fonts
+// has no "Ÿ" to draw it with.
+const LINE = /^[A-Za-zÀ-ÖØ-öø-þ0-9][A-Za-zÀ-ÖØ-öø-þ0-9 '’.,!?&-]*$/;
 
 const PARTICLE_START = /^d[ao]s?\s+/i; // da, das, do, dos: "de", "di" e "du" fazem parte de sobrenomes como De Lucca e Di Napoli
 
@@ -106,9 +117,9 @@ export function fieldAnswer(field: Pick<ArtworkField, "input" | "maxLength">, ra
 }
 
 /** How an answer reads to the customer and the team: a city as "Santa Terezinha de Itaipu (PR)"; anything else as typed. */
-export function fieldDisplay(field: Pick<ArtworkField, "input" | "options">, value: string): string {
+export function fieldDisplay(field: Pick<ArtworkField, "input" | "options" | "pick">, value: string): string {
   const city = field.input === "city" ? parseCityValue(value) : null;
-  if (field.input === "choice") return field.options?.find((o) => o.value === value.toLowerCase())?.label ?? "";
+  if (field.input === "choice") return field.options?.find((o) => o.value === (field.pick === "text" ? value.toUpperCase() : value.toLowerCase()))?.label ?? "";
   return city ? `${city.name} (${city.uf})` : normalizeValue(value);
 }
 /**
@@ -120,7 +131,9 @@ export function fieldsSummary(base: PrintProject, values: Record<string, string>
   return fields.filter((f) => f.input !== "choice").map((f) => {
     const text = fieldDisplay(f, values[f.id] ?? "");
     const pick = fields.find((o) => o.for === f.id);
-    return text && pick ? `${text} (${fieldDisplay(pick, values[pick.id] ?? pick.example)})` : text;
+    if (!text || !pick) return text;
+    const answer = fieldDisplay(pick, values[pick.id] ?? pick.example);
+    return pick.pick === "text" ? `${answer} ${text}` : `${text} (${answer})`;
   }).filter(Boolean).join(" · ");
 }
 
@@ -132,7 +145,7 @@ const SURNAME_HINT = "Escreva como é: “Silva”, “dos Santos”, “Costa e
 export function fieldsCopy(base: PrintProject) {
   const fields = artworkFields(base);
   const surname = fields.every((f) => !f.input);
-  const lines = fields.some((f) => f.input === "line");
+  const lines = fields.some((f) => f.input === "line") && !fields.some((f) => f.input === "city");
   if (lines) return {
     legend: "Escreva as linhas da estampa",
     exampleCta: "É só um exemplo. Escreva as suas linhas",
@@ -148,10 +161,14 @@ export function fieldsCopy(base: PrintProject) {
       : buying ? "Monte a estampa com os seus dados e compre na hora, na loja Use Origens." : "Monte a estampa com os seus dados. A gente prepara e fala com você pelo WhatsApp ou e-mail.",
   };
 }
+/** What the page says under a preview that is only an illustration (a map layer: the final art is made by the team after the order); null for an art that is the real thing. */
+export const previewNotice = (project: PrintProject): string | null =>
+  project.layers.some((l) => l.visible && l.kind === "image" && l.map) ? "Esta é só uma prévia para você visualizar. A arte final é criada pela nossa equipe depois do pedido." : null;
+
 /** How to fill a field, behind its "i". */
-export function fieldHint(field: Pick<ArtworkField, "input">): string {
-  if (field.input === "line") return "Uma palavra ou uma frase curta por linha. Pode usar letras, números e , . ' - & ! ? A estampa põe em maiúsculas.";
-  if (field.input === "choice") return "Escolha a cor desta linha. A fonte e o tamanho já vêm prontos.";
+export function fieldHint(field: Pick<ArtworkField, "input" | "pick">): string {
+  if (field.input === "line") return "Escreva em poucas palavras. Pode usar letras, números e , . ' - & ! ? A estampa põe em maiúsculas.";
+  if (field.input === "choice") return field.pick === "text" ? "Escolha a palavra que combina com o nome." : "Escolha a cor desta linha. A fonte e o tamanho já vêm prontos.";
   if (field.input === "city") return "Escolha o estado e comece a digitar o nome da cidade. Toque na cidade certa na lista.";
   if (field.input === "plate") return "3 letras e 4 números, como numa placa antiga: por exemplo, as suas iniciais e o ano em que você nasceu.";
   return SURNAME_HINT;
@@ -183,14 +200,19 @@ function breakLines(text: string, maxLines: number) {
 
 /** The slot layers' texts for these answers, as edits on the base's own font and colour. */
 export function fieldEdits(base: PrintProject, values: Record<string, string>): ArtworkEdit[] {
-  return slotLayers(base).map(({ id, fontId, color, slot }) => {
+  return slotLayers(base).map(({ id, fontId, color, slot, map }) => {
+    // A map takes the city as the customer's answer ("Nome/UF"), not the way a print writes it ("UF - NOME").
+    if (map) { const city = normalizeValue(values[slot.field] ?? ""); return { id, fontId, color, text: parseCityValue(city) ? city : "" }; }
     const value = breakLines(applyCase(slotValue(slot, values[slot.field] ?? ""), slot.textCase), slot.maxLines ?? 1);
-    return { id, fontId, color: slot.choice ? pickedColor(slot.choice, values[slot.choice.field]) : color, text: slot.template.replace(`{${slot.field}}`, value) };
+    const choice = slot.choice;
+    const picked = choice ? pickedOption(choice, values[choice.field]) : undefined;
+    const text = slot.template.replace(`{${slot.field}}`, value);
+    return { id, fontId, color: choice?.target === "color" ? picked! : color, text: choice?.target === "text" ? text.replace(`{${choice.field}}`, picked!) : text };
   });
 }
-/** The colour an answer picks from a slot's options; anything else (or nothing yet) is the option the slot starts on. */
-const pickedColor = (choice: SlotChoice, raw: string | undefined) => {
-  const value = (raw ?? "").trim().toLowerCase();
+/** The option an answer picks from a slot's options; anything else (or nothing yet) is the option the slot starts on. */
+const pickedOption = (choice: SlotChoice, raw: string | undefined) => {
+  const value = choice.target === "color" ? (raw ?? "").trim().toLowerCase() : (raw ?? "").trim().toUpperCase();
   return choice.options.some((o) => o.value === value) ? value : choice.default;
 };
 
@@ -209,10 +231,10 @@ export function validateArtworkFields(base: PrintProject, templateId: string, in
     const key = `artwork.${field.id}`;
     if (field.input === "choice") {
       // A pick-one answer must be one of the base's own options; left out, it is the one the base starts on.
-      const picked = value.toLowerCase();
-      if (!picked) values[field.id] = field.example.toLowerCase();
+      const picked = field.pick === "text" ? value.toUpperCase() : value.toLowerCase();
+      if (!picked) values[field.id] = field.example;
       else if (field.options?.some((o) => o.value === picked)) values[field.id] = picked;
-      else errors.push({ key, message: `${field.label}: escolha uma das cores da lista` });
+      else errors.push({ key, message: field.pick === "text" ? `${field.label}: escolha uma das opções da lista` : `${field.label}: escolha uma das cores da lista` });
       continue;
     }
     if (!value && field.optional) { values[field.id] = ""; continue; }
@@ -266,6 +288,7 @@ export function composeArtwork(base: PrintProject, edits: readonly ArtworkEdit[]
       return font.weight === undefined && edit ? { ...font, weight: edit.weight } : font;
     }),
     layers: base.layers.filter((l) => l.visible).map((layer) => {
+      if (layer.kind === "image") { const edit = layer.map ? byId.get(layer.id) : undefined; return edit && layer.map ? { ...layer, map: { ...layer.map, city: edit.text } } : layer; }
       if (layer.kind !== "text") return layer;
       const edit = byId.get(layer.id);
       const font = base.fonts.find((f) => f.id === edit?.fontId);
