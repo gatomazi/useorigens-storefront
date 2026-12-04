@@ -67,15 +67,17 @@ async function readJson(res: Response, max: number | undefined): Promise<unknown
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
-/** INK's 422 body (`{ error, errors: [...] }`) as one short line, to tell the owner what INK refused. */
+const NO_DETAIL = "sem detalhe";
+
+/** INK's refusal body (`{ error, message, errors: [...] }`, on a 400/403/422) as one short line, to tell the owner what INK refused. */
 async function rejection(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { error?: unknown; errors?: unknown; message?: unknown };
     const errors = Array.isArray(body.errors) ? body.errors.filter((e): e is string => typeof e === "string") : [];
     const text = [typeof body.error === "string" ? body.error : null, typeof body.message === "string" ? body.message : null, ...errors].filter(Boolean).join("; ");
-    return text.slice(0, 400) || "sem detalhe";
+    return text.slice(0, 400) || NO_DETAIL;
   } catch {
-    return "sem detalhe";
+    return NO_DETAIL;
   }
 }
 
@@ -111,7 +113,14 @@ export async function inkCall(store: CommerceStoreKey, path: string, budget: Bud
     if (write && res.status >= 500 && attempt === 0) continue;
     if (res.status === 429) throw new McpToolError("RATE_LIMITED", `A INK limitou as chamadas da loja ${store} (100/min por loja, compartilhado). Tente de novo em um minuto.`);
     if (res.status === 401) throw new McpToolError("MISSING_CREDENTIAL", `A INK recusou a credencial ${write ? "de escrita " : ""}da loja ${store}.`);
-    if (res.status === 403) throw new McpToolError("MISSING_SCOPE", `A credencial ${write || call.credential === "write-or-read" ? "de escrita " : ""}da loja ${store} não tem o escopo necessário na INK para ${write ? "esta alteração" : "esta leitura"}.`);
+    if (res.status === 403) {
+      // INK explains some 403s itself — e.g. "A criação e a edição de produtos pela API estão temporariamente desativadas" (since 2026-11-03,
+      // changelog; a block with a VALID write token). That text is the truth; guessing "missing scope" would send the owner to fix a credential
+      // that is fine. Only a 403 with no explanation stays the scope guess.
+      const detail = await rejection(res);
+      if (detail !== NO_DETAIL) throw new McpToolError("INK_REJECTED", `A INK recusou (403, loja ${store}): ${detail}`, 403);
+      throw new McpToolError("MISSING_SCOPE", `A credencial ${write || call.credential === "write-or-read" ? "de escrita " : ""}da loja ${store} não tem o escopo necessário na INK para ${write ? "esta alteração" : "esta leitura"}.`, 403);
+    }
     if (res.status === 404) throw new McpToolError("NOT_FOUND", "A INK não encontrou o registro pedido nesta loja.");
     if (res.status === 409) throw new McpToolError("CONFLICT", `A INK recusou a repetição desta alteração com outro conteúdo (loja ${store}).`);
     if (res.status === 422 || res.status === 400) throw new McpToolError("INK_REJECTED", `A INK recusou (loja ${store}): ${await rejection(res)}`);

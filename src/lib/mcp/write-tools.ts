@@ -227,6 +227,13 @@ const outcomeOf = (err: unknown): Pick<Outcome, "outcome" | "message"> => {
   return { outcome: "rejected", message: err.message };
 };
 
+/**
+ * A 403 from INK is not about one item: it is a block (product edits turned off) or a missing scope, so every item after it would be refused
+ * the same way. The batch stops there and the rest are reported as not sent, instead of repeating a refused request up to 25 times.
+ */
+const stopAfterForbidden = (err: unknown): string | null =>
+  err instanceof McpToolError && err.httpStatus === 403 ? "A INK recusou o item anterior com 403 (veja a mensagem dele): este não foi enviado, para não repetir o mesmo pedido recusado." : null;
+
 async function applyProducts(deps: AllDeps, plan: ProductPlan, key: string, budget: Budget): Promise<Outcome[]> {
   const out: Outcome[] = [];
   let live: LiveCategory[] | null = null;
@@ -257,6 +264,7 @@ async function applyProducts(deps: AllDeps, plan: ProductPlan, key: string, budg
       const o = outcomeOf(err);
       out.push({ target: item.product_id, ...o, before: item.before, after: item.after });
       if (o.outcome === "not_sent") stopped = o.message ?? "tempo esgotado";
+      else stopped = stopAfterForbidden(err) ?? stopped;
     }
   }
   return out;
@@ -278,6 +286,7 @@ async function applyCategories(deps: AllDeps, plan: CategoryPlan, key: string, b
       const o = outcomeOf(err);
       out.push({ target, ...o, before: item.before, after: item.after });
       if (o.outcome === "not_sent") stopped = o.message ?? "tempo esgotado";
+      else stopped = stopAfterForbidden(err) ?? stopped;
     }
   }
   return out;

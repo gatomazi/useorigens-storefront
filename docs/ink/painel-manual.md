@@ -7,8 +7,9 @@ com o Claude in Chrome. Escrito em 07/11/2026, depois da troca de tags de cidade
 
 - **Edição e criação de produtos pela API estão desativadas pela INK** desde, pelo menos, 06/11/2026. Qualquer `PATCH`/`POST` em
   `/v1/stores/products` responde `403` com *"A criação e a edição de produtos pela API estão temporariamente desativadas"*. Não é falta de
-  escopo do token: o mesmo 403 sai com um token de escrita válido. O MCP mostra isso como `MISSING_SCOPE`, porque
-  `src/lib/mcp/ink-live.ts` mapeia todo 403 para esse código.
+  escopo do token: o mesmo 403 sai com um token de escrita válido. O MCP repassa o texto da INK como `INK_REJECTED` ("A INK recusou
+  (403, loja …): …") e, num lote, para no primeiro 403 e marca os demais itens como não enviados. Um 403 sem texto continua
+  `MISSING_SCOPE`. (Até o PR que corrigiu isso, o MCP mostrava todo 403 como `MISSING_SCOPE`, "credencial sem escopo".)
 - **Leitura pela API continua funcionando** (`GET /v1/stores/products`, `/v1/stores/collections`, pedidos). Use-a para montar a lista do
   que mudar e para **conferir** depois. O painel escreve, a API confere.
 - **Pelo MCP (preview + confirmação do dono) continuam funcionando:** visibilidade de categorias, itens de pedido e trocas.

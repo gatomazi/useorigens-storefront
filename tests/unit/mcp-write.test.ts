@@ -338,6 +338,41 @@ describe("confirmed changes through MCP", () => {
     expect(done.meta.coverage.status).toBe("partial");
   });
 
+  test("a 403 from INK (product edits turned off) stops the batch: the first item says why, the rest are not sent", async () => {
+    const calls: string[] = [];
+    const { all } = deps({
+      patchProduct: async (_s, id) => {
+        calls.push(id);
+        throw new McpToolError("INK_REJECTED", "A INK recusou (403, loja use-sul): A criação e a edição de produtos pela API estão temporariamente desativadas", 403);
+      },
+    });
+    const client = await connect(all);
+    const code = out(await client.callTool({ name: "origens_preview_product_changes", arguments: { store: "use-sul", product_ids: ["101", "102"], price: "89.90" } })).data.confirmation_code as string;
+    const done = out(await client.callTool({ name: "origens_confirm_change", arguments: { confirmation_code: code } }));
+    const outcomes = done.data.outcomes as { target: string; outcome: string; message?: string }[];
+    expect(calls).toEqual(["101"]);
+    expect(outcomes.map((o) => [o.target, o.outcome])).toEqual([["101", "rejected"], ["102", "not_sent"]]);
+    expect(outcomes[0].message).toContain("temporariamente desativadas");
+    expect(outcomes[1].message).toMatch(/403/);
+    expect(done.data).toMatchObject({ applied: 0 });
+  });
+
+  test("a 422 on one item does not stop the others (it is that product's own validation)", async () => {
+    const calls: string[] = [];
+    const { all } = deps({
+      patchProduct: async (_s, id) => {
+        calls.push(id);
+        if (id === "101") throw new McpToolError("INK_REJECTED", "A INK recusou (loja use-sul): preço abaixo do mínimo do tipo");
+        return { id, name: null, price: "89.90", visibleInStore: null, approvalStatus: "approved" };
+      },
+    });
+    const client = await connect(all);
+    const code = out(await client.callTool({ name: "origens_preview_product_changes", arguments: { store: "use-sul", product_ids: ["101", "102"], price: "89.90" } })).data.confirmation_code as string;
+    const done = out(await client.callTool({ name: "origens_confirm_change", arguments: { confirmation_code: code } }));
+    expect(calls).toEqual(["101", "102"]);
+    expect((done.data.outcomes as { target: string; outcome: string }[]).map((o) => [o.target, o.outcome])).toEqual([["101", "rejected"], ["102", "applied"]]);
+  });
+
   test("a store without write credential and a read-only grant cannot even preview", async () => {
     const client = await connect(deps().all);
     expect(errorOf(await client.callTool({ name: "origens_preview_product_changes", arguments: { store: "use-centro", product_ids: ["101"], visible_in_store: false } }))).toMatchObject({ code: "MISSING_CREDENTIAL" });
