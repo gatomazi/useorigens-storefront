@@ -42,7 +42,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T11. Escolha que preenche o texto (DE, DA, DO)** (R6)
   - How: `SlotChoice.target` aceita `"text"`; o `template` usa `{artigo}` (ex.: "LÁ {artigo} {bairro}"); `fieldEdits` troca `{artigo}` pelo valor escolhido; `default` = "DE".
   - Verify: testes de `parseProject` e de `fieldEdits` ("LÁ DE SCHARLAU", "LÁ DA SCHARLAU", "LÁ DO CENTRO"); recusa `{artigo}` sem escolha ligada.
-- [ ] **T12. Dados dos mapas de RS, SC e PR** (R7)
+- [x] **T12. Dados dos mapas de RS, SC e PR** (R7)
   - How: `scripts/malha-sul.mjs` baixa a malha municipal do IBGE (`api/v3/malhas/estados/{43,42,41}?intrarregiao=municipio`), simplifica os traços (limite de tamanho, ≤ 400 KB juntos) e grava `src/lib/print-studio/maps/sul.json` com o contorno do estado e o desenho de cada município por código IBGE.
   - Verify: os 1.191 códigos de `data/geo/municipios-brasil.json` (RS, SC, PR) têm desenho; o arquivo pesa no máximo o limite; o script roda do zero.
 - [ ] **T13. Camada de mapa no estúdio** (R7, R10)
