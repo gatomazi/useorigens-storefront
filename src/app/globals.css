@@ -1160,3 +1160,8 @@ dialog::backdrop {
   .mega-thumbs-track { animation: none; }
   .mega-thumbs-track > ul[aria-hidden="true"], .mega-thumbs-copy { display: none; }
 }
+
+/* "Produtos" on the phone: a category's own screen slides in from the right; no movement for people who asked for less. */
+@keyframes mega-slide-in { from { opacity: 0; transform: translateX(1rem); } }
+.mega-slide { animation: mega-slide-in 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .mega-slide { animation: none; } }

@@ -98,6 +98,8 @@ export function Header({ region, headerActions }: { region: RegionSlug; headerAc
             search={<CityJourneyTrigger variant="field" />}
             account={accountLinks(storeForRegion(region))}
             favorites={`/${region}/minhas-estampas`}
+            mega={mega}
+            region={region}
           />
           <Link href={regionPath(region)} className="hidden min-h-11 items-center gap-2.5 sm:flex" aria-label={home}>
             <Image src={logo} alt="" width={40} height={40} className="h-9 w-9" priority unoptimized />

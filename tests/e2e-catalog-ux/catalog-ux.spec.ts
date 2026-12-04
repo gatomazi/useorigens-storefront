@@ -213,25 +213,63 @@ test.describe("home, menu and overlays", () => {
       await expect(fab).not.toHaveAttribute("data-tucked", "true");
     });
 
-    test("given the phone menu, when opened, then the collections read in two columns and the menu is not one long column", async ({ page }) => {
+    test("given the phone menu, when opened, then the collections read in two columns (or, with the big Produtos menu, as one list of categories) and nothing overflows", async ({ page }) => {
       await page.goto("/sul");
       await page.getByRole("button", { name: "Abrir menu" }).click();
-      const block = page.locator("[data-block=categories]");
-      await expect(block).toBeVisible();
-      const xs = await block.getByRole("link").evaluateAll((els) => els.slice(0, 4).map((el) => Math.round(el.getBoundingClientRect().x)));
-      expect(new Set(xs).size).toBe(2);
+      const products = page.locator("[data-block=products]");
+      if (await products.count()) {
+        // "Produtos" takes the place of "Categorias" and of the states block: each category is a row that opens its own screen.
+        await expect(products.getByRole("button")).not.toHaveCount(0);
+        await expect(page.locator("[data-block=categories]")).toHaveCount(0);
+      } else {
+        const block = page.locator("[data-block=categories]");
+        await expect(block).toBeVisible();
+        const xs = await block.getByRole("link").evaluateAll((els) => els.slice(0, 4).map((el) => Math.round(el.getBoundingClientRect().x)));
+        expect(new Set(xs).size).toBe(2);
+      }
       expect(await overflow(page)).toBe(0);
+    });
+
+    test("given the phone's Produtos menu, when a category is touched, then it opens its own screen with a way back to the list where it was, and a link closes the menu", async ({ page }) => {
+      await page.goto("/sul");
+      await page.getByRole("button", { name: "Abrir menu" }).click();
+      const dialog = page.getByRole("dialog", { name: "Menu" });
+      const rows = dialog.locator("[data-block=products] [data-category]");
+      test.skip((await rows.count()) === 0, "this region has no big Produtos menu (no category of the state page has a page of ours)");
+      const first = rows.first();
+      const id = await first.getAttribute("data-category");
+      await first.click();
+      const screen = dialog.getByTestId("mobile-products-category");
+      await expect(screen).toBeVisible();
+      await expect(dialog.locator("[data-block=products]")).toHaveCount(0); // one screen at a time
+      await expect(screen.getByRole("heading", { level: 2 })).toBeFocused(); // the reading position goes to the name
+      expect(await overflow(page)).toBe(0);
+      await dialog.getByTestId("mobile-products-back").click();
+      await expect(dialog.locator("[data-block=products]")).toBeVisible();
+      await expect(dialog.locator(`[data-category="${id}"]`)).toBeFocused(); // back on the row it was opened from
+      await dialog.locator(`[data-category="${id}"]`).click();
+      await screen.getByRole("link").first().click();
+      await expect(dialog).toBeHidden(); // a link closes the menu
     });
   });
 
-  test("given the desktop header, when read, then the states menu is called Estados, the home's Estados link is not repeated, and Categorias lists the collections", async ({ page }) => {
+  test("given the desktop header, when read, then the states and the categories are ONE menu, Produtos (or, without it, Estados and Categorias), and the home's Estados link is not repeated", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/sul");
     const nav = page.getByRole("navigation", { name: "Principal" });
-    await expect(nav.locator("summary", { hasText: "Estados" })).toBeVisible();
     await expect(nav.locator("summary", { hasText: "Regiões" })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Estados", exact: true })).toHaveCount(0);
-    await nav.locator("summary", { hasText: "Categorias" }).click();
-    await expect(nav.getByRole("link", { name: "Seu Lugar" })).toBeVisible();
+    if (await nav.locator("summary", { hasText: "Produtos" }).count()) {
+      await expect(nav.locator("summary", { hasText: /^Estados$/ })).toHaveCount(0);
+      await expect(nav.locator("summary", { hasText: "Categorias" })).toHaveCount(0);
+      await nav.locator("summary", { hasText: "Produtos" }).click();
+      const panel = page.getByTestId("header-mega-panel");
+      await expect(panel.getByRole("link", { name: "Seu Lugar" })).toBeVisible();
+      await expect(panel.getByRole("link", { name: "Paraná" }).first()).toBeVisible(); // the states, with their cities, inside Seu Lugar
+    } else {
+      await expect(nav.locator("summary", { hasText: "Estados" })).toBeVisible();
+      await nav.locator("summary", { hasText: "Categorias" }).click();
+      await expect(nav.getByRole("link", { name: "Seu Lugar" })).toBeVisible();
+    }
   });
 });
