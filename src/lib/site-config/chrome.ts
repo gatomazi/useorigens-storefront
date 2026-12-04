@@ -1,5 +1,6 @@
 import "server-only";
 import { siteCollectionMenu } from "../catalog/collection-menu";
+import { megaMenu, type MegaMenuData } from "../catalog/mega-menu";
 import { getCatalog } from "../catalog/repository";
 import { citiesOfRegion } from "../geo/cities";
 import { localitiesOfRegion, stateLocalityCounts, stateLocalityLabel } from "../geo/localities";
@@ -9,7 +10,7 @@ import { launchedRegions } from "../regions/launched";
 import { articleNavItems } from "../umapenca/nav";
 import { siteConfigHomeEnabled } from "./flag";
 import { readPublished } from "./published";
-import { homeThemeCssVars, resolveNavigation, resolveTheme, themeCssVars, type ResolvedNavigation, type ResolvedTheme } from "./navigation";
+import { homeThemeCssVars, resolveNavigation, resolveTheme, themeCssVars, type NavItemData, type ResolvedNavigation, type ResolvedTheme } from "./navigation";
 import { homeThemeOf, type HomeThemeName, type PublishedBundle, type ScopeDoc } from "./schema";
 import { neutralThemeCssVars } from "./neutral-theme";
 import type { CSSProperties } from "react";
@@ -56,6 +57,15 @@ export function regionChrome(region: RegionSlug): RegionChrome {
     cssVars: { ...themeCssVars(theme.configured, theme.effective), ...homeThemeCssVars(doc, theme.effective) },
     homeTheme: homeThemeOf(doc),
   };
+}
+
+/**
+ * The desktop header's "Estampas" menu (catalog/mega-menu.ts), from the region's published document. Apart from `regionChrome` on purpose: the navigation the
+ * INK Worker also reads (`/api/navbar`) does not carry it. Null = nothing to draw (no published document, no category with a page): the header keeps its
+ * "Estados" and "Categorias" menus.
+ */
+export function regionMegaMenu(region: RegionSlug, states: readonly NavItemData[]): MegaMenuData | null {
+  return megaMenu(region, publishedDocs(region).doc, states);
 }
 
 /** The region's resolved palette alone (published configuration, same rules as the chrome): what the promotions button wears on both surfaces. */

@@ -1,0 +1,190 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { SOURCES } from "@/lib/analytics/sources";
+import type { MegaCategory, MegaLink, MegaMenuData, MegaPlace } from "@/lib/catalog/mega-menu";
+import type { RegionSlug } from "@/lib/geo/regions";
+import { TrackedStateLink } from "../analytics/TrackedStateLink";
+import { CityJourneyTrigger } from "../city-journey/CityJourney";
+import { HeaderDropdown } from "./HeaderDropdown";
+
+/**
+ * The desktop "Estampas" menu: the categories of the store on the left, and on the right what is inside the one the pointer (or the keyboard) is on:
+ * the region's states and some of their cities for "Seu Lugar", the subcategories for the others. Each category is a real link to its page; hovering or
+ * focusing it only changes the right side, so nothing is lost without a mouse. The data is built on the server (catalog/mega-menu.ts); closing on a
+ * click outside, Escape and navigation is the same wrapper the other header menus use.
+ */
+export function MegaMenu({ menu, region }: { menu: MegaMenuData; region: RegionSlug }) {
+  const [activeId, setActiveId] = useState(menu.categories[0].id);
+  const active = menu.categories.find((c) => c.id === activeId) ?? menu.categories[0];
+
+  return (
+    <HeaderDropdown>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 whitespace-nowrap py-1 text-[0.9375rem] font-semibold [&::-webkit-details-marker]:hidden" data-testid="header-mega">
+        {menu.label}
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+      {/* Hung from the header's bottom edge (the header is the nearest positioned box), as wide as the page's column, whatever the trigger's position. */}
+      <div className="absolute left-1/2 top-full z-50 w-[min(70rem,calc(100vw-2rem))] -translate-x-1/2 border-2 border-ink bg-white text-ink" data-testid="header-mega-panel">
+        <div className="grid grid-cols-[18rem_minmax(0,1fr)]">
+          <ul className="border-r border-line py-1">
+            {menu.categories.map((category) => (
+              <li key={category.id}>
+                <RailItem category={category} on={category.id === active.id} onActivate={() => setActiveId(category.id)} />
+              </li>
+            ))}
+          </ul>
+          {/* Every category's panel sits in the same cell and only the active one is visible: the box is always as tall as the tallest, so the menu never
+              jumps while the pointer moves down the list, and a hidden panel is out of the tab order. */}
+          <div className="grid max-h-[calc(100dvh-13rem)] overflow-y-auto p-6">
+            {menu.categories.map((category) => {
+              const shown = category.id === active.id;
+              return (
+                <div key={category.id} className={`col-start-1 row-start-1 ${shown ? "" : "invisible"}`} aria-hidden={shown ? undefined : true}>
+                  <Heading category={category} />
+                  {category.kind === "places" ? <Places places={category.places} region={region} /> : <Subcategories category={category} />}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        {menu.strip.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-7 gap-y-1 border-t border-line bg-paper px-6 py-1.5">
+            {menu.strip.map((link) => (
+              <Link key={link.href} href={link.href} className="link-line inline-flex min-h-11 items-center text-[0.9375rem] font-semibold">
+                {link.label}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    </HeaderDropdown>
+  );
+}
+
+function RailItem({ category, on, onActivate }: { category: MegaCategory; on: boolean; onActivate: () => void }) {
+  const className = `group/item flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left ${on ? "bg-ink text-white" : "hover:bg-paper"}`;
+  const body = (
+    <>
+      <span className="min-w-0">
+        <span className="block text-[0.9375rem] font-semibold leading-tight">{category.label}</span>
+        {category.detail && <span className={`mt-0.5 block text-[0.8125rem] leading-tight ${on ? "text-white/80" : "text-ink-mute"}`}>{category.detail}</span>}
+      </span>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 ${on ? "opacity-100" : "opacity-0"}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m9 6 6 6-6 6" />
+      </svg>
+    </>
+  );
+  // The group of collections that belong to no category has no page: it is a button, the others are the categories' own pages.
+  return category.href ? (
+    <Link href={category.href} className={className} onMouseEnter={onActivate} onFocus={onActivate} aria-current={on ? "true" : undefined}>
+      {body}
+    </Link>
+  ) : (
+    <button type="button" className={className} onMouseEnter={onActivate} onFocus={onActivate} onClick={onActivate} aria-pressed={on}>
+      {body}
+    </button>
+  );
+}
+
+function Heading({ category }: { category: MegaCategory }) {
+  return (
+    <div className="flex items-end justify-between gap-6 border-b border-line pb-3">
+      <div className="min-w-0">
+        <p className="font-display text-[1.75rem] font-extrabold uppercase leading-none">{category.label}</p>
+        {category.detail && <p className="mt-1.5 text-[0.9375rem] text-ink-soft">{category.detail}</p>}
+      </div>
+      {category.href && (
+        <Link href={category.href} className="link-line shrink-0 whitespace-nowrap text-[0.9375rem] font-semibold">
+          Ver tudo
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function Places({ places, region }: { places: MegaPlace[]; region: RegionSlug }) {
+  return (
+    <>
+      <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(11.5rem,1fr))] gap-x-8 gap-y-6">
+        {places.map((place) => (
+          <section key={place.uf} aria-label={place.label}>
+            {place.trackState ? (
+              <TrackedStateLink href={place.href} params={{ state: place.trackState.state, region, source: SOURCES.stateSelector }} className="group/state flex items-center gap-3">
+                <StateHead place={place} />
+              </TrackedStateLink>
+            ) : (
+              <Link href={place.href} className="group/state flex items-center gap-3">
+                <StateHead place={place} />
+              </Link>
+            )}
+            {place.cities.length > 0 && (
+              <ul className="mt-2">
+                {place.cities.map((city) => (
+                  <li key={city.href}>
+                    <Link href={city.href} className="flex min-h-9 items-center text-[0.9375rem] hover:underline">
+                      {city.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link href={place.href} className="link-line mt-1 inline-flex min-h-9 items-center text-[0.875rem] font-semibold">
+              Todas de {place.label}
+            </Link>
+          </section>
+        ))}
+      </div>
+      <div className="mt-6 border-t border-line pt-3">
+        <CityJourneyTrigger variant="link" label="Não achou? Busque a sua cidade" />
+      </div>
+    </>
+  );
+}
+
+function StateHead({ place }: { place: MegaPlace }) {
+  return (
+    <>
+      <span aria-hidden="true" className="font-display text-[1.75rem] font-extrabold uppercase leading-none text-region-primary">{place.uf}</span>
+      <span className="min-w-0">
+        <span className="block text-[0.9375rem] font-semibold leading-tight group-hover/state:underline">{place.label}</span>
+        {place.detail && <span className="mt-0.5 block text-[0.8125rem] leading-tight text-ink-mute">{place.detail}</span>}
+      </span>
+    </>
+  );
+}
+
+function Subcategories({ category }: { category: Extract<MegaCategory, { kind: "collection" }> }) {
+  const subs: MegaLink[] = category.subcategories;
+  if (subs.length === 0) {
+    return (
+      <p className="mt-5 max-w-md text-[0.9375rem] text-ink-soft">
+        {category.href ? (
+          <>
+            Todas as estampas de {category.label} numa página só.{" "}
+            <Link href={category.href} className="link-line font-semibold text-ink">
+              Ver tudo
+            </Link>
+          </>
+        ) : (
+          "Nada por aqui ainda."
+        )}
+      </p>
+    );
+  }
+  return (
+    <ul className="mt-5 grid grid-cols-2 gap-3">
+      {subs.map((sub) => (
+        <li key={sub.href}>
+          <Link href={sub.href} className="group/sub flex h-full min-h-16 flex-col justify-center border border-line px-4 py-3 hover:border-ink hover:bg-ink hover:text-white">
+            <span className="text-[0.9375rem] font-semibold leading-tight">{sub.label}</span>
+            {sub.detail && <span className="mt-0.5 text-[0.8125rem] leading-snug text-ink-mute group-hover/sub:text-white/80">{sub.detail}</span>}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
