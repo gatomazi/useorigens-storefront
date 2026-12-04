@@ -114,6 +114,8 @@ check(!byCategory.r.isError && (bc?.rows?.length ?? 0) > 0, "ranking by public c
 const promos = await call("origens_promotions", { last_days: 30 });
 const pu = promos.out?.data.usage as { orders_in_period?: number; orders_with_code?: number; by_code?: { code: string; orders: number }[] } | undefined;
 check(!promos.r.isError && (pu?.orders_in_period ?? 0) > 0, "coupons: panel + usage on the orders", `with_code=${pu?.orders_with_code}/${pu?.orders_in_period} codes=${JSON.stringify(pu?.by_code?.slice(0, 5).map((c) => [c.code, c.orders]))}`);
+const inkPromos = promos.out?.data.ink as { stores?: { store: string; total: number }[]; not_read?: { reason: string }[] } | undefined;
+check(!promos.r.isError && inkPromos !== undefined, "coupons: INK's own promotions read (or the gap said)", `stores=${JSON.stringify(inkPromos?.stores)} not_read=${JSON.stringify(inkPromos?.not_read)}`);
 const onSale = await call("origens_search_products", { on_sale: true, limit: 1 });
 check(!onSale.r.isError, "products on sale", `total=${onSale.out?.data.total_matches}`);
 const tooLong = await call("origens_sales_summary", { start_date: "2025-01-01", end_date: "2026-10-01" });

@@ -73,8 +73,11 @@ const aggOut = (a: Agg) => ({
 
 type ConfiguredRef = { region: RegionSlug; id: string; title: string; status: PromotionStatus };
 
+/** A code's INK configuration, when INK was read: tied to the code on the orders the same way the panel's coupon is. */
+export type InkCodeRef = { store: CommerceStoreKey; id: string; type: string; status: string };
+
 /** Usage of every code on the paid orders of the period, with the configured coupon it matches (if any) and the configured coupons nobody used. */
-export function promotionUsage(orders: readonly McpOrder[], period: Pick<Period, "start" | "endExclusive">, config: ConfiguredPromotions, regions: readonly RegionSlug[], now: number) {
+export function promotionUsage(orders: readonly McpOrder[], period: Pick<Period, "start" | "endExclusive">, config: ConfiguredPromotions, regions: readonly RegionSlug[], now: number, inkRefs?: ReadonlyMap<string, readonly InkCodeRef[]>) {
   const { orders: kept, excluded } = eligibleOrders(orders, period);
   const configured = new Map<string, ConfiguredRef[]>();
   for (const r of config.regions) {
@@ -112,6 +115,7 @@ export function promotionUsage(orders: readonly McpOrder[], period: Pick<Period,
       ...aggOut(a),
       share_of_orders: kept.length ? Math.round((a.orders / kept.length) * 1000) / 1000 : 0,
       configured_in_panel: configured.get(code) ?? null,
+      ...(inkRefs ? { configured_in_ink: inkRefs.get(code) ?? null } : {}),
     }));
   const queriedRegions = new Set(regions);
   const unused = [...configured.entries()].filter(([code]) => !byCode.has(code)).flatMap(([code, refs]) => refs.filter((r) => queriedRegions.has(r.region)).map((r) => ({ code, ...r })));
