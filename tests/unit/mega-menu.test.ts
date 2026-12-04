@@ -10,6 +10,8 @@ import type { StoreProducts } from "@/lib/catalog/repository";
 import type { MerchProduct } from "@/lib/catalog/types";
 import type { NavItemData } from "@/lib/site-config/navigation";
 import { coveredByProducts } from "@/lib/site-config/navigation";
+import { megaForWorker } from "@/lib/site-config/navbar";
+import type { MegaMenuData } from "@/lib/catalog/mega-menu";
 import { sanitizeBundle } from "@/lib/site-config/sanitize";
 import { buildSeedBundle } from "@/lib/site-config/seed";
 import { validateScopeDoc, type ScopeDoc } from "@/lib/site-config/schema";
@@ -283,5 +285,40 @@ describe("the phone menu without 'Comprar'", () => {
   test("given the home's own shortcuts, then 'Produtos' covers them on a phone; a page or a section the owner chose is kept as a row", () => {
     for (const covered of ["/sul#estados", "/sul#fala", "/sul#estilos"]) expect(coveredByProducts(covered), covered).toBe(true);
     for (const kept of ["/sul/personalizar", "/sul#canecas", "/sul#black-friday", "/sul/colecoes/natal"]) expect(coveredByProducts(kept), kept).toBe(false);
+  });
+});
+
+describe("the Worker's copy of the menu (site.mega of /api/navbar)", () => {
+  const thumb = (n: number) => ({ name: `Produto ${n} ${"x".repeat(90)}`, href: n % 2 ? `https://loja.useorigens.com.br/useorigens/product/p-${n}` : `/sul/rs/cidade-${n}`, imageUrl: `https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/main_image/${n}.jpg` });
+  const menu: MegaMenuData = {
+    label: "Produtos",
+    categories: [
+      { kind: "places", id: "seu-lugar", label: "Seu Lugar", href: "/sul/colecoes/seu-lugar", detail: "Todas as cidades do Sul", places: [{ uf: "RS", label: "Rio Grande do Sul", href: "/sul/rs", detail: "497 cidades", cities: [{ label: "Porto Alegre", href: "/sul/rs/porto-alegre" }], trackState: { state: "RS", region: "sul" } }], thumbs: [thumb(1)] },
+      { kind: "collection", id: "fala-daqui", label: "Fala Daqui", href: "/sul/colecoes/fala-daqui", subcategories: [{ label: "Dizeres", href: "/sul/colecoes/dizeres", detail: "Frases" }], thumbs: Array.from({ length: 14 }, (_, i) => thumb(i + 1)) },
+      { kind: "collection", id: "mais-colecoes", label: "Mais coleções", href: null, subcategories: [{ label: "Pré-treino", href: "/sul/colecoes/pre-treino" }], thumbs: [] },
+    ],
+    strip: [{ label: "Natal", href: "/sul/colecoes/natal" }],
+  };
+  const out = megaForWorker(menu, [{ label: "Personalize", href: "/sul/personalizar" }], "https://www.useorigens.com.br");
+
+  test("given the site's menu, then every address is absolute and the shapes are the same for every category, with the unused list empty", () => {
+    expect(out.categories.map((c) => [c.id, c.kind, c.url, c.subcategories.length, c.places.length])).toEqual([
+      ["seu-lugar", "places", "https://www.useorigens.com.br/sul/colecoes/seu-lugar", 0, 1],
+      ["fala-daqui", "collection", "https://www.useorigens.com.br/sul/colecoes/fala-daqui", 1, 0],
+      ["mais-colecoes", "collection", null, 1, 0],
+    ]);
+    expect(out.categories[0].places[0]).toEqual({ uf: "RS", label: "Rio Grande do Sul", url: "https://www.useorigens.com.br/sul/rs", detail: "497 cidades", cities: [{ label: "Porto Alegre", url: "https://www.useorigens.com.br/sul/rs/porto-alegre" }] });
+    expect(out.strip).toEqual([{ label: "Natal", url: "https://www.useorigens.com.br/sul/colecoes/natal" }]);
+    expect(out.extra).toEqual([{ label: "Personalize", url: "https://www.useorigens.com.br/sul/personalizar" }]); // the rows Produtos adds to the phone
+    expect(JSON.stringify(out)).not.toMatch(/trackState/); // nothing the page needs only for tracking
+  });
+
+  test("given many pictures, then the Worker gets a handful, their names are short, and their images come small from the site's optimizer", () => {
+    const pictures = out.categories[1].thumbs;
+    expect(pictures.length).toBe(8);
+    expect(pictures[0].name.length).toBeLessThanOrEqual(80);
+    expect(pictures[0].image).toBe("https://www.useorigens.com.br/_next/image?url=https%3A%2F%2Fgcp-images.majestic.ink.rsvcloud.com%2Fimages%2Fproduct_v2%2Fmain_image%2F1.jpg&w=256&q=70");
+    // A product stays the INK page it is; a page of the site gets the site's origin.
+    expect(pictures.map((t) => t.url).slice(0, 2)).toEqual(["https://loja.useorigens.com.br/useorigens/product/p-1", "https://www.useorigens.com.br/sul/rs/cidade-2"]);
   });
 });
