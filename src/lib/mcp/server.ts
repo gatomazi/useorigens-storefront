@@ -17,7 +17,7 @@ import { pgChangeStore } from "./change-pg-store";
 import { memoryChangeStore, type ChangeStore } from "./change-store";
 import { McpToolError } from "./errors";
 import { EXCHANGE_REASONS } from "./exchanges-model";
-import { forgetStoreCache, MCP_STORES, newBudget, storeOrder, storeOrders, storeProduct } from "./ink-live";
+import { forgetStoreCache, MCP_STORES, newBudget, storeInkPromotions, storeOrder, storeOrders, storeProduct } from "./ink-live";
 import { createExchange, patchCollectionVisibility, patchOrderItems, patchProduct, storeCategoriesLive, storeExchange, storeExchanges } from "./ink-write";
 import { PAYMENT_STATUS_FILTERS } from "./orders-model";
 import { loadPromotions } from "./promotions-source";
@@ -116,6 +116,7 @@ export function realDeps(): writeTools.AllDeps {
     storeOrders,
     storeOrder,
     storeProduct,
+    inkPromotions: storeInkPromotions,
     write: {
       hasWriteCredential: (s) => writeTokenFor(s) !== null,
       changes: changeStore(),
@@ -340,6 +341,7 @@ export function createUseOrigensMcpServer(grant: McpGrant, deps: writeTools.AllD
       title: "Cupons e promoções",
       description:
         "Cupons e promoções publicados no painel da Use Origens (por região), com código, texto, janela e status de agora (live, scheduled, ended, disabled). " +
+        "Também as promoções configuradas na INK, lidas agora (cupom, progressiva, leve N pague menos, order bump): regra, desconto, janela, onde aparece e se a INK diz que está valendo; e onde o painel e a INK discordam (cupom no painel que a INK não conhece, e o contrário). " +
         "Com período (last_days ou datas), também o uso de cada código nos pedidos pagos: pedidos, unidades, total, desconto, ticket médio com e sem cupom, descontos sem código e cupons do painel que ninguém usou. Até 186 dias.",
       inputSchema: { region: REGION.optional().describe(deps.singleStore ? "Região do painel: só os cupons publicados nela (os pedidos são todos da loja única)." : "Região do painel; também restringe o uso à loja dela."), ...PERIOD, stores: STORES },
       outputSchema: OUTPUT,

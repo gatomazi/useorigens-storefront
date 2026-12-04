@@ -50,7 +50,7 @@ Alternativa ao fluxo acima, criada em 24/10/2026 quando o OAuth do conector paro
 | `origens_search_products` | Produtos por texto, região, UF ou cidade da estampa, família, tipo, visibilidade, **categoria** e **em promoção**; paginado | Índice do site + categorias |
 | `origens_get_product` | Um produto: classificação, **categorias**, preço (com % de desconto) e, ao vivo, status, visibilidade e variantes | Índice + API INK |
 | `origens_list_categories` | **Categorias (coleções) da INK** por loja: id, nome, slug, visibilidade, posição, produtos do catálogo e link; paginado | Snapshot de categorias do site |
-| `origens_promotions` | **Cupons e promoções do painel** (por região) com status de agora; com período, o **uso de cada código** nos pedidos pagos | Painel + API INK |
+| `origens_promotions` | **Cupons e promoções do painel** (por região) com status de agora; **as promoções configuradas na INK** (cupom, progressiva, leve N, order bump), lidas agora; onde o painel e a INK discordam; com período, o **uso de cada código** nos pedidos pagos | Painel + API INK |
 | `origens_sales_summary` | Totais do período (pedidos, unidades, total, mercadorias, frete, descontos, repasse, ticket) ou totais dos itens filtrados (inclusive por categoria e por cupom) | API INK + índice |
 | `origens_sales_ranking` | Ranking por produto, cidade/UF/região/família da estampa, **categoria**, **modelo/tamanho/cor**, cidade/UF de entrega ou loja; aceita filtro de categoria e de cupom | API INK + índice |
 | `origens_list_orders` | Pedidos do período com status, prazos e atraso informado pela INK; totais por status | API INK |
@@ -130,15 +130,22 @@ O código está em `src/lib/mcp/categories.ts`.
 
 ### Cupons e promoções
 
-O código está em `src/lib/mcp/promotions.ts`. São duas fontes, que não se misturam:
+O código está em `src/lib/mcp/promotions.ts` (painel e pedidos) e `src/lib/mcp/ink-promotions*.ts` (a INK). São três fontes, que não se misturam:
 - **Painel** ("Cupons e promoções", por região, só o publicado): título, código, texto, janela e status **de agora** (`live`, `scheduled`, `ended`, `disabled`).
-  - O painel descreve, e quem aplica é a INK. A configuração da promoção dentro da INK (regra, valor, limite) **não é lida**.
+  - O painel descreve, e quem aplica é a INK.
   - O painel não guarda quando um item esteve ligado.
+- **INK** (`GET /v1/stores/promotions`, escopo `store.promotions.read`, lido ao vivo, cache de 5 minutos, todas as páginas), em `data.ink`:
+  - Os quatro subtipos (`standard`, `progressive`, `unit_free`, `order_bump`), com regra, desconto (em % ou R$), degraus, alcance (todos, produtos, tipos ou categorias), janela, limite de usos, onde aparece (página do produto, carrinho, checkout) e `status` de agora (`live`, `scheduled`, `ended` ou `unavailable`, quando a INK calcula `available: false` com a janela aberta, em geral por limite de usos).
+  - O **order bump** vem com `title` (não há código a digitar) e `order_bump`: oferta fixa ou dinâmica (critério e campo), requisitos de compra e desconto. A loja tem um order bump ativo por vez.
+  - Um subtipo novo que a INK criar aparece como veio, sem ser descartado.
+  - **`cross_check`:** `panel_coupons_not_in_ink` (cupom no ar no painel que a INK não conhece: o comprador digitaria e seria recusado) e `ink_coupons_not_in_panel` (código a digitar, ativo na INK, que o painel não menciona: pode ser proposital). Só roda quando **todas** as lojas consultadas foram lidas: uma leitura pela metade chamaria todo cupom de "ausente".
+  - **Se a INK não puder ser lida** (sem o escopo `store.promotions.read`, fora do ar), o painel e os pedidos continuam respondendo, `coverage` fica `partial` com o motivo (o texto da INK) e `ink.not_read` diz qual loja falhou.
 - **Pedidos:** `promotion_code` e `promotion_value` dos pedidos pagos do período, no mesmo universo das vendas.
   - **Por código**, sem diferenciar maiúsculas: pedidos, unidades, total, mercadorias, desconto, frete e ticket médio, ligados ao cupom do painel quando o código bate.
   - **Sem código:** os mesmos totais, para comparar. `orders_with_promotion_discount` conta os pedidos que tiveram desconto da INK sem código, como uma promoção automática.
   - **Cupons do painel que ninguém usou** no período, só das regiões das lojas consultadas.
-- **Sem período,** a ferramenta só lê o painel e não chama a INK.
+  - Cada código ganha `configured_in_ink` (o cupom da INK com aquele código) e `usage.ink_coupons_without_orders` lista os cupons de digitar, ativos na INK, que ninguém usou no período.
+- **Sem período,** a ferramenta lê o painel e as promoções da INK; só com período chama os pedidos.
 - **`region`** também restringe o uso à loja da região.
 - **Limite da leitura:** pedido com cupom não prova que o cupom causou a venda. O ticket com e sem código é uma comparação, não um efeito.
 - **Filtro `promotion_code`** em resumo e ranking: só as linhas dos pedidos com aquele código. Serve para ver, por exemplo, quais estampas saem com o LEVEMAIS.
@@ -268,7 +275,7 @@ O código está em `src/lib/mcp/auth/*` e nas migrações `db/migrations/0006_mc
 - **"Pago" é o status atual:** um pedido reembolsado depois sai da conta quando a pergunta é refeita. Isso é declarado no `date_basis`.
 - **Estampas estaduais** ficam em `unclassified`. Uma classificação estadual por nome exato do estado ("Santa Catarina | …", "Made in Goiás") seria uma mudança deliberada, a decidir. O ranking por categoria já mostra essas vendas pelas categorias "Santa Catarina", "Paraná" e "Rio Grande do Sul" do Sul, sem reclassificar nada.
 - **Categorias de outros modelos:** a pertença de peças vendidas por link (Oversized, Body…) não é conhecida, porque o sync não guarda a lista bruta da INK. Herdar a categoria da camiseta clássica do mesmo cluster seria uma suposição, então não é feito.
-- **Promoções dentro da INK:** o conector não lê a configuração das promoções na INK. A especificação da INK expõe `GET /v1/stores/promotions` (escopo `store.promotions.read`): ler isso é o próximo passo natural do `origens_promotions`.
+- **Promoções dentro da INK:** só leitura. Criar, editar ou excluir promoção e order bump pelo MCP (`POST/PATCH /v1/stores/promotions/…`, escopo `store.promotions.write`) seria uma decisão à parte, com prévia e confirmação como nas outras alterações. O order bump depende do plano da loja.
 - **Sem atribuição de campanha** nos pedidos da INK: estes dados não dizem qual anúncio gerou a venda (o ROAS precisa dos dados de Meta e Google).
 - **Clickjacking:** o painel não manda `X-Frame-Options`. A tela de consentimento fica protegida porque o cookie de sessão é `SameSite=Lax` e não vai para iframe de outro site, que então mostraria só o login. Endurecer todos os cabeçalhos do admin fica para outra rodada.
 - **Opcional, não feito:** uma tela no painel para listar e revogar conexões. Hoje a revogação é pelo Claude, pelo endpoint ou desativando a conta.
