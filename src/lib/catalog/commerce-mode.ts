@@ -2,6 +2,7 @@ import "server-only";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { catalogSnapshotDir, commerceModeSetting, commerceSimulationAllowed, commerceStorePriorityOverride } from "../config/env";
+import { processSlot } from "../process-slot";
 import { REGIONS, REGION_SLUGS, SINGLE_STORE_KEY, type CommerceStoreKey, type RegionSlug } from "../geo/regions";
 import { LEGACY_STORE_URLS } from "../site";
 import type { CatalogSource } from "./types";
@@ -103,7 +104,8 @@ export function singleStoreDataDir(base: string = catalogSnapshotDir()): string 
 
 type SourceRead = { ok: true; source: Extract<CatalogSource, { mode: "single-store" }> } | { ok: false; reason: string };
 
-let sourceCache: { file: string; mtimeMs: number; read: SourceRead } | null = null;
+// A process slot (process-slot.ts): the 100 MB snapshot is parsed here once per change and process, not once per module graph.
+const sourceSlot = processSlot<{ file: string; mtimeMs: number; read: SourceRead }>("commerce-source");
 
 /** Reads only what the plan needs from the single-store snapshot (cached by mtime: a stat per call). */
 function readSingleStoreSource(file: string): SourceRead {
@@ -113,7 +115,8 @@ function readSingleStoreSource(file: string): SourceRead {
   } catch {
     return { ok: false, reason: `sem ${file}` };
   }
-  if (sourceCache && sourceCache.file === file && sourceCache.mtimeMs === mtimeMs) return sourceCache.read;
+  const known = sourceSlot.value;
+  if (known && known.file === file && known.mtimeMs === mtimeMs) return known.read;
   let read: SourceRead;
   try {
     const parsed = JSON.parse(readFileSync(file, "utf8")) as { version?: unknown; source?: CatalogSource; stores?: Record<string, unknown> };
@@ -126,7 +129,7 @@ function readSingleStoreSource(file: string): SourceRead {
   } catch (err) {
     read = { ok: false, reason: `snapshot da loja única ilegível (${err instanceof Error ? err.message : "erro"})` };
   }
-  sourceCache = { file, mtimeMs, read };
+  sourceSlot.value = { file, mtimeMs, read };
   return read;
 }
 

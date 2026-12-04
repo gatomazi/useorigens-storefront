@@ -3,6 +3,7 @@ import { copyFile, mkdir, rename, stat, unlink, writeFile } from "node:fs/promis
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { catalogSnapshotDir } from "../config/env";
+import { processSlot } from "../process-slot";
 import type { CommerceStoreKey } from "../geo/regions";
 import { RECOMMENDATIONS_VERSION, validateRecommendationsText, type IndexValidation, type RecommendationsIndex } from "./build";
 
@@ -12,7 +13,8 @@ import { RECOMMENDATIONS_VERSION, validateRecommendationsText, type IndexValidat
  */
 export const recommendationsIndexPath = (dir: string = catalogSnapshotDir()): string => path.join(dir, "recommendations-index.json");
 
-let cache: { file: string; mtimeMs: number; index: RecommendationsIndex | null } | null = null;
+// A process slot (process-slot.ts): one copy of the index per process, not one per module graph.
+const indexSlot = processSlot<{ file: string; mtimeMs: number; index: RecommendationsIndex | null }>("recommendations-index");
 
 /** Cached by mtime: an unchanged file costs one `stat` per request; a rebuilt one is picked up on the next request. */
 export function readRecommendationsIndex(file: string = recommendationsIndexPath()): RecommendationsIndex | null {
@@ -20,10 +22,11 @@ export function readRecommendationsIndex(file: string = recommendationsIndexPath
   try {
     mtimeMs = statSync(file).mtimeMs;
   } catch {
-    cache = null;
+    indexSlot.value = null;
     return null;
   }
-  if (cache && cache.file === file && cache.mtimeMs === mtimeMs) return cache.index;
+  const known = indexSlot.value;
+  if (known && known.file === file && known.mtimeMs === mtimeMs) return known.index;
   let index: RecommendationsIndex | null = null;
   try {
     const parsed = JSON.parse(readFileSync(file, "utf8")) as RecommendationsIndex;
@@ -32,7 +35,7 @@ export function readRecommendationsIndex(file: string = recommendationsIndexPath
     index = null;
   }
   if (!index) console.warn(JSON.stringify({ event: "recommendations.index-unusable", file: path.basename(file) }));
-  cache = { file, mtimeMs, index };
+  indexSlot.value = { file, mtimeMs, index };
   return index;
 }
 
