@@ -47,6 +47,12 @@ describe("parseProductName", () => {
     expect(cityDesign("Sol Nascente/Pôr do Sol | Pin DF")).toMatchObject({ family: "pin", title: "Sol Nascente/Pôr do Sol", uf: "DF" });
   });
 
+  test("given Ruas names (model 10), when parsed, then they are the Ruas family with the city as title and the UF after the label", () => {
+    expect(cityDesign("Blumenau | Ruas SC")).toMatchObject({ family: "ruas", variant: "base", title: "Blumenau", uf: "SC" });
+    expect(cityDesign("Conquista D'Oeste | Ruas MT")).toMatchObject({ family: "ruas", variant: "base", title: "Conquista D'Oeste", uf: "MT" });
+    expect(cityDesign("SCIA | Ruas DF")).toMatchObject({ family: "ruas", variant: "base", title: "SCIA", uf: "DF" });
+  });
+
   test("given Essencia, when parsed, then it is kept as unclassified and never assigned to a family", () => {
     expect(parseProductName("Curitibaninha Paranaense | Essencia PR").kind).toBe("unclassified");
   });
@@ -147,6 +153,13 @@ describe("resolveCity", () => {
     expect(resolve("Conquista D'Oeste | Pin MT", "MT")).toMatchObject({ ok: true, city: { uf: "MT" } });
     expect(resolve("SCIA | Pin DF", "DF")).toMatchObject({ ok: true, city: { name: "Brasília" }, localityLabel: "SCIA", localityId: expect.any(String) });
     expect(resolve("Sol Nascente/Pôr do Sol | Pin DF", "DF")).toMatchObject({ ok: true, city: { name: "Brasília" }, localityId: expect.any(String) });
+  });
+
+  test("given Ruas products in the single store (scoped to the name's UF), when resolved, then city and DF administrative regions bind like any family", () => {
+    const resolve = (name: string, uf: string) => resolveCity(cityDesign(name), product(name), [uf]);
+    expect(resolve("Blumenau | Ruas SC", "SC")).toMatchObject({ ok: true, city: { name: "Blumenau", uf: "SC" } });
+    expect(resolve("Conquista D'Oeste | Ruas MT", "MT")).toMatchObject({ ok: true, city: { uf: "MT" } });
+    expect(resolve("SCIA | Ruas DF", "DF")).toMatchObject({ ok: true, city: { name: "Brasília" }, localityLabel: "SCIA", localityId: expect.any(String) });
   });
 
   test("given a Federal District administrative region, when resolved, then it is a locality of Brasília", () => {

@@ -7,7 +7,8 @@ export type DesignFamilyId =
   | "territorio"
   | "feito-em"
   | "gentilico"
-  | "pin";
+  | "pin"
+  | "ruas";
 
 export type DesignFamily = {
   id: DesignFamilyId;
@@ -23,7 +24,8 @@ export type DesignFamily = {
  * The conceptual city design families, in storefront order. Order is commercial, not artificial size:
  * Ponto de Origem, Feito em and Coordenadas lead because they sell best; the rest follow at the same card size
  * (CLAUDE_STYLE_MODELS_LAYOUT_REFINEMENT.md — priority is communicated by order, never by a bigger card).
- * Pin (model 9, October 2026) goes last. A city may have only some of them (ADR 0001): never assume a fixed count.
+ * Pin (model 9, October 2026) and Ruas de Origem (model 10, December 2026) go last, in that order. A city may have only some of them
+ * (ADR 0001): never assume a fixed count.
  */
 export const DESIGN_FAMILIES: readonly DesignFamily[] = [
   { id: "ponto-de-origem", name: "Ponto de Origem", description: "Sua cidade marcada no mapa do estado.", sortOrder: 1, inkLabel: "origem" },
@@ -35,6 +37,7 @@ export const DESIGN_FAMILIES: readonly DesignFamily[] = [
   { id: "traco", name: "Traço", description: "Contorno do estado em linha minimalista.", sortOrder: 7, inkLabel: "traco" },
   { id: "gentilico", name: "Gentílico", description: "O jeito de chamar quem é dali.", sortOrder: 8, inkLabel: "gentilico" },
   { id: "pin", name: "Pin", description: "O nome da cidade, marcado com um pin.", sortOrder: 9, inkLabel: "pin" },
+  { id: "ruas", name: "Ruas de Origem", description: "O mapa das ruas da sua cidade.", sortOrder: 10, inkLabel: "ruas" },
 ];
 
 const byId = new Map(DESIGN_FAMILIES.map((f) => [f.id, f]));

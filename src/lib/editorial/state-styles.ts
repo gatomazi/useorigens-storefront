@@ -32,6 +32,7 @@ const NAV_ABBREVIATIONS: Record<DesignFamilyId, readonly string[]> = {
   traco: ["TRACO"],
   gentilico: ["GENTILICO"],
   pin: ["PIN"],
+  ruas: ["RUAS"],
 };
 
 /** The prefix of the navigation collections of each store (only the Sul store has them today). */

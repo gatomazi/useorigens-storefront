@@ -40,6 +40,7 @@ const NAV = [
   collection(3, "SUL - ORIGEM - SC", "sul-origem-sc"),
   collection(4, "SUL - COORD. - SC", "sul-coord-sc", 2),
   collection(5, "SUL - PIN - SC", "sul-pin-sc"),
+  collection(6, "SUL - RUAS - SC", "sul-ruas-sc"),
 ];
 
 describe("styleCollectionHref", () => {
@@ -54,6 +55,11 @@ describe("styleCollectionHref", () => {
   test("given the Pin navigation collection ('PIN' token), then Pin links to it; without one, Pin has no link", () => {
     expect(styleCollectionHref("use-sul", "SC", "pin", NAV)).toBe("https://www.usesul.com.br/usesul/collections/sul-pin-sc");
     expect(styleCollectionHref("use-sul", "PR", "pin", NAV)).toBeNull();
+  });
+
+  test("given the Ruas navigation collection ('RUAS' token), then Ruas links to it; without one, Ruas has no link", () => {
+    expect(styleCollectionHref("use-sul", "SC", "ruas", NAV)).toBe("https://www.usesul.com.br/usesul/collections/sul-ruas-sc");
+    expect(styleCollectionHref("use-sul", "PR", "ruas", NAV)).toBeNull();
   });
 
   test("given too few products, another UF, or a store without that naming, then there is no link", () => {
