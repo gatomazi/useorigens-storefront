@@ -23,3 +23,11 @@ export async function fetchNearPayload(region: RegionSlug, signal: AbortSignal):
   if (!res.ok) throw new Error(`near ${res.status}`);
   return res.json() as Promise<NearPayload>;
 }
+
+/** The photo of a city's shirt (null when it has none): only the city is sent, never the visitor's coordinate. */
+export async function fetchNearPhoto(region: RegionSlug, uf: string, slug: string, signal: AbortSignal): Promise<string | null> {
+  const res = await fetch(`/api/busca/perto/foto?${new URLSearchParams({ region, uf, slug })}`, { signal });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { image?: unknown };
+  return typeof data.image === "string" ? data.image : null;
+}

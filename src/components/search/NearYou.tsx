@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { REGIONS, type RegionSlug } from "@/lib/geo/regions";
-import { fetchNearPayload, fetchResults } from "@/lib/search/fetch-results";
+import { fetchNearPayload, fetchNearPhoto } from "@/lib/search/fetch-results";
 import { nearbyPlaces, type NearCity } from "@/lib/search/near-you";
 import { SOURCES } from "@/lib/analytics/sources";
 import { trackSelectCity } from "@/lib/analytics/track";
@@ -23,6 +23,8 @@ type State =
   | { kind: "far" } // allowed, but not near any place of this region
   | { kind: "denied" }
   | { kind: "error" };
+
+const INK_PRODUCT_IMAGES = "https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/";
 
 const cityHref = (region: RegionSlug, c: NearCity) => `/${region}/${c.uf.toLowerCase()}/${c.slug}`;
 
@@ -44,11 +46,11 @@ export function NearYou({ region, onNavigate }: { region: RegionSlug; onNavigate
           const places = nearbyPlaces(payload, coords.latitude, coords.longitude);
           if (!alive.current) return;
           if (places.length === 0) return setState({ kind: "far" });
-          // The shirt of the closest place, found like any search for its name (a request that carries only the city's name, never the coordinate).
+          // The shirt of the closest place, from its own page's data (never from the search: it may leave the cities' designs out). Only the city is asked for,
+          // never the coordinate; with no photo the card simply has none (never an empty frame).
           let photo: string | null = null;
           try {
-            const found = await fetchResults(region, places[0].name, abort.signal);
-            photo = found.groups.flatMap((g) => g.items).find((r) => r.kind === "design" && r.city === places[0].name && r.uf === places[0].uf && r.image)?.image ?? null;
+            photo = await fetchNearPhoto(region, places[0].uf, places[0].slug, abort.signal);
           } catch {
             photo = null;
           }
@@ -125,11 +127,7 @@ export function NearYou({ region, onNavigate }: { region: RegionSlug; onNavigate
             className="group flex items-center gap-4 border-2 border-ink bg-white p-3 text-ink transition-colors hover:border-region-primary"
             data-testid="near-you-city"
           >
-            {state.photo && (
-              <span className="w-20 shrink-0 sm:w-24">
-                <SuggestionPhoto src={state.photo} alt="" />
-              </span>
-            )}
+            <CityShirt src={state.photo} />
             <span className="min-w-0 flex-1">
               <span className="block text-[0.8125rem] font-semibold uppercase tracking-wide text-ink-mute">Você está perto de</span>
               <span className="block text-[1.375rem] font-extrabold leading-tight tracking-tight group-hover:underline sm:text-[1.625rem]">
@@ -159,5 +157,16 @@ export function NearYou({ region, onNavigate }: { region: RegionSlug; onNavigate
         </div>
       )}
     </section>
+  );
+}
+
+/** The city's shirt beside its name. Nothing at all (no empty frame) when there is no photo, or the one there is cannot be drawn or loaded. */
+function CityShirt({ src }: { src: string | null }) {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken || !src.startsWith(INK_PRODUCT_IMAGES)) return null;
+  return (
+    <span className="w-20 shrink-0 sm:w-24">
+      <SuggestionPhoto src={src} alt="" onBroken={() => setBroken(true)} />
+    </span>
   );
 }

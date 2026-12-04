@@ -4,6 +4,7 @@ import centroids from "../../../data/geo/centroides.json";
 import { localitiesOfRegion } from "../geo/localities";
 import type { RegionSlug } from "../geo/regions";
 import type { CentroidRow } from "../geo/centroids";
+import { resolveCity } from "../catalog/resolver";
 import type { NearPayload, NearRow } from "./near-you";
 
 /**
@@ -28,4 +29,16 @@ export function nearPayload(region: RegionSlug): NearPayload {
   const value: NearPayload = { v: 1, region, geradoEm: String(centroids.geradoEm ?? ""), cities };
   memo.set(region, { key, value });
   return value;
+}
+
+const INK_PRODUCT_IMAGES = "https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/";
+
+/**
+ * The photo of a city's shirt for the "Perto de você" card: the primary design of the city's first style (what its own page leads with), read from the
+ * city page's data. NOT from the search: the store can leave the cities' designs out of the search ("Estampas de cidade na busca"), and then a search for
+ * the city's name answers with its caneca or its ecobag. Only an INK product photo (the one host the sheet draws); null when the city has none.
+ */
+export function nearCityPhoto(region: RegionSlug, uf: string, slug: string): string | null {
+  const image = resolveCity(region, uf.toUpperCase(), slug)?.families[0]?.primary.imageUrl;
+  return typeof image === "string" && image.startsWith(INK_PRODUCT_IMAGES) ? image : null;
 }
