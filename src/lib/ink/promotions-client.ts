@@ -13,10 +13,16 @@ const TIMEOUT_MS = 4000;
 const PER_PAGE = 100;
 const MAX_PAGES = 3;
 
-async function inkGet(storeKey: CommerceStoreKey, path: string): Promise<{ status: number; body: unknown }> {
+/**
+ * `revalidate` (seconds) is for a read made while an ISR page renders: a `cache: "no-store"` fetch there makes Next throw "Page changed from static to
+ * dynamic at runtime" (a 500 for the visitor, the page never cached), so such a read goes through Next's data cache instead. Without it the read is
+ * always live (the panel, the public kit route).
+ */
+async function inkGet(storeKey: CommerceStoreKey, path: string, revalidate?: number): Promise<{ status: number; body: unknown }> {
   const token = tokenFor(storeKey);
   if (!token) throw new InkApiError(`missing credential for ${storeKey}`, 0);
-  const res = await fetch(`${INK_API_BASE_URL}${path}`, { headers: { Authorization: `Bearer ${token}`, accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const caching = revalidate === undefined ? { cache: "no-store" as const } : { next: { revalidate } };
+  const res = await fetch(`${INK_API_BASE_URL}${path}`, { headers: { Authorization: `Bearer ${token}`, accept: "application/json" }, ...caching, signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (res.status === 404) return { status: 404, body: null };
   if (!res.ok) throw new InkApiError(`INK responded ${res.status}`, res.status);
   return { status: res.status, body: await res.json() };
@@ -41,8 +47,8 @@ export async function listProgressivePromotions(storeKey: CommerceStoreKey): Pro
 }
 
 /** One promotion, read now. null = INK says it does not exist (deleted) or it is not a usable progressive promotion. Throws when INK cannot be read. */
-export async function fetchProgressivePromotion(storeKey: CommerceStoreKey, id: number): Promise<InkProgressivePromotion | null> {
-  const { status, body } = await inkGet(storeKey, `/v1/stores/promotions/${id}`);
+export async function fetchProgressivePromotion(storeKey: CommerceStoreKey, id: number, revalidate?: number): Promise<InkProgressivePromotion | null> {
+  const { status, body } = await inkGet(storeKey, `/v1/stores/promotions/${id}`, revalidate);
   if (status === 404) return null;
   const p = normalizeProgressivePromotion((body as { promotion?: unknown } | null)?.promotion);
   return p && p.id === id ? p : null;
@@ -67,8 +73,8 @@ const staleOf = (hit: Entry | undefined, now: number): InkProgressivePromotion |
  * one while it is younger than KIT_PROMOTION_STALE_MS, and is null after that (no block is better than an old discount). A failure is remembered for
  * KIT_PROMOTION_RETRY_MS (no new INK read meanwhile). Concurrent misses share one read.
  */
-export function cachedProgressivePromotion(storeKey: CommerceStoreKey, id: number, now: number = Date.now(), read: typeof fetchProgressivePromotion = fetchProgressivePromotion): Promise<InkProgressivePromotion | null> {
-  const key = `${storeKey}:${id}`;
+export function cachedProgressivePromotion(storeKey: CommerceStoreKey, id: number, now: number = Date.now(), read: typeof fetchProgressivePromotion = fetchProgressivePromotion, scope = ""): Promise<InkProgressivePromotion | null> {
+  const key = `${scope}${storeKey}:${id}`;
   const hit = cache.get(key);
   if (hit && now - hit.at < KIT_PROMOTION_FRESH_MS && hit.at <= now) return Promise.resolve(hit.value);
   const failedAt = failures.get(key);
@@ -90,6 +96,22 @@ export function cachedProgressivePromotion(storeKey: CommerceStoreKey, id: numbe
     .finally(() => pending.delete(key));
   pending.set(key, job);
   return job;
+}
+
+/**
+ * How long Next's data cache keeps the promotion an ISR page read. It must NOT be lower than the page's own `revalidate` (3600 in
+ * `app/[region]/[uf]/[city]/[family]/page.tsx`, a segment option that has to be a literal there): a lower value would pull the whole page's revalidation down to it.
+ */
+export const PAGE_PROMOTION_REVALIDATE_S = 3600;
+
+const readForPage: typeof fetchProgressivePromotion = (storeKey, id) => fetchProgressivePromotion(storeKey, id, PAGE_PROMOTION_REVALIDATE_S);
+
+/**
+ * The same promotion for an ISR page that draws the offer line (`offerStripFor`). It has its own entries: what it keeps may be up to PAGE_PROMOTION_REVALIDATE_S
+ * old (Next's data cache), and the public kit route, which promises a few minutes, must never be served that.
+ */
+export function cachedPagePromotion(storeKey: CommerceStoreKey, id: number, now: number = Date.now(), read: typeof fetchProgressivePromotion = readForPage): Promise<InkProgressivePromotion | null> {
+  return cachedProgressivePromotion(storeKey, id, now, read, "page:");
 }
 
 /** Tests only. */
