@@ -35,6 +35,15 @@ describe("model editor form", () => {
     expect(ok([])).toBe(false);
     expect(ok([{ label: "x".repeat(41), versions: [{ templateId: a }] }])).toBe(false);
   });
+  test("ligar a arte do estúdio num modelo com linhas mantém o grupo de linhas (a volta ao formulário de hoje)", () => {
+    const templateId = "1792427199785-94f180a0-474a-4a75-9fae-1fbdd72f2aa8";
+    const { patch, errors } = parse({ lg_show: "on", lg_min: "1", lg_initial: "4", lg_max: "6", lg_maxlength: "18", studio_arts_json: JSON.stringify([{ label: "Lendas", versions: [{ templateId }] }]) });
+    expect(errors).toEqual([]);
+    expect(patch.studioArts).toEqual([{ label: "Lendas", versions: [{ templateId }] }]);
+    expect(patch.lineGroup).toMatchObject({ min: 1, initial: 4, max: 6, maxLength: 18 });
+    // O contrato aceita os dois juntos: a página usa a arte e, se ela não abrir, as linhas.
+    expect(validateCustomizer({ ...current, ...patch, price: undefined } as Customizer, "sul").ok).toBe(true);
+  });
   test("given a line group of 4 up to 6 with defaults, when parsed, then the patch carries the ranges and the trimmed defaults", () => {
     const { patch, errors } = parse({ lg_show: "on", lg_min: "1", lg_initial: "4", lg_max: "6", lg_maxlength: "16", lg_defaults: " PAI \n\nPARANAENSE\nCHURRASQUEIRO\nLENDA" });
     expect(errors).toEqual([]);

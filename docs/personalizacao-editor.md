@@ -121,7 +121,7 @@ A segunda linha desenha amostras (4 linhas, 6 linhas, palavra comprida, uma linh
 - **A fonte** é a Handelson Six (© Mika Melvas; o dono confirmou em 03/12/2026 que pode ir para a web). O arquivo do repositório é um recorte só com maiúsculas, números e pontuação (323 KB); a origem e o comando do recorte estão em `assets/print-studio/fonts/FONTES-GOOGLE.md`.
 - **O bloco** de linhas fica centrado na camiseta pela linha mais larga, com as linhas alinhadas à esquerda entre si (`groupId` + `blockCenter`, opção da camada de texto). Linha que passa de 3.870 px encolhe sozinha.
 - **Na solicitação**: o cliente vê "Linha 1 · Pai, / Cor da linha 1 · Laranja"; a equipe vê o mesmo e abre a arte (com as cores) no estúdio. Linhas vazias e a cor delas não aparecem.
-- **Se a base não abrir**, a página mostra o formulário de linhas de hoje (o modelo mantém "Linhas da camiseta") e aceita o envio sem arte. Por isso, **ao ligar a arte no modelo Lendas, não apague os campos nem as linhas do modelo**.
+- **Se a base não abrir**, a página mostra o formulário de linhas de hoje (o modelo mantém "Linhas da camiseta") e aceita o envio sem arte. Vale só para modelo que **mantém `lineGroup` ou campos** junto com a arte: Natal e Placa não têm, e seguem mostrando "base indisponível". Por isso, **ao ligar a arte no modelo Lendas, não apague os campos nem as linhas do modelo** (o painel guarda os dois juntos; `customizer-form.test.ts` fixa isso).
 
 Para publicar em produção: `/admin/estampas` → **Importar modelo** (`lendas.origens.json`) → conferir → **Salvar como modelo**. Depois, em `/admin/personalizacao`, no modelo Lendas, ligar a arte "Lendas" (uma versão, a base salva) e salvar; olhar o rascunho; publicar o modelo.
 
