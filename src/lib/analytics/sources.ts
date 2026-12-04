@@ -65,6 +65,8 @@ export const SOURCES = {
   homeStyles: "home_styles",
   /** The text search results page (`/<region>/busca`): a product card that opens the INK product. */
   search: "search_results",
+  /** A best seller of the search sheet's suggestions (shown before anything is typed). */
+  searchSuggestions: "search_suggestions",
   stateShowcase: "state_showcase",
   /** A state page's row of one collection cut down to the state ("Fala Daqui · Pará", collection-source.ts `stateCollectionRows`). */
   stateCollection: "state_colecao",

@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { REGIONS, STATE_NAMES, type RegionSlug } from "@/lib/geo/regions";
 import { placeSearchCopy } from "@/lib/search/copy";
-import { fetchResults } from "@/lib/search/fetch-results";
+import { fetchResults, fetchSuggestions } from "@/lib/search/fetch-results";
 import type { GlobalGroup, GlobalResult, GlobalSearchResponse } from "@/lib/search/global";
+import type { SearchSuggestions } from "@/lib/search/suggestions";
 import { SOURCES } from "@/lib/analytics/sources";
 import { carryCampaign } from "@/lib/analytics/campaign";
 import { trackGoToInk, trackGoToUmaPenca, trackSearch, trackSelectCity } from "@/lib/analytics/track";
@@ -41,6 +42,8 @@ type Props = {
   onQueryChange?: (query: string) => void;
   /** The states offered when nothing is found open in place instead of their pages (the "Sua cidade" journey lists a state's places itself). */
   onState?: (uf: string) => void;
+  /** The sheet's field shows what sells, the collections and the states while nothing is typed (the sheet of the header and of the page's fields only). */
+  suggest?: boolean;
 };
 
 export function SearchIcon({ className }: { className: string }) {
@@ -86,7 +89,7 @@ function Thumb({ result }: { result: GlobalResult }) {
  * floating dropdown), so it behaves the same on a phone, in a sheet, and with a screen reader. A design is ONE row per place × family, its
  * pieces counted from the product cluster, never one row per piece.
  */
-export function GlobalSearch({ region, autoFocus = false, onNavigate, source, sticky = false, boxed = false, placesOnly = false, onPick, fieldLabel, compact = false, onQueryChange, onState }: Props) {
+export function GlobalSearch({ region, autoFocus = false, onNavigate, source, sticky = false, boxed = false, placesOnly = false, onPick, fieldLabel, compact = false, onQueryChange, onState, suggest = false }: Props) {
   const copy = placeSearchCopy(region);
   const router = useRouter();
   const uid = useId();
@@ -99,7 +102,19 @@ export function GlobalSearch({ region, autoFocus = false, onNavigate, source, st
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [active, setActive] = useState(0);
+  const [suggestions, setSuggestions] = useState<SearchSuggestions | null>(null);
   const trimmed = query.trim();
+
+  // The suggestions are read once when the sheet opens (the search only mounts while it is open). They are a courtesy: on any failure the sheet stays as it always was.
+  useEffect(() => {
+    if (!suggest || placesOnly) return;
+    const controller = new AbortController();
+    fetchSuggestions(region, controller.signal).then(
+      (res) => !controller.signal.aborted && setSuggestions(res),
+      () => undefined,
+    );
+    return () => controller.abort();
+  }, [suggest, placesOnly, region]);
 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus();
@@ -293,6 +308,8 @@ export function GlobalSearch({ region, autoFocus = false, onNavigate, source, st
         ))}
       </div>
 
+      {suggest && !placesOnly && trimmed.length === 0 && suggestions && <Suggestions data={suggestions} onNavigate={onNavigate} />}
+
       {loading && !current && <p className={`mt-4 text-[0.9375rem] ${muted}`}>{copy.loading}</p>}
       {failed && (
         <p className="mt-4 text-[0.9375rem]">
@@ -363,6 +380,79 @@ export function GlobalSearch({ region, autoFocus = false, onNavigate, source, st
       <p className="sr-only" role="status" aria-live="polite">
         {trimmed.length === 0 ? "" : hasList ? `${rows.length} resultados. Use as setas para navegar.` : showEmpty ? `Nenhum resultado.${current?.suggestion ? ` ${copy.didYouMean} ${current.suggestion}?` : ""}` : ""}
       </p>
+    </div>
+  );
+}
+
+const CHIP = "inline-flex min-h-11 items-center border-2 border-ink px-4 text-[0.9375rem] font-semibold transition-colors hover:bg-ink hover:text-white";
+
+/** A product's photo on the page ground; a failing image leaves an empty tile of the same size, never a broken-image icon. */
+function SuggestionPhoto({ src, alt }: { src: string; alt: string }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className="relative block aspect-square w-full overflow-hidden bg-ground" aria-hidden="true">
+      {broken ? null : src.startsWith(INK_IMAGES) ? (
+        <Image src={src} alt={alt} fill sizes="(min-width: 640px) 200px, 144px" quality={70} className="object-contain" onError={() => setBroken(true)} />
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * What the sheet offers before anything is typed (src/lib/search/suggestions.ts): the best-selling arts as pictures (a row to swipe on a phone, four
+ * across on a wide sheet, so the collections stay in view), then the collections and the states as chips. A best seller opens its INK product like any other INK product link
+ * of the storefront (GoToInk); a chip opens a page of the storefront.
+ */
+function Suggestions({ data, onNavigate }: { data: SearchSuggestions; onNavigate?: () => void }) {
+  const label = "t-label mt-6 mb-2 px-3 text-ink-mute";
+  return (
+    <div className="mt-2" data-testid="search-suggestions">
+      {data.bestSellers.length > 0 && (
+        <section aria-label="Mais vendidos">
+          <p className={label} aria-hidden="true">Mais vendidos</p>
+          <ul className="-mx-5 flex snap-x scroll-pl-5 gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-3">
+            {data.bestSellers.map((p, i) => (
+              <li key={p.id} className={`w-36 shrink-0 snap-start sm:w-auto ${i >= 4 ? "sm:hidden" : ""}`}>
+                <a
+                  href={carryCampaign(p.href)}
+                  onClick={() => {
+                    trackGoToInk({ productId: p.id, sourceSection: SOURCES.searchSuggestions, productName: p.title, destinationUrl: p.href, ...(p.price !== undefined ? { value: p.price } : {}) });
+                    onNavigate?.();
+                  }}
+                  className="group block"
+                >
+                  <SuggestionPhoto src={p.image} alt={p.title} />
+                  <span className="mt-2 line-clamp-2 block text-[0.9375rem] font-semibold leading-tight group-hover:underline">{p.title}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {data.collections.length > 0 && (
+        <section aria-label="Coleções">
+          <p className={label} aria-hidden="true">Coleções</p>
+          <ul className="flex flex-wrap gap-2 px-3">
+            {data.collections.map((c) => (
+              <li key={c.href}>
+                <Link href={c.href} onClick={() => onNavigate?.()} className={CHIP}>{c.label}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {data.states.length > 0 && (
+        <section aria-label="Estados">
+          <p className={label} aria-hidden="true">Estados</p>
+          <ul className="flex flex-wrap gap-2 px-3">
+            {data.states.map((s) => (
+              <li key={s.href}>
+                <Link href={s.href} onClick={() => onNavigate?.()} className={CHIP}>{s.label}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

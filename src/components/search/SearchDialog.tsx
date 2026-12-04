@@ -126,7 +126,7 @@ export function SearchDialog({
               </svg>
             </button>
           </div>
-          {isOpen && <GlobalSearch region={region} autoFocus sticky onNavigate={close} source={source ?? (variant === "hero" ? SOURCES.heroSearch : SOURCES.searchDialog)} />}
+          {isOpen && <GlobalSearch region={region} autoFocus sticky suggest onNavigate={close} source={source ?? (variant === "hero" ? SOURCES.heroSearch : SOURCES.searchDialog)} />}
         </div>
       </dialog>
     </>

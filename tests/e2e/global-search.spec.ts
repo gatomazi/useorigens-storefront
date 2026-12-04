@@ -199,3 +199,54 @@ test.describe("global search", () => {
     });
   }
 });
+
+// What the sheet shows BEFORE anything is typed (src/lib/search/suggestions.ts): what sells (arts, never a city), the collections and the states.
+test.describe("global search: suggestions before typing", () => {
+  const SUGGESTIONS = {
+    v: 1, region: "sul",
+    bestSellers: [
+      { id: "4932815", title: "Dark Side of the Pampa", href: "https://www.usesul.com.br/usesul/product/dark-side-of-the-pampa", image: "https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/main_image/a.jpg", price: 109.9 },
+      { id: "3779707", title: "Made In Sul", href: "https://www.usesul.com.br/usesul/product/made-in-sul", image: "https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/main_image/b.jpg" },
+    ],
+    collections: [{ label: "Fala Daqui", href: "/sul/colecoes/fala-daqui", detail: "Frases & Expressões" }, { label: "Natal", href: "/sul/colecoes/natal" }],
+    states: [{ label: "Paraná", href: "/sul/pr", detail: "399 cidades" }],
+  };
+
+  test("given the sheet opens, then it offers the best sellers (INK product links), the collections and the states; typing hides them and clearing brings them back", async ({ page }) => {
+    await page.route("**/api/busca/sugestoes?**", (route) => route.fulfill({ json: SUGGESTIONS }));
+    await page.goto("/sul");
+    const dialog = await openSearch(page);
+    const box = dialog.getByTestId("search-suggestions");
+    await expect(box).toBeVisible();
+    const sellers = box.getByRole("region", { name: "Mais vendidos" }).getByRole("link");
+    await expect(sellers).toHaveText(["Dark Side of the Pampa", "Made In Sul"]);
+    await expect(sellers.first()).toHaveAttribute("href", /^https:\/\/www\.usesul\.com\.br\/usesul\/product\/dark-side-of-the-pampa/);
+    await expect(box.getByRole("region", { name: "Coleções" }).getByRole("link")).toHaveText(["Fala Daqui", "Natal"]);
+    await expect(box.getByRole("region", { name: "Estados" }).getByRole("link", { name: "Paraná" })).toHaveAttribute("href", "/sul/pr");
+    const field = dialog.getByRole("combobox");
+    await field.fill("ba");
+    await expect(box).toHaveCount(0);
+    await field.fill("");
+    await expect(dialog.getByTestId("search-suggestions")).toBeVisible();
+  });
+
+  test("given the suggestions cannot be read, then the sheet is just the field, as it always was (no error, no empty frame)", async ({ page }) => {
+    await page.route("**/api/busca/sugestoes?**", (route) => route.fulfill({ status: 500, body: "boom" }));
+    await page.goto("/sul");
+    const dialog = await openSearch(page);
+    await page.waitForTimeout(400);
+    await expect(dialog.getByTestId("search-suggestions")).toHaveCount(0);
+    await expect(dialog.getByText(/não foi possível|erro/i)).toHaveCount(0);
+  });
+
+  test("given a phone, then the best sellers are a row to swipe and nothing overflows sideways", async ({ page }) => {
+    await page.route("**/api/busca/sugestoes?**", (route) => route.fulfill({ json: SUGGESTIONS }));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/sul");
+    const dialog = await openSearch(page);
+    await expect(dialog.getByTestId("search-suggestions")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    const xs = await dialog.getByRole("region", { name: "Mais vendidos" }).getByRole("link").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().y)));
+    expect(new Set(xs).size).toBe(1); // one row, side by side
+  });
+});
