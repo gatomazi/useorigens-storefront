@@ -134,7 +134,7 @@ function siteNavbar(region: RegionSlug): NavbarSite {
   // The document the site header reads for "Ver estados" (SiteChrome's headerDoc): none while the config-driven home is off.
   const doc = siteConfigHomeEnabled() ? homeBundle().docs[region] : undefined;
   // The same big menu the site draws (only while the owner shows "Categorias" and there is something to draw).
-  const mega = navigation.categories.length > 0 ? regionMegaMenu(region, navigation.states) : null;
+  const mega = navigation.categories.length > 0 ? regionMegaMenu(region, navigation.states, { label: navigation.articlesLabel, items: navigation.articles }) : null;
   return {
     journey: { label: "Sua cidade", menuLabel: "Encontre aqui a sua cidade", url: siteAddress(`${regionPath(region)}${JOURNEY_HASH}`) },
     states: navigation.states.map(siteLink),
@@ -144,9 +144,10 @@ function siteNavbar(region: RegionSlug): NavbarSite {
     bar: (dropdown ? headerBarItems(navigation) : sameHref([...headerBarItems(navigation), ...navigation.articles])).map(siteLink),
     blocks: workerBlocks(navigation.blocks, dropdown).map((b) => ({ kind: b.kind, label: b.label, items: b.items.map(siteLink) })),
     ...(dropdown ? { articles: { label: navigation.articlesLabel, items: navigation.articles.map(siteLink) } } : {}),
-    // The rows the phone's "Produtos" adds: the pages the big menu does not cover (the "Comprar" block goes) and, with a single kind of article, its plain link (two or
-    // more are the "Artigos" block, which stays).
-    ...(mega ? { mega: megaForWorker(mega, sameHref([...navigation.primary.filter((item) => !coveredByProducts(item.href)), ...(dropdown ? [] : navigation.articles)])) } : {}),
+    // The rows the phone's "Produtos" adds: the pages the big menu does not cover (the "Comprar" block goes). The articles (Canecas, Ecobags) are a GROUP of the big
+    // menu now, whatever their number; `site.articles` and the bar stay as they were for the desktop of INK and for a Worker that predates the group, which keeps drawing
+    // its own "Artigos" until it is updated (the new one skips its block when the menu already carries every one of its links).
+    ...(mega ? { mega: megaForWorker(mega, sameHref(navigation.primary.filter((item) => !coveredByProducts(item.href)))) } : {}),
   };
 }
 

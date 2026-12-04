@@ -9,7 +9,7 @@ import { trackSelectState } from "@/lib/analytics/track";
 import { SOURCES } from "@/lib/analytics/sources";
 import type { MegaMenuData } from "@/lib/catalog/mega-menu";
 import type { RegionSlug } from "@/lib/geo/regions";
-import type { NavBlockData, NavItemData } from "@/lib/site-config/navigation";
+import { MEGA_ARTICLES_ID, type NavBlockData, type NavItemData } from "@/lib/site-config/navigation";
 import { highlightProps } from "./menu-highlight";
 import { ProductsCategory, ProductsRoot } from "./MobileProducts";
 
@@ -123,7 +123,9 @@ export function MobileMenu({ blocks, search, account = [], favorites, mega = nul
   const category = mega && openId ? mega.categories.find((c) => c.id === openId) : undefined;
   // Showing the states of "Seu Lugar" on its own screen replaces the block of states; the blocks of categories and of "Comprar" are replaced by the block "Produtos".
   const hasPlaces = Boolean(mega?.categories.some((c) => c.kind === "places"));
-  const rest = mega ? blocks.filter((b) => b.kind !== "categories" && b.kind !== "primary" && !(b.kind === "states" && hasPlaces)) : blocks;
+  // "Artigos" is a group of Produtos (Canecas, Ecobags…): its own block would say it twice.
+  const hasArticles = Boolean(mega?.categories.some((c) => c.id === MEGA_ARTICLES_ID));
+  const rest = mega ? blocks.filter((b) => b.kind !== "categories" && b.kind !== "primary" && !(b.kind === "states" && hasPlaces) && !(b.kind === "articles" && hasArticles)) : blocks;
 
   // Any navigation closes the menu, also one that did not come from its own links (a city chosen in the search opened from it, back/forward).
   useEffect(() => {
