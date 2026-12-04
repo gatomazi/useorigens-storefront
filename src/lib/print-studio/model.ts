@@ -39,7 +39,13 @@ export type TextLayer = BaseLayer & {
  * `input`: what the customer gives instead of free letters. "city": picks a municipality (UF, then the city with autocomplete); the answer is
  * "Nome/UF" and prints as "UF - NOME". "plate": 3 letters and 4 digits, printed as "ABC-1234".
  */
-export type TextSlot = { field: string; label: string; template: string; textCase: "upper" | "title" | "none"; maxLength: number; example: string; maxLines?: number; dropParticle?: boolean; input?: "city" | "plate" };
+export type TextSlot = { field: string; label: string; template: string; textCase: "upper" | "title" | "none"; maxLength: number; example: string; maxLines?: number; dropParticle?: boolean; input?: "city" | "plate"; optional?: boolean; choice?: SlotChoice };
+/**
+ * A pick-one answer tied to a text slot, asked as its own field next to the slot's text. `target: "color"`: the options are colours (#RRGGBB) and the
+ * picked one paints the slot's layer, so a line of a shirt can be orange or blue while font, size and position stay locked.
+ * `optional` on the slot: the answer may stay empty, and an empty layer draws nothing (the lines 5 and 6 of a Lendas shirt).
+ */
+export type SlotChoice = { field: string; label: string; target: "color"; options: { value: string; label: string }[]; default: string };
 /** `pushedBy`: id of a text layer above the image; the image moves down by the height of that text's extra lines. */
 export type ImageLayer = BaseLayer & { kind: "image"; asset: ImageAsset; width: number; pushedBy?: string };
 export type PrintLayer = TextLayer | ImageLayer;
@@ -112,7 +118,22 @@ function slot(value: unknown): TextSlot {
   if (!/^[a-z][a-z0-9-]*$/.test(field) || !template.includes(`{${field}}`)) throw new Error("O projeto contém um campo de personalização inválido.");
   if (!["upper", "title", "none"].includes(String(s.textCase))) throw new Error("O projeto contém um campo de personalização inválido.");
   if (s.input !== undefined && s.input !== "city" && s.input !== "plate") throw new Error("O projeto contém um campo de personalização inválido.");
-  return { field, label: string(s.label, 60), template, textCase: s.textCase as TextSlot["textCase"], maxLength: number(s.maxLength, 1, 60), example: string(s.example, 60), ...(s.maxLines === undefined ? {} : { maxLines: number(s.maxLines, 1, 3) }), ...(s.dropParticle === undefined ? {} : { dropParticle: s.dropParticle === true }), ...(s.input === undefined ? {} : { input: s.input as TextSlot["input"] }) };
+  if (s.optional !== undefined && typeof s.optional !== "boolean") throw new Error("O projeto contém um campo de personalização inválido.");
+  return { field, label: string(s.label, 60), template, textCase: s.textCase as TextSlot["textCase"], maxLength: number(s.maxLength, 1, 60), example: string(s.example, 60), ...(s.maxLines === undefined ? {} : { maxLines: number(s.maxLines, 1, 3) }), ...(s.dropParticle === undefined ? {} : { dropParticle: s.dropParticle === true }), ...(s.input === undefined ? {} : { input: s.input as TextSlot["input"] }), ...(s.optional === true ? { optional: true } : {}), ...(s.choice === undefined ? {} : { choice: slotChoice(s.choice, field) }) };
+}
+/** Colours are kept in lower case, the way `composeArtwork` paints them, so an answer is compared with the options as-is. */
+function slotChoice(value: unknown, textField: string): SlotChoice {
+  const c = object(value);
+  const field = string(c.field, 30);
+  if (!/^[a-z][a-z0-9-]*$/.test(field) || field === textField || c.target !== "color") throw new Error("O projeto contém uma escolha de personalização inválida.");
+  if (!Array.isArray(c.options) || c.options.length < 2 || c.options.length > 8) throw new Error("A escolha de cores precisa de 2 a 8 opções.");
+  const options = c.options.map((entry) => {
+    const o = object(entry);
+    return { value: color(o.value).toLowerCase(), label: string(o.label, 40) };
+  });
+  const standing = String(c.default).toLowerCase();
+  if (new Set(options.map((o) => o.value)).size !== options.length || !options.some((o) => o.value === standing)) throw new Error("A escolha de cores tem opção repetida ou o padrão não está entre as opções.");
+  return { field, label: string(c.label, 60), target: "color", options, default: standing };
 }
 function imageAsset(value: unknown): ImageAsset {
   const a = object(value);
@@ -144,6 +165,10 @@ export function parseProject(input: unknown): PrintProject {
     return { ...base, kind: "text", text: string(l.text, 3000), fontId: String(l.fontId), fontSize: number(l.fontSize, 8, 2000), weight: number(l.weight, 100, 900), color: color(l.color), letterSpacing: number(l.letterSpacing, -100, 300), lineHeight: number(l.lineHeight, 0.7, 3), align: l.align as TextLayer["align"], ...(l.maxWidth === undefined ? {} : { maxWidth: number(l.maxWidth, 1, 8000) }), ...(l.boxWidth === undefined ? {} : { boxWidth: number(l.boxWidth, 1, 8000) }), ...(l.arc === undefined ? {} : { arc: number(l.arc, 100, 50000) }), ...(l.stroke === undefined ? {} : { stroke: number(l.stroke, 0, 200) }), ...(l.slot === undefined ? {} : { slot: slot(l.slot) }) };
   });
   if (new Set(layers.map((l) => l.id)).size !== layers.length) throw new Error("Existem camadas duplicadas no projeto.");
+  // A pick-one field is asked once: it may not reuse a text field's name nor another pick-one's.
+  const slots = layers.flatMap((l) => (l.kind === "text" && l.slot ? [l.slot] : []));
+  const picks = slots.flatMap((sl) => (sl.choice ? [sl.choice.field] : []));
+  if (new Set(picks).size !== picks.length || picks.some((f) => slots.some((sl) => sl.field === f))) throw new Error("Existem campos de personalização repetidos no projeto.");
   // A text deleted in the studio releases the image that followed it.
   const texts = new Set(layers.filter((l) => l.kind === "text").map((l) => l.id));
   for (const l of layers) if (l.kind === "image" && l.pushedBy !== undefined && !texts.has(l.pushedBy)) delete l.pushedBy;
