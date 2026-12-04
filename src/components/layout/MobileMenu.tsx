@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { getFavorites, subscribeFavorites } from "@/lib/favorites/store";
 import { CountBadge } from "@/components/favorites/CountBadge";
 import { trackSelectState } from "@/lib/analytics/track";
 import { SOURCES } from "@/lib/analytics/sources";
+import type { MegaMenuData } from "@/lib/catalog/mega-menu";
+import type { RegionSlug } from "@/lib/geo/regions";
 import type { NavBlockData, NavItemData } from "@/lib/site-config/navigation";
 import { highlightProps } from "./menu-highlight";
+import { ProductsCategory, ProductsRoot } from "./MobileProducts";
 
 /**
  * The hierarchy of the menu, drawn from resolved blocks (`resolveNavigation`): "Comprar", the region's states, the other regions. One
@@ -89,8 +92,16 @@ const CLOSE_ICON = (
  * Escape closes it. On top of that: the first focus lands on the menu itself (predictable, no stray ring on the close control), focus returns to the
  * button that opened it, the page behind does not scroll, and the close row stays put while the list scrolls (safe areas respected).
  */
-export function MobileMenu({ blocks, search, account = [], favorites }: {
+export function MobileMenu({ blocks, search, account = [], favorites, mega = null, shortcuts = [], region }: {
   blocks: NavBlockData[];
+  /**
+   * The big "Produtos" menu's data (catalog/mega-menu.ts), when the region has one: its categories take the place of the "Categorias" and "Estados" blocks, in two
+   * steps (a list, then the category's own screen). Absent = the blocks as before.
+   */
+  mega?: MegaMenuData | null;
+  /** With `mega`: the links of the "Comprar" block that are still worth a row (pages, sections the owner chose); the block itself is gone. */
+  shortcuts?: NavItemData[];
+  region?: RegionSlug;
   /** "Sua cidade": the city journey (place, design, piece on one screen), first thing in the menu. */
   search?: ReactNode;
   /** "Sua conta": the store's account links (AccountMenu), last in the menu; on phones the header has no room for a fourth icon. */
@@ -105,6 +116,14 @@ export function MobileMenu({ blocks, search, account = [], favorites }: {
   const accountHeading = `${searchHeading}-conta`;
   const pathname = usePathname();
   const saved = useSyncExternalStore(subscribeFavorites, () => getFavorites().length, () => 0);
+  // The category whose own screen is open (null = the menu's first screen), where the first screen was scrolled to, and which row opened the screen.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const scrolledTo = useRef(0);
+  const openedFrom = useRef<string | null>(null);
+  const category = mega && openId ? mega.categories.find((c) => c.id === openId) : undefined;
+  // Showing the states of "Seu Lugar" on its own screen replaces the block of states; the blocks of categories and of "Comprar" are replaced by the block "Produtos".
+  const hasPlaces = Boolean(mega?.categories.some((c) => c.kind === "places"));
+  const rest = mega ? blocks.filter((b) => b.kind !== "categories" && b.kind !== "primary" && !(b.kind === "states" && hasPlaces)) : blocks;
 
   // Any navigation closes the menu, also one that did not come from its own links (a city chosen in the search opened from it, back/forward).
   useEffect(() => {
@@ -145,7 +164,28 @@ export function MobileMenu({ blocks, search, account = [], favorites }: {
     }
   }
 
+  function openCategory(id: string) {
+    scrolledTo.current = panel.current?.scrollTop ?? 0;
+    openedFrom.current = id;
+    setOpenId(id);
+  }
+
+  // A category's screen starts at its top; coming back lands on the row it was opened from, where the first screen was.
+  useEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    if (openId) {
+      el.scrollTop = 0;
+      return;
+    }
+    el.scrollTop = scrolledTo.current;
+    if (openedFrom.current) el.querySelector<HTMLElement>(`[data-category="${openedFrom.current}"]`)?.focus({ preventScroll: true });
+  }, [openId]);
+
   function onClose() {
+    setOpenId(null);
+    openedFrom.current = null;
+    scrolledTo.current = 0;
     document.documentElement.style.overflow = "";
     trigger.current?.focus(); // browsers restore focus on their own; the explicit call covers the ones that do not
   }
@@ -172,6 +212,10 @@ export function MobileMenu({ blocks, search, account = [], favorites }: {
             </button>
           </div>
           <div ref={panel} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-3 outline-none">
+            {mega && category && region ? (
+              <ProductsCategory category={category} region={region} search={search} onBack={() => setOpenId(null)} onNavigate={() => dialog.current?.close()} />
+            ) : (
+              <>
             {search && (
               <div role="group" aria-labelledby={searchHeading} data-block="search" className="mb-7 border-b border-current/25 pb-6">
                 <h2 id={searchHeading} className="mb-3 flex items-center gap-2.5 text-[0.8125rem] font-semibold uppercase leading-none tracking-[0.14em]">
@@ -195,8 +239,9 @@ export function MobileMenu({ blocks, search, account = [], favorites }: {
                 )}
               </Link>
             )}
+            {mega && <ProductsRoot menu={mega} extra={shortcuts} last={rest.length === 0} onOpen={openCategory} onNavigate={() => dialog.current?.close()} />}
             <MobileMenuPanel
-              blocks={blocks}
+              blocks={rest}
               onNavigate={(item) => {
                 if (item.trackState) trackSelectState({ ...item.trackState, source: SOURCES.stateSelector });
                 dialog.current?.close();
@@ -219,6 +264,8 @@ export function MobileMenu({ blocks, search, account = [], favorites }: {
                   ))}
                 </ul>
               </div>
+            )}
+              </>
             )}
           </div>
         </div>

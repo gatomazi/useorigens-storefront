@@ -192,7 +192,7 @@ export function followedDoc(doc: ScopeDoc, sul: ScopeDoc | undefined, canFollow:
       collections.menu = effectiveMenu(sul).menu;
       delete collections.navbarGroups;
       delete collections.navbar;
-      for (const key of ["descriptions", "highlights"] as const) {
+      for (const key of ["descriptions", "highlights", "productsMenu"] as const) {
         if (sul.collections?.[key]) (collections as Record<string, unknown>)[key] = structuredClone(sul.collections[key]);
         else delete collections[key];
       }

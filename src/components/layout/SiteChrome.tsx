@@ -6,9 +6,9 @@ import { REGIONS, STATE_NAMES, type RegionSlug } from "@/lib/geo/regions";
 import { launchedRegions } from "@/lib/regions/launched";
 import { INSTAGRAM_URLS, LEGACY_STORE_URLS } from "@/lib/site";
 import { homeBundle, siteConfigHomeEnabled } from "@/lib/site-config/flag";
-import { regionChrome } from "@/lib/site-config/chrome";
+import { regionChrome, regionMegaMenu } from "@/lib/site-config/chrome";
 import { hasStatesSection } from "@/lib/site-config/nav";
-import { headerBarItems, regionPath } from "@/lib/site-config/navigation";
+import { coveredByProducts, headerBarItems, regionPath } from "@/lib/site-config/navigation";
 import { headerActionsOf, type HeaderAction, type HeaderActionStyle } from "@/lib/site-config/navigation-schema";
 
 /** Another region: this site's own page once that region is publicly launched, otherwise the legacy INK store it has always linked to. */
@@ -19,6 +19,7 @@ import { PrivacyPreferencesLink } from "../consent/PrivacyPreferencesLink";
 import { TrackedStateLink } from "../analytics/TrackedStateLink";
 import { HeaderDropdown } from "./HeaderDropdown";
 import { HeaderShell } from "./HeaderShell";
+import { MegaMenu } from "./MegaMenu";
 import { MobileMenu } from "./MobileMenu";
 import { PriorityLinks } from "./PriorityLinks";
 import { highlightProps } from "./menu-highlight";
@@ -76,6 +77,11 @@ export function Header({ region, headerActions }: { region: RegionSlug; headerAc
   const categories = navigation.categories;
   const articles = navigation.articles;
   const others = navigation.regions;
+  // "Estampas": one big menu (states, categories and what is inside them) in place of the two dropdowns below. Only while the owner shows "Categorias" and there is
+  // something to draw; otherwise the two dropdowns are drawn as before.
+  const mega = categories.length > 0 ? regionMegaMenu(region, states) : null;
+  // On a phone "Produtos" takes over the "Comprar" block: the home's shortcuts it covers go, the rest (a page such as "Personalize", a section the owner chose) are rows of it.
+  const phoneLinks = mega ? navigation.primary.filter((item) => !coveredByProducts(item.href)) : [];
   // Long lists read down the columns, never one endless column. Collections with descriptions take more room: two columns from five entries.
   const described = categories.some((c) => c.detail);
   const columns = described ? (categories.length > 4 ? 2 : 1) : categories.length > 16 ? 3 : categories.length > 8 ? 2 : 1;
@@ -94,6 +100,9 @@ export function Header({ region, headerActions }: { region: RegionSlug; headerAc
             search={<CityJourneyTrigger variant="field" />}
             account={accountLinks(storeForRegion(region))}
             favorites={`/${region}/minhas-estampas`}
+            mega={mega}
+            shortcuts={phoneLinks}
+            region={region}
           />
           <Link href={regionPath(region)} className="hidden min-h-11 items-center gap-2.5 sm:flex" aria-label={home}>
             <Image src={logo} alt="" width={40} height={40} className="h-9 w-9" priority unoptimized />
@@ -106,7 +115,8 @@ export function Header({ region, headerActions }: { region: RegionSlug; headerAc
         <nav aria-label="Principal" className="hidden min-w-0 flex-1 items-center justify-center gap-6 px-4 lg:flex xl:gap-8 xl:px-8">
           {/* The first path: the visitor's own city, its designs and the piece, on one screen (a button: it opens the journey, it goes nowhere). */}
           <CityJourneyTrigger variant="nav" />
-          {states.length > 0 && (
+          {mega && <MegaMenu menu={mega} region={region} />}
+          {!mega && states.length > 0 && (
             <HeaderDropdown className="relative">
               {/* Named after what it lists (the region's states): "Regiões" next to the "Sul ▾" region switcher read as two menus of the same thing. */}
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 whitespace-nowrap py-1 text-[0.9375rem] font-semibold [&::-webkit-details-marker]:hidden" data-testid="header-states">
@@ -138,7 +148,7 @@ export function Header({ region, headerActions }: { region: RegionSlug; headerAc
               </ul>
             </HeaderDropdown>
           )}
-          {categories.length > 0 && (
+          {!mega && categories.length > 0 && (
             <HeaderDropdown className="relative">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 whitespace-nowrap py-1 text-[0.9375rem] font-semibold [&::-webkit-details-marker]:hidden" data-testid="header-categories">
                 {navigation.categoriesLabel}

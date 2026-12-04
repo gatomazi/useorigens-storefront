@@ -19,6 +19,11 @@ export * from "./navigation-schema";
 /** The home section each destination leads to; `personalize` leads to a page, so it has no anchor. */
 const ANCHOR_OF: Partial<Record<NavDestination, string>> = { styles: "estilos", speech: "fala", states: "estados" };
 const DESTINATION_OF: Record<string, NavDestination> = Object.fromEntries(NAV_DESTINATIONS.flatMap((d) => (ANCHOR_OF[d] ? [[ANCHOR_OF[d], d]] : [])));
+/**
+ * Whether a link of the bar is one of the home's own shortcuts that the big "Produtos" menu already covers on a phone: "Estados" (it is "Seu Lugar"),
+ * "Fala daqui" (it is a category) and "Estilos" (the menu does not lead with the styles). A page ("Personalize") or a section the owner added is not.
+ */
+export const coveredByProducts = (href: string): boolean => Object.values(ANCHOR_OF).some((anchor) => anchor !== undefined && href.endsWith(`#${anchor}`));
 export const NAV_DESTINATION_LABEL: Record<NavDestination, string> = { styles: "Estilos", speech: "Fala daqui", states: "Estados", personalize: "Personalize" };
 
 export const THEME_COLOR_LABEL: Record<ThemeColorKey, string> = {

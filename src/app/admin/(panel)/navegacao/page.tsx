@@ -5,6 +5,7 @@ import { resetNavigationAction, saveNavigationAction } from "@/app/admin/actions
 import { CollectionMenuCard } from "@/components/admin/CollectionMenuCard";
 import { CollectionHighlightsCard } from "@/components/admin/CollectionHighlightsCard";
 import { CollectionNotesCard } from "@/components/admin/CollectionNotesCard";
+import { ProductsMenuCard } from "@/components/admin/ProductsMenuCard";
 import { Flash } from "@/components/admin/Flash";
 import { HeaderActionsCard } from "@/components/admin/HeaderActionsCard";
 import { RegionCopyPanel } from "@/components/admin/RegionCopyPanel";
@@ -51,6 +52,8 @@ export default async function NavigationPage({ searchParams }: { searchParams: P
       <HeaderActionsCard scope={scope} navigation={ws.doc.navigation} rev={ws.record?.rev ?? null} readOnly={!canEdit(actor, scope)} />
 
       {synced ? <CollectionMenuCard region={scope} doc={ws.doc} rev={ws.record?.rev ?? null} /> : <p className="a-flash err">As coleções desta loja ainda não foram sincronizadas: sem elas não há menu de coleções. Sincronize em <Link href="/admin/sincronizacao" className="a-link">Sincronização</Link>.</p>}
+
+      {synced && <ProductsMenuCard region={scope} doc={ws.doc} rev={ws.record?.rev ?? null} readOnly={!canEdit(actor, scope)} />}
 
       {synced && <CollectionHighlightsCard region={scope} doc={ws.doc} rev={ws.record?.rev ?? null} readOnly={!canEdit(actor, scope)} colors={colors} />}
 

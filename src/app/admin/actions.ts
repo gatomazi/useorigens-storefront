@@ -23,6 +23,7 @@ import { INK_STORES, tokenFor } from "@/lib/ink/config";
 import { ALL_SCOPES } from "@/lib/admin/auth/authorize";
 import { canEdit, type Actor } from "@/lib/admin/store/ports";
 import { collectionPageSlug, stateCategoryCollections, stateSubcategoriesInUse, stateSubcategoryChoice } from "@/lib/catalog/collection-source";
+import { isNavigationOnly, productsMenuOverview } from "@/lib/catalog/mega-menu";
 import { getCatalog } from "@/lib/catalog/repository";
 import { STATE_PAGE_SECTIONS, STATE_PAGE_SECTION_LABELS, type StatePageSection } from "@/lib/site-config/state-page-schema";
 import { FOLLOW_PARTS, FOLLOW_PART_LABELS, FOLLOW_SOURCE, type FollowPart } from "@/lib/site-config/follow-schema";
@@ -358,6 +359,27 @@ export async function setCollectionMenuPositionAction(fd: FormData) {
   if (!outcome.ok) back(to, { err: outcome.errors });
   const where = position === "top" ? "vai para o topo do menu" : position === "more" ? "fica em Categorias" : "sai do menu";
   back(`${to}#menu-colecoes`, { ok: `“${record.name}” ${where} depois que você publicar.` });
+}
+
+/** Menu "Produtos": where a collection sits in the big menu (inside a category, the strip under it, out of it, or back to automatic). */
+export async function setProductsMenuPlaceAction(fd: FormData) {
+  const { actor, scope } = await editScope(fd);
+  const ref = parseCollectionRef(text(fd, "ref"));
+  const to = MENU_SCREEN;
+  if (!ref || ref.store !== storeOf(scope)) back(to, { err: [`Esta coleção pertence a outra loja da INK: a região ${scopeName(scope)} só usa coleções da própria loja.`] });
+  const record = findCollection(ref!.store, ref!.collectionId);
+  if (!record) back(to, { err: ["Coleção não encontrada no snapshot sincronizado."] });
+  if (isNavigationOnly(record!)) back(to, { err: ["As coleções ZZ só existem para navegar na INK: nunca entram no menu Produtos."] });
+  const overview = productsMenuOverview(scope, (await loadWorkspace(scope)).doc);
+  if (!overview?.rows.some((r) => r.ref.collectionId === ref!.collectionId)) back(to, { err: ["Esta coleção não pode ser colocada no menu Produtos (é uma categoria, um estado ou não tem página no site)."] });
+  const raw = text(fd, "place");
+  const place = raw === "auto" || raw === "strip" || raw === "none" ? raw : Number(raw);
+  if (typeof place === "number" && !overview!.parents.some((p) => p.id === place)) back(to, { err: ["Escolha uma das categorias do menu."] });
+  const outcome = await applyAndSave(scope, { type: "set-products-menu-place", ...ref!, place }, revNumber(fd), actor);
+  revalidatePath("/admin", "layout");
+  if (!outcome.ok) back(to, { err: outcome.errors });
+  const where = place === "auto" ? "volta ao automático" : place === "strip" ? "vai para a faixa de baixo" : place === "none" ? "sai do menu" : `fica dentro de “${overview!.parents.find((p) => p.id === place)!.name}”`;
+  back(`${to}#menu-produtos`, { ok: `“${record!.name}” ${where} no menu Produtos depois que você publicar.` });
 }
 
 /** Menu: one step left or right on the bar. */

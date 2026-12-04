@@ -5,10 +5,11 @@ import { SITE_URL } from "../site";
 import { collectionUrl } from "./sources";
 import { readPublished } from "./published";
 import { effectiveNavbarGroups } from "./navbar-groups";
-import { regionChrome } from "./chrome";
+import { regionChrome, regionMegaMenu } from "./chrome";
+import type { MegaMenuData } from "../catalog/mega-menu";
 import { homeBundle, siteConfigHomeEnabled } from "./flag";
 import { hasStatesSection } from "./nav";
-import { DEFAULT_CATEGORIES_BLOCK_LABEL, headerBarItems, JOURNEY_HASH, regionPath, type NavBlockData, type NavItemData } from "./navigation";
+import { coveredByProducts, DEFAULT_CATEGORIES_BLOCK_LABEL, headerBarItems, JOURNEY_HASH, regionPath, type NavBlockData, type NavItemData } from "./navigation";
 import { MAX_NAVBAR_GROUP, type CollectionRef, type MenuHighlightColors, type ScopeDoc } from "./schema";
 import { REGIONS, STATE_NAMES, type RegionSlug } from "../geo/regions";
 import { storeForRegion } from "../catalog/commerce-mode";
@@ -50,7 +51,46 @@ export type NavbarSite = {
    * in the input). A single kind is not a dropdown: it is a plain link, in `bar` and in "Comprar", and this field is absent.
    */
   articles?: { label: string; items: NavbarSiteLink[] };
+  /**
+   * The big "Produtos" menu (catalog/mega-menu.ts) as the Worker draws it on the phone: categories with what is inside them, the occasions strip and the
+   * rows of the old "Comprar" block that Produtos does not cover. ADDED beside the rest: a Worker that does not know `mega` ignores it and keeps the
+   * blocks, "Categorias" and "Estados" it always drew; one that does draws Produtos instead of them.
+   */
+  mega?: NavbarMega;
 };
+
+/** A picture of the phone's "Em destaque" row: where it leads (a product on INK or a page of the site) and the small image from the site's optimizer. */
+export type NavbarMegaThumb = { name: string; url: string; image: string };
+export type NavbarMegaPlace = { uf: string; label: string; url: string; detail?: string; cities: NavbarSiteLink[] };
+/** `kind` "places": the states with some cities (`places`); "collection": what is inside the category (`subcategories`). `url` null: a group with no page of its own. */
+export type NavbarMegaCategory = { id: string; kind: "places" | "collection"; label: string; url: string | null; detail?: string; subcategories: NavbarSiteLink[]; places: NavbarMegaPlace[]; thumbs: NavbarMegaThumb[] };
+export type NavbarMega = { label: string; categories: NavbarMegaCategory[]; strip: NavbarSiteLink[]; extra: NavbarSiteLink[] };
+
+/** Pictures per category sent to the Worker: a phone row to swipe needs a handful, and the whole payload is read on every page of the INK. */
+const MEGA_THUMBS = 8;
+/** The small image of a product, from the site's own image optimizer (INK's photos are 800 px wide): 256 px is a 112 px picture on a 2x screen. */
+const thumbImage = (imageUrl: string, origin: string): string => `${origin}/_next/image?url=${encodeURIComponent(imageUrl)}&w=256&q=70`;
+
+/** The "Produtos" menu as the Worker reads it: every address absolute (a path of the site gets the site's origin), nothing the page needs only for tracking. Pure. */
+export function megaForWorker(menu: MegaMenuData, extra: readonly NavItemData[], origin: string = siteOrigin()): NavbarMega {
+  const address = (href: string) => (href.startsWith("/") ? `${origin}${href}` : href);
+  const link = (l: { label: string; href: string; detail?: string }): NavbarSiteLink => ({ label: l.label, url: address(l.href), ...(l.detail ? { detail: l.detail } : {}) });
+  return {
+    label: menu.label,
+    categories: menu.categories.map((c) => ({
+      id: c.id,
+      kind: c.kind,
+      label: c.label,
+      url: c.href ? address(c.href) : null,
+      ...(c.detail ? { detail: c.detail } : {}),
+      subcategories: c.kind === "collection" ? c.subcategories.map(link) : [],
+      places: c.kind === "places" ? c.places.map((p) => ({ uf: p.uf, label: p.label, url: address(p.href), ...(p.detail ? { detail: p.detail } : {}), cities: p.cities.map(link) })) : [],
+      thumbs: c.thumbs.slice(0, MEGA_THUMBS).map((t) => ({ name: t.name.slice(0, 80), url: address(t.href), image: thumbImage(t.imageUrl, origin) })),
+    })),
+    strip: menu.strip.map(link),
+    extra: extra.map(siteLink),
+  };
+}
 
 const sameHref = (items: NavItemData[]): NavItemData[] => items.filter((item, i) => items.findIndex((o) => o.href === item.href) === i);
 
@@ -93,6 +133,8 @@ function siteNavbar(region: RegionSlug): NavbarSite {
   const dropdown = navigation.articles.length > 1;
   // The document the site header reads for "Ver estados" (SiteChrome's headerDoc): none while the config-driven home is off.
   const doc = siteConfigHomeEnabled() ? homeBundle().docs[region] : undefined;
+  // The same big menu the site draws (only while the owner shows "Categorias" and there is something to draw).
+  const mega = navigation.categories.length > 0 ? regionMegaMenu(region, navigation.states) : null;
   return {
     journey: { label: "Sua cidade", menuLabel: "Encontre aqui a sua cidade", url: siteAddress(`${regionPath(region)}${JOURNEY_HASH}`) },
     states: navigation.states.map(siteLink),
@@ -102,6 +144,9 @@ function siteNavbar(region: RegionSlug): NavbarSite {
     bar: (dropdown ? headerBarItems(navigation) : sameHref([...headerBarItems(navigation), ...navigation.articles])).map(siteLink),
     blocks: workerBlocks(navigation.blocks, dropdown).map((b) => ({ kind: b.kind, label: b.label, items: b.items.map(siteLink) })),
     ...(dropdown ? { articles: { label: navigation.articlesLabel, items: navigation.articles.map(siteLink) } } : {}),
+    // The rows the phone's "Produtos" adds: the pages the big menu does not cover (the "Comprar" block goes) and, with a single kind of article, its plain link (two or
+    // more are the "Artigos" block, which stays).
+    ...(mega ? { mega: megaForWorker(mega, sameHref([...navigation.primary.filter((item) => !coveredByProducts(item.href)), ...(dropdown ? [] : navigation.articles)])) } : {}),
   };
 }
 

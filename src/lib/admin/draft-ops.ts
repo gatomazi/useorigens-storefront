@@ -25,7 +25,7 @@ import type { MundoModo } from "../site-config/mundo-schema";
 import type { InkThemeConfig } from "../site-config/ink-theme-schema";
 import { withStatePageSection, type StatePageSection } from "../site-config/state-page-schema";
 import { withFollowPart, type FollowPart } from "../site-config/follow-schema";
-import { isUmaPencaSource, opensPage, validateCustomizer, validatePage, validateScopeDoc, validateSection, homeThemeOf, MENU_HIGHLIGHT_KEYS, type Appearance, type CollectionHighlight, type CollectionNote, type CollectionRef, type HomeThemeName, type StateSubcategories, type Customizer, type CustomizerSource, type Destination, type Page, type PageBackdrop, type PageKind, type PageSeo, type ProductDisplay, type Section, type ScopeDoc, type Source, type TrackingConfig, type RegionalSection } from "../site-config/schema";
+import { isUmaPencaSource, opensPage, validateCustomizer, validatePage, validateScopeDoc, validateSection, homeThemeOf, MENU_HIGHLIGHT_KEYS, type Appearance, type CollectionHighlight, type CollectionNote, type CollectionRef, type HomeThemeName, type ProductsMenuPlace, type StateSubcategories, type Customizer, type CustomizerSource, type Destination, type Page, type PageBackdrop, type PageKind, type PageSeo, type ProductDisplay, type Section, type ScopeDoc, type Source, type TrackingConfig, type RegionalSection } from "../site-config/schema";
 import { HOME_THEME_LABEL, hasHomeTheme, isSeasonalTheme, newEditorialTheme, seasonalTheme, swapHomeTheme, type EditorialCollections } from "../site-config/home-themes";
 import type { RegionSlug } from "../geo/regions";
 import type { ProductSort } from "../catalog/product-sort";
@@ -99,6 +99,8 @@ export type DraftOp =
   | ({ type: "set-state-subcategory"; on: boolean; isPublic: boolean; base: StateSubcategories } & CollectionRef)
   /** Back to automatic: every public collection that is neither a state's nor a category (a hand-picked list is dropped too). */
   | { type: "reset-state-subcategories" }
+  /** "Produtos" menu: where a collection sits (`"auto"` = no entry: placed by the products it shares with the categories). */
+  | ({ type: "set-products-menu-place"; place: ProductsMenuPlace["place"] | "auto" } & CollectionRef)
   /**
    * The state page's SUBCATEGORIES chosen by hand (`collections.stateSubcategoryList`). `start-…` writes the list as `base` (what shows today, computed
    * by the caller), so switching to manual changes nothing on the site; `set-…`/`move-…` put one in or take it out, or move it one step, starting from
@@ -219,6 +221,7 @@ export function applyOp(doc: ScopeDoc, op: DraftOp, ctx: OpContext): OpResult {
   if (op.type === "set-collection-menu-position" || op.type === "move-collection-menu" || op.type === "adopt-collection-menu") return editMenu(doc, op);
   if (op.type === "set-state-category" || op.type === "move-state-category" || op.type === "reset-state-categories") return editStateCategories(doc, op);
   if (op.type === "set-state-subcategory" || op.type === "reset-state-subcategories") return editStateSubcategories(doc, op);
+  if (op.type === "set-products-menu-place") return editProductsMenu(doc, op);
   if (op.type === "start-manual-subcategories" || op.type === "set-manual-subcategory" || op.type === "move-manual-subcategory") return editManualSubcategories(doc, op);
   if (op.type === "set-state-row-display") return editStateRowDisplay(doc, op);
   if (op.type === "set-home-theme" || op.type === "create-home-theme") {
@@ -642,6 +645,19 @@ function editStateCategories(doc: ScopeDoc, op: StateCategoriesOp): OpResult {
   const edited: ScopeDoc = { ...doc, collections: { ...collections } };
   if (next) edited.collections!.stateCategories = next;
   else delete edited.collections!.stateCategories;
+  const check = validateScopeDoc(edited);
+  return check.ok ? { ok: true, doc: edited } : { ok: false, errors: check.errors };
+}
+
+/** Edits the "Produtos" menu's placement of one collection. Only departures from the automatic placement are kept; an empty list is removed. */
+function editProductsMenu(doc: ScopeDoc, op: Extract<DraftOp, { type: "set-products-menu-place" }>): OpResult {
+  if (doc.scope === "global") return fail("global has no collections");
+  const collections = doc.collections ?? { enabled: [] };
+  const list = (collections.productsMenu ?? []).filter((p) => !(p.store === op.store && p.collectionId === op.collectionId)).map((p) => ({ store: p.store, collectionId: p.collectionId, place: p.place }));
+  if (op.place !== "auto") list.push({ store: op.store, collectionId: op.collectionId, place: op.place });
+  const edited: ScopeDoc = { ...doc, collections: { ...collections } };
+  if (list.length > 0) edited.collections!.productsMenu = list;
+  else delete edited.collections!.productsMenu;
   const check = validateScopeDoc(edited);
   return check.ok ? { ok: true, doc: edited } : { ok: false, errors: check.errors };
 }

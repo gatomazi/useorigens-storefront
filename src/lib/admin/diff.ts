@@ -11,7 +11,7 @@ import type { TopBarMessage } from "../site-config/top-bar-schema";
 import { kitTexts } from "../site-config/post-add-kit-schema";
 import { OFFER_DELAY_DEFAULT_S, type OfferPopupConfig } from "../site-config/offer-popup-schema";
 import { assistantLabel, assistantTopics, type AssistantAnswer } from "../site-config/assistant-schema";
-import { HOME_THEMES, homeThemeOf, type CollectionHighlight, type HomeThemeName, type CollectionRef, type ScopeDoc, type Section } from "../site-config/schema";
+import { HOME_THEMES, homeThemeOf, type CollectionHighlight, type HomeThemeName, type CollectionRef, type ProductsMenuPlace, type ScopeDoc, type Section } from "../site-config/schema";
 import { HOME_THEME_LABEL, swapHomeTheme } from "../site-config/home-themes";
 import { CARD_BUY_STYLE_NAME } from "../site-config/cards-schema";
 
@@ -76,10 +76,29 @@ export function diffDocs(published: ScopeDoc, draft: ScopeDoc, nameOf: Collectio
     if (edited.length > 0) changes.push({ kind: "edited", sectionId: s.id, text: `"${label(s)}": ${edited.join(", ")}` });
   }
   // The collection menu is part of the document but not of any section: without this, changing only the menu would read "nothing to publish".
-  changes.push(...menuChanges(published, draft, nameOf, isPublic), ...arrangementChanges(published, draft, nameOf), ...stateRowsChanges(published, draft, nameOf));
+  changes.push(...menuChanges(published, draft, nameOf, isPublic), ...arrangementChanges(published, draft, nameOf), ...stateRowsChanges(published, draft, nameOf), ...productsMenuChanges(published, draft, nameOf));
   // Same reason for the menu and the palette: they belong to the document, not to a section.
   changes.push(...navigationChanges(published, draft), ...themeChanges(sameTheme, draft), ...promotionChanges(published, draft), ...topBarChanges(published, draft), ...assistantChanges(published, draft), ...cardsChanges(published, draft), ...carouselEndChanges(published, draft), ...searchChanges(published, draft), ...mundoChanges(published, draft), ...podioChanges(published, draft), ...statePageChanges(published, draft), ...inkThemeChanges(published, draft), ...postAddKitChanges(published, draft), ...offerPopupChanges(published, draft), ...followChanges(published, draft), ...regionalChanges(published, draft, sulSection));
   return changes;
+}
+
+/** The "Produtos" menu's placement of a collection changed: inside a category, in the strip, out of the menu, or back to automatic. Pure. */
+function productsMenuChanges(published: ScopeDoc, draft: ScopeDoc, nameOf: CollectionNamer): Change[] {
+  const key = (r: CollectionRef) => `${r.store}:${r.collectionId}`;
+  const was = new Map((published.collections?.productsMenu ?? []).map((p) => [key(p), p]));
+  const now = new Map((draft.collections?.productsMenu ?? []).map((p) => [key(p), p]));
+  const name = (r: CollectionRef) => nameOf(r) ?? `#${r.collectionId}`;
+  const where = (place: ProductsMenuPlace["place"] | undefined, store: CollectionRef["store"]) =>
+    place === undefined ? "volta ao automático" : place === "strip" ? "vai para a faixa de baixo" : place === "none" ? "sai do menu" : `fica dentro de “${name({ store, collectionId: place })}”`;
+  const out: Change[] = [];
+  for (const k of new Set([...was.keys(), ...now.keys()])) {
+    const before = was.get(k);
+    const after = now.get(k);
+    if (before?.place === after?.place) continue;
+    const ref = (after ?? before)!;
+    out.push({ kind: "edited", sectionId: "products-menu", text: `Menu Produtos: “${name(ref)}” ${where(after?.place, ref.store)}` });
+  }
+  return out;
 }
 
 /** The state page's hierarchy changed: its categories (the owner's list, in order, or back to the menu bar), its subcategories (taken out, brought in, a

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A short screen (a laptop, ~860 px of page or less): the desktop menus trade height for width. A 1080p monitor shows the roomy version. */
+@custom-variant short (@media (max-height: 860px));
+
 /*
  * Use Origens design tokens.
  *
@@ -1146,3 +1149,19 @@ dialog::backdrop {
     mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
   }
 }
+
+/* Menu "Produtos" (desktop header): the strip of pictures under the open menu turns slowly; it stops under the pointer or the focus, and for people who asked
+   for less motion it is a still row to scroll (the repeated half is hidden). */
+@keyframes mega-thumbs-turn { to { transform: translateX(-50%); } }
+.mega-thumbs-track { animation: mega-thumbs-turn var(--mega-turn, 50s) linear infinite; }
+.mega-thumbs:hover .mega-thumbs-track, .mega-thumbs:focus-within .mega-thumbs-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .mega-thumbs { overflow-x: auto; }
+  .mega-thumbs-track { animation: none; }
+  .mega-thumbs-track > ul[aria-hidden="true"], .mega-thumbs-copy { display: none; }
+}
+
+/* "Produtos" on the phone: a category's own screen slides in from the right; no movement for people who asked for less. */
+@keyframes mega-slide-in { from { opacity: 0; transform: translateX(1rem); } }
+.mega-slide { animation: mega-slide-in 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .mega-slide { animation: none; } }
