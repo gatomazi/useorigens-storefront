@@ -77,6 +77,25 @@ function Swatches({ id, field, value, onChange, error }: { id: string; field: Ar
   );
 }
 
+/** The words of a text pick-one field ("DE", "DA", "DO"): one button-like choice each, the picked one filled in. */
+function ChoicePills({ id, field, value, onChange, error }: { id: string; field: ArtworkField; value: string; onChange: (value: string) => void; error?: string }) {
+  const current = (value || field.example).toUpperCase();
+  return (
+    <div className={styles.swatchRow}>
+      <span className="t-label" id={`${id}-legend`}>{field.label}</span>
+      <div className={styles.pills} role="radiogroup" aria-labelledby={`${id}-legend`} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-help` : undefined}>
+        {field.options?.map((option) => (
+          <label key={option.value} className={styles.pill}>
+            <input type="radio" name={id} value={option.value} checked={option.value === current} onChange={() => onChange(option.value)} className={styles.pillInput} />
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </div>
+      {error && <span id={`${id}-help`} className={styles.error} role="alert">{error}</span>}
+    </div>
+  );
+}
+
 export function ArtworkFields({ base, values, onChange, errors, uid, legend, compact = false, children }: { base: PrintProject; values: Record<string, string>; onChange: (values: Record<string, string>) => void; errors: Record<string, string>; uid: string; legend?: ReactNode; compact?: boolean; children?: ReactNode }) {
   const allFields = artworkFields(base);
   // The lines of a stacked text: the first always, the optional ones as far as the customer has opened them (or filled them).
@@ -122,10 +141,12 @@ export function ArtworkFields({ base, values, onChange, errors, uid, legend, com
           const first = field.id === lines[0].id;
           return (
             <div key={field.id} className={`${styles.textGroup} ${styles.lineGroup}`}>
+              {/* A word of the text ("LÁ DE …") comes before the text it opens. */}
+              {pick?.pick === "text" && <ChoicePills id={`${id}-artigo`} field={pick} value={values[pick.id] ?? ""} onChange={(next) => onChange({ ...values, [pick.id]: next })} error={errors[`artwork.${pick.id}`]} />}
               <div className="flex items-center"><label className="t-label" htmlFor={id}>{field.label}{field.optional && <span className="text-ink-mute"> (opcional)</span>}</label>{first && tipFor(field)}</div>
               <input id={id} value={value} onChange={(e) => set(e.target.value)} maxLength={field.maxLength} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder={field.example ? `Ex.: ${field.example}` : undefined} className={styles.textarea} aria-invalid={Boolean(error)} aria-describedby={`${id}-help`} />
               {help}
-              {pick && <Swatches id={`${id}-cor`} field={pick} value={values[pick.id] ?? ""} onChange={(next) => onChange({ ...values, [pick.id]: next })} error={errors[`artwork.${pick.id}`]} />}
+              {pick?.pick === "color" && <Swatches id={`${id}-cor`} field={pick} value={values[pick.id] ?? ""} onChange={(next) => onChange({ ...values, [pick.id]: next })} error={errors[`artwork.${pick.id}`]} />}
             </div>
           );
         }

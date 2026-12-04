@@ -61,8 +61,9 @@ function applyCase(value: string, textCase: TextSlot["textCase"]) {
   return value.toLocaleLowerCase("pt-BR").replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+/g, (word, at: number) => at > 0 && PARTICLES.has(word) ? word : word[0].toLocaleUpperCase("pt-BR") + word.slice(1));
 }
 
-// A line of a stacked text: letters, digits and the marks a line takes. Every glyph is checked against the font when the base is prepared.
-const LINE = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9 '’.,!?&-]*$/;
+// A line of a stacked text: letters, digits and the marks a line takes. The Latin-1 letters stop at þ: "ÿ" is no Portuguese letter and one of the fonts
+// has no "Ÿ" to draw it with.
+const LINE = /^[A-Za-zÀ-ÖØ-öø-þ0-9][A-Za-zÀ-ÖØ-öø-þ0-9 '’.,!?&-]*$/;
 
 const PARTICLE_START = /^d[ao]s?\s+/i; // da, das, do, dos: "de", "di" e "du" fazem parte de sobrenomes como De Lucca e Di Napoli
 
@@ -160,10 +161,14 @@ export function fieldsCopy(base: PrintProject) {
       : buying ? "Monte a estampa com os seus dados e compre na hora, na loja Use Origens." : "Monte a estampa com os seus dados. A gente prepara e fala com você pelo WhatsApp ou e-mail.",
   };
 }
+/** What the page says under a preview that is only an illustration (a map layer: the final art is made by the team after the order); null for an art that is the real thing. */
+export const previewNotice = (project: PrintProject): string | null =>
+  project.layers.some((l) => l.visible && l.kind === "image" && l.map) ? "Esta é só uma prévia para você visualizar. A arte final é criada pela nossa equipe depois do pedido." : null;
+
 /** How to fill a field, behind its "i". */
-export function fieldHint(field: Pick<ArtworkField, "input">): string {
-  if (field.input === "line") return "Uma palavra ou uma frase curta por linha. Pode usar letras, números e , . ' - & ! ? A estampa põe em maiúsculas.";
-  if (field.input === "choice") return "Escolha a cor desta linha. A fonte e o tamanho já vêm prontos.";
+export function fieldHint(field: Pick<ArtworkField, "input" | "pick">): string {
+  if (field.input === "line") return "Escreva em poucas palavras. Pode usar letras, números e , . ' - & ! ? A estampa põe em maiúsculas.";
+  if (field.input === "choice") return field.pick === "text" ? "Escolha a palavra que combina com o nome." : "Escolha a cor desta linha. A fonte e o tamanho já vêm prontos.";
   if (field.input === "city") return "Escolha o estado e comece a digitar o nome da cidade. Toque na cidade certa na lista.";
   if (field.input === "plate") return "3 letras e 4 números, como numa placa antiga: por exemplo, as suas iniciais e o ano em que você nasceu.";
   return SURNAME_HINT;

@@ -136,7 +136,7 @@ export function artworkAnswerLines(artwork: RequestArtwork, suffix = ""): Summar
   ];
 }
 /** The texts the art prints, except for stacked lines (they carry a pick-one answer): there each line is already listed by its own field. */
-const printedTexts = (artwork: RequestArtwork) => (artwork.fields?.some((f) => f.for) ? [] : artwork.layers.filter((l) => l.text));
+const printedTexts = (artwork: RequestArtwork) => (artwork.fields?.some((f) => f.for) ? [] : artwork.layers.filter((l) => l.text && l.fontId));
 
 /** The summary of stored values against the frozen snapshot (labels come from the snapshot, never from the current model). */
 export function summaryOf(snapshot: ModelSnapshot, values: Values): SummaryLine[] {

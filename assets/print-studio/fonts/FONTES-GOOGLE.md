@@ -25,3 +25,12 @@ O arquivo do repositório é um **recorte** do original (`arte-lojas/font/handel
 python -m fontTools.subset handelson-six.otf --layout-features=kern --output-file=HandelsonSix-Maiusculas.otf \
   --unicodes=U+0020-0040,U+0041-005A,U+005B-0060,U+00A0-00BF,U+00C0-00DE,U+0178,U+2018-2019
 ```
+
+## Xiangcui Kesong (a letra de "LÁ DE …" da Origem)
+
+`XiangcuiKesong-Maiusculas.ttf` é um **recorte** da Xiangcui Kesong (香萃刻宋, `arte-lojas/font/xiangcui-kesong/kesong-latest.ttf`, 20 MB por causa dos caracteres chineses): só maiúsculas, números e pontuação do Latin-1 (23 KB). Licença SIL Open Font License 1.1 (`OFL-XiangcuiKesong.txt`): uso comercial e na web livres, recorte permitido. Usada na estampa "Seu bairro". Para refazer o recorte:
+
+```
+python -m fontTools.subset kesong-latest.ttf --layout-features=kern --output-file=XiangcuiKesong-Maiusculas.ttf \
+  --unicodes=U+0020-0040,U+0041-005A,U+005B-0060,U+00A0-00BF,U+00C0-00DE,U+0178,U+2018-2019
+```

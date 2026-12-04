@@ -17,6 +17,7 @@ export async function availableStudioFonts(): Promise<PrintFont[]> {
     { id: "font-montserrat-semibold", name: "Montserrat SemiBold", weight: 600, file: "Montserrat-SemiBold.ttf" },
     { id: "font-origens-placa", name: "Origens Placa", weight: 400, file: "OrigensPlaca-Regular.ttf" },
     { id: "font-handelson-six", name: "Handelson Six", weight: 400, file: "HandelsonSix-Maiusculas.otf" },
+    { id: "font-xiangcui-kesong", name: "Xiangcui Kesong", weight: 400, file: "XiangcuiKesong-Maiusculas.ttf" },
   ];
   return Promise.all(fonts.map(async ({ file, ...font }) => ({ ...font, dataUrl: `data:application/octet-stream;base64,${(await readFile(path.join(process.cwd(), "assets", "print-studio", "fonts", file))).toString("base64")}` })));
 }
