@@ -88,20 +88,23 @@ type PanelRow = { region: RegionSlug; id: string; type: string; title: string; c
  * Only stores INK answered for are compared.
  */
 export function panelInkCrossCheck(args: {
+  /** The panel's rows the owner asked about (a `region` narrows them): the coupons checked against INK. */
   panel: readonly PanelRow[];
+  /** Every panel row, whatever the `region`: what counts as "the panel mentions this code". A single store sells every region, so a region filter must not turn the other regions' coupons into strangers. */
+  allPanel: readonly PanelRow[];
   ink: ReadonlyMap<CommerceStoreKey, readonly McpInkPromotion[]>;
   storeOfRegion: (region: RegionSlug) => CommerceStoreKey;
   regionsOfStore: (store: CommerceStoreKey) => readonly RegionSlug[];
   now: number;
 }) {
-  const { panel, ink, now } = args;
+  const { panel, allPanel, ink, now } = args;
   const inkCodes = (store: CommerceStoreKey) => new Set((ink.get(store) ?? []).filter((p) => !p.orderBump).map((p) => codeKey(p.code)));
   const panel_coupons_not_in_ink = panel
     .filter((r) => r.type === "coupon" && r.code && (r.status === "live" || r.status === "scheduled"))
     .filter((r) => ink.has(args.storeOfRegion(r.region)) && !inkCodes(args.storeOfRegion(r.region)).has(codeKey(r.code!)))
     .map((r) => ({ code: r.code!, region: r.region, id: r.id, title: r.title, status: r.status, store: args.storeOfRegion(r.region) }));
   const ink_coupons_not_in_panel = [...ink.entries()].flatMap(([store, list]) => {
-    const known = new Set(panel.filter((r) => r.code && args.regionsOfStore(store).includes(r.region)).map((r) => codeKey(r.code!)));
+    const known = new Set(allPanel.filter((r) => r.code && args.regionsOfStore(store).includes(r.region)).map((r) => codeKey(r.code!)));
     return list
       .filter((p) => !p.orderBump && p.applyAutomatically === false)
       .filter((p) => ["live", "scheduled"].includes(inkPromotionStatus(p, now)))

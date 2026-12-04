@@ -443,11 +443,12 @@ type InkRead = {
   failures: { store: CommerceStoreKey; reason: string }[];
   fetched: Date[];
   unreadable: number;
+  requests: number;
 };
 
 /** INK's own promotions of each store, read now. A store INK cannot answer for (no scope, down) is a failure to report, never a throw: the panel and the orders still answer. */
 async function readInkPromotions(deps: ToolDeps, stores: readonly CommerceStoreKey[]): Promise<InkRead> {
-  const out: InkRead = { read: new Map(), stores: [], failures: [], fetched: [], unreadable: 0 };
+  const out: InkRead = { read: new Map(), stores: [], failures: [], fetched: [], unreadable: 0, requests: 0 };
   const budget = deps.newBudget();
   await Promise.all(
     stores.map(async (store) => {
@@ -463,6 +464,7 @@ async function readInkPromotions(deps: ToolDeps, stores: readonly CommerceStoreK
       }
     }),
   );
+  out.requests = budget.used;
   out.stores.sort((a, b) => a.store.localeCompare(b.store));
   out.failures.sort((a, b) => a.store.localeCompare(b.store));
   return out;
@@ -505,6 +507,7 @@ export async function promotionsTool(deps: ToolDeps, input: PeriodInput & { regi
   const crossCheck = ink && inkComplete
     ? panelInkCrossCheck({
         panel: config.source === "published" ? configured : [],
+        allPanel: config.source === "published" ? configuredRows(config, nowMs) : [],
         ink: ink.read,
         storeOfRegion: (r) => storeOfRegion(deps, r),
         regionsOfStore: (s) => regionsOfStores(deps, [s]),
@@ -563,7 +566,7 @@ export async function promotionsTool(deps: ToolDeps, input: PeriodInput & { regi
         "Promoção sem código (ex.: frete grátis automático) não aparece por código; um desconto da INK sem código entra em without_code.orders_with_promotion_discount.",
         "Para as estampas ou produtos vendidos com um cupom: origens_sales_ranking com promotion_code.",
       ],
-      ink_requests: fetched.requests,
+      ink_requests: fetched.requests + (ink?.requests ?? 0),
     },
   };
 }

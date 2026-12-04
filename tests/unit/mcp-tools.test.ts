@@ -572,3 +572,36 @@ describe("promotions: INK's own configuration", () => {
     expect(bump.orderBump).toMatchObject({ discount: 5, offerCriterion: "collection", offerCollectionIds: [7] });
   });
 });
+
+describe("promotions: INK's configuration through the MCP client and in the single store", () => {
+  const counting: Partial<AllDeps> = {
+    inkPromotions: async (store, budget) => {
+      budget.used++;
+      return { store, promotions: store === "use-sul" ? INK_SUL : [], unreadable: 0, fetchedAt: new Date("2026-10-14T14:58:00Z"), fromCache: false };
+    },
+  };
+
+  test("through the client: the INK block passes the output schema, and ink_requests counts the promotions read too", async () => {
+    const client = await connect(inkDeps(INK_SUL, counting));
+    const result = await client.callTool({ name: "origens_promotions", arguments: { ...PERIOD, region: "sul" } });
+    expect(result.isError).toBeFalsy();
+    const r = structured(result);
+    expect((r.data.ink as InkOut).promotions).toHaveLength(4);
+    expect((r.data.ink as InkOut).cross_check?.panel_coupons_not_in_ink).toEqual([]);
+    expect(r.data.ink_requests).toBe(2);
+    const noPeriod = structured(await client.callTool({ name: "origens_promotions", arguments: {} }));
+    expect((noPeriod.data.ink as InkOut).stores.map((s) => s.store)).toEqual(["use-centro", "use-sul"]);
+  });
+
+  test("single store: a region narrows the coupons checked against INK, but never what counts as 'the panel mentions it'", async () => {
+    const deps = inkDeps(INK_SUL, { stores: servedStores(true), singleStore: true });
+    // Norte has no coupon in the panel; LEVEMAIS is a Sul coupon that INK (one store for every region) also has. It must not look unmentioned.
+    const norte = (await tools.promotionsTool(deps, { region: "norte" })).data.ink as InkOut;
+    expect(norte.cross_check?.ink_coupons_not_in_panel).toEqual([{ code: "BLACK10", store: "use-sul", id: "2", type: "standard", status: "live" }]);
+    expect(norte.cross_check?.panel_coupons_not_in_ink).toEqual([]);
+    // Without INK's LEVEMAIS, the Sul coupon is missing in INK — and shows when the question is about Sul, not about Norte.
+    const noLevemais = inkDeps(INK_SUL.filter((p) => p.id !== "1"), { stores: servedStores(true), singleStore: true });
+    expect(((await tools.promotionsTool(noLevemais, { region: "sul" })).data.ink as InkOut).cross_check?.panel_coupons_not_in_ink).toHaveLength(1);
+    expect(((await tools.promotionsTool(noLevemais, { region: "norte" })).data.ink as InkOut).cross_check?.panel_coupons_not_in_ink).toEqual([]);
+  });
+});
