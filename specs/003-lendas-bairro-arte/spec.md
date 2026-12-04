@@ -51,4 +51,4 @@ Placa e Natal mostram a estampa mudando enquanto o cliente digita (modo Arte), c
 - Só dá para testar a arte final na loja de produção para Natal e Placa (a base não existe no ambiente local); para Lendas e "Seu bairro" eu crio as bases no repositório, então testo local.
 
 ## Fora do escopo
-Compra direta/produto na INK; o cliente mudar fonte, posição ou tamanho; cores fora da paleta; município marcado no mapa (R7); arte final do bairro feita pelo site. As bases de Norte e Centro-Oeste ficam geradas, mas só entram no painel quando o Seu bairro abrir nessas regiões.
+Compra direta/produto na INK; o cliente mudar fonte, posição ou tamanho; cores fora da paleta; município marcado no mapa (R7); arte final do bairro feita pelo site. O Seu bairro e o Lendas valem nas três regiões (Sul, Norte e Centro-Oeste) desde 04/12/2026; o Seu bairro usa uma base por região.
