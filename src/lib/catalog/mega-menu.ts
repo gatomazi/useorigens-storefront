@@ -43,9 +43,9 @@ export const STRIP_SLUGS: readonly string[] = ["novidades", "kids", "natal", "a-
 export const OTHERS_ID = "mais-colecoes";
 export const OTHERS_LABEL = "Mais coleções";
 /** Cities shown under each state of "Seu Lugar" (the region's curated showcase, capitals first; the rest is one click away on the state page). */
-const CITIES_PER_STATE = 6;
-/** Pictures in the turning strip: enough to fill the panel's width twice over, few enough to be light in the HTML of every page. */
-const THUMBS = 14;
+const CITIES_PER_STATE = 5;
+/** Pictures in the turning strip: about one page column of them, few enough to be light in the HTML of every page. */
+const THUMBS = 16;
 /** How many members of a subcategory are tested against the categories: enough to tell where it belongs, never a 50k-product internal list. */
 const OVERLAP_SAMPLE = 2000;
 
