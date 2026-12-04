@@ -18,7 +18,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T4. Validação e resumo da escolha, no navegador e no servidor** (R2, R4, R5, R14)
   - How: `validateArtworkFields` aceita linha opcional vazia, recusa uma linha opcional preenchida depois de uma vazia ("Preencha a linha 5 antes da linha 6"), recusa escolha fora das opções e trata escolha ausente como o `default`; `fieldDisplay`/`fieldsSummary`/`fieldAnswer` mostram o **nome** da opção; o `RequestArtwork.fields` guarda `cor1…cor6` com o valor `#RRGGBB`.
   - Verify: testes: 4, 5 e 6 linhas ok; 3 recusada; 6 sem 5 recusada; cor fora da paleta recusada; `<`/`>` e caractere de controle recusados; o pedido guarda texto e cor por linha; `loadRequestArtwork` recompõe a mesma arte (`customization-artwork-action.test.ts`).
-- [ ] **T5. Fonte Handelson Six no estúdio** (R1)
+- [x] **T5. Fonte Handelson Six no estúdio** (R1)
   - How: copiar `arte-lojas/font/handelson/handelson-six.otf` para `assets/print-studio/fonts/HandelsonSix-Regular.otf`; registrar em `font-server.ts` (`font-handelson-six`, peso 400); anotar a origem e a confirmação de licença do dono no `FONTES-GOOGLE.md` (ou arquivo vizinho).
   - Verify: `print-studio-fonts.test.ts` lista a fonte e o servidor a registra em `GlobalFonts` sem erro; teste de cobertura: todas as letras Latin-1 do `NAME` têm glifo (já conferi: nenhuma falta).
 - [ ] **T6. Base do Lendas e prévia de conferência** (R1, R10)
