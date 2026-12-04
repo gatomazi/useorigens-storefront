@@ -2,12 +2,19 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { megaMenu, MEGA_LABEL, OTHERS_ID } from "@/lib/catalog/mega-menu";
+import { applyOp } from "@/lib/admin/draft-ops";
+import { diffDocs } from "@/lib/admin/diff";
+import { isNavigationOnly, megaMenu, MEGA_LABEL, OTHERS_ID, productsMenuOverview } from "@/lib/catalog/mega-menu";
 import type { CollectionRecord } from "@/lib/catalog/collections";
+import type { StoreProducts } from "@/lib/catalog/repository";
+import type { MerchProduct } from "@/lib/catalog/types";
 import type { NavItemData } from "@/lib/site-config/navigation";
-import type { ScopeDoc } from "@/lib/site-config/schema";
+import { sanitizeBundle } from "@/lib/site-config/sanitize";
+import { buildSeedBundle } from "@/lib/site-config/seed";
+import { validateScopeDoc, type ScopeDoc } from "@/lib/site-config/schema";
 
-// The showcase of cities comes from the catalog; this test is about the menu's hierarchy, not about which cities the region shows.
+const catalog = vi.hoisted(() => ({ broken: false }));
+// The showcase of cities, the city pages and the catalog come from the catalog snapshot; this test is about the menu's hierarchy.
 vi.mock("@/lib/catalog/city-journey", () => ({
   journeyPicks: () => [
     { name: "Porto Alegre", uf: "RS", slug: "porto-alegre" },
@@ -15,9 +22,19 @@ vi.mock("@/lib/catalog/city-journey", () => ({
     { name: "Florianópolis", uf: "SC", slug: "florianopolis" },
   ],
 }));
+vi.mock("@/lib/catalog/resolver", () => ({ resolveCity: (_region: string, _uf: string, slug: string) => ({ families: [{ primary: { imageUrl: `https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/${slug}.jpg` } }] }) }));
+const merch = (id: string): MerchProduct => ({ inkProductId: id, commerceStoreKey: "use-sul", regionSlug: "sul", name: `Produto ${id}`, slug: `p-${id}`, storeProductUrl: `https://www.usesul.com.br/usesul/product/p-${id}`, imageUrl: `https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/${id}.jpg`, price: 99.9, totalSalesCount: 0, syncedAt: "t" });
+const products = (): StoreProducts => ({ merch: new Map(Array.from({ length: 60 }, (_, i) => [String(i + 1), merch(String(i + 1))])), cityDesigns: new Map() });
+vi.mock("@/lib/catalog/repository", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/catalog/repository")>()),
+  getCatalog: () => {
+    if (catalog.broken) throw new Error("catalog not readable");
+    return { productsOfStore: () => products() };
+  },
+}));
 
 const rec = (id: number, name: string, position: number, ids: string[], over: Partial<CollectionRecord> = {}): CollectionRecord => ({
-  id, name, slug: name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, "-"), position, isAvailable: true, reportedProductCount: ids.length, matchedCount: ids.length, merchCount: ids.length, cityDesignCount: 0, memberIds: ids, allMemberIds: ids, ...over,
+  id, name, slug: name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), position, isAvailable: true, reportedProductCount: ids.length, matchedCount: ids.length, merchCount: ids.length, cityDesignCount: 0, memberIds: ids, allMemberIds: ids, ...over,
 });
 const range = (from: number, to: number): string[] => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
 const ref = (collectionId: number) => ({ store: "use-sul" as const, collectionId });
@@ -33,8 +50,13 @@ describe("the desktop's big menu: categories and what is inside them", () => {
   const write = (collections: CollectionRecord[]) => writeFile(filePath, JSON.stringify({ version: 2, stores: { "use-sul": { commerceStoreKey: "use-sul", syncedAt: "t", catalogSyncedAt: "c", totalCount: collections.length, collections } } }));
   const doc = (extra: Record<string, unknown> = {}): ScopeDoc =>
     ({ scope: "sul", collections: { enabled: [], stateCategories: [ref(1), ref(2), ref(3), ref(4)], descriptions: [{ ...ref(2), text: "Estampas dos estados" }], ...extra } }) as unknown as ScopeDoc;
+  const inside = (menu: NonNullable<ReturnType<typeof megaMenu>>, id: string) => {
+    const c = menu.categories.find((x) => x.id === id);
+    return c?.kind === "collection" ? c.subcategories.map((s) => s.label) : null;
+  };
 
   beforeEach(async () => {
+    catalog.broken = false;
     dir = await mkdtemp(path.join(tmpdir(), "mega-menu-"));
     filePath = path.join(dir, "collections-snapshot.json");
     process.env = { ...env, CATALOG_SNAPSHOT_DIR: dir };
@@ -45,10 +67,13 @@ describe("the desktop's big menu: categories and what is inside them", () => {
       rec(4, "Do Nosso Jeito", 4, range(40, 45)),
       rec(10, "Identidade", 10, ["1", "2", "3", "4", "20"]), // 4 with Da Nossa Terra, 1 with Fala Daqui
       rec(11, "Dizeres", 11, ["21", "22", "23", "1"]), // 3 with Fala Daqui, 1 with Da Nossa Terra
-      rec(12, "Pré-treino Raiz", 12, ["900", "901", "902"]), // shares nothing with any category
+      rec(12, "Pré-treino Raiz", 12, ["50", "51", "52"]), // shares nothing with any category
       rec(13, "Natal", 13, ["1", "2", "3"]), // an occasion: the strip, never inside a category
       rec(14, "Kids", 14, ["41", "42", "43"]),
       rec(15, "Novidades", 15, ["1", "20", "40"]),
+      rec(16, "ZZ - SU - ORIG - RS", 16, ["1", "2", "3", "4", "5"]), // INK segmentation, only for navigating
+      rec(17, "Rio Grande do Sul", 17, ["1", "2", "3"]), // a state: "Seu Lugar" panel's
+      rec(18, "Fé de Origem", 18, ["1", "2", "3"], { isAvailable: false }), // internal
     ]);
   });
   afterEach(async () => {
@@ -56,9 +81,10 @@ describe("the desktop's big menu: categories and what is inside them", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  test("given the region's categories, then the menu lists them in the region's order with their description, and the city-made one as the states", () => {
+  test("given the region's categories, then the menu is 'Produtos', lists them in the region's order with their description, and the city-made one as the states", () => {
     const menu = megaMenu("sul", doc(), states, filePath)!;
     expect(menu.label).toBe(MEGA_LABEL);
+    expect(MEGA_LABEL).toBe("Produtos");
     expect(menu.categories.map((c) => [c.id, c.kind, c.detail ?? null])).toEqual([
       ["seu-lugar", "places", null],
       ["da-nossa-terra", "collection", "Estampas dos estados"],
@@ -74,42 +100,180 @@ describe("the desktop's big menu: categories and what is inside them", () => {
     ]);
   });
 
-  test("given a subcategory, then it goes under the category it shares the most products with, and under none it shares nothing with: 'Mais coleções'", () => {
+  test("given a collection the owner did not place, then it goes under the category it shares the most products with, and under none it shares nothing with: 'Mais coleções'", () => {
     const menu = megaMenu("sul", doc(), states, filePath)!;
-    const subs = (id: string) => {
-      const c = menu.categories.find((x) => x.id === id);
-      return c?.kind === "collection" ? c.subcategories.map((s) => s.label) : null;
-    };
-    expect(subs("da-nossa-terra")).toEqual(["Identidade"]);
-    expect(subs("fala-daqui")).toEqual(["Dizeres"]);
-    expect(subs("do-nosso-jeito")).toEqual([]);
-    expect(subs(OTHERS_ID)).toEqual(["Pré-treino Raiz"]); // a new collection is never left out of the menu
-    const others = menu.categories.find((c) => c.id === OTHERS_ID);
-    expect(others?.href).toBeNull(); // it has no page of its own
+    expect(inside(menu, "da-nossa-terra")).toEqual(["Identidade"]);
+    expect(inside(menu, "fala-daqui")).toEqual(["Dizeres"]);
+    expect(inside(menu, "do-nosso-jeito")).toEqual([]);
+    expect(inside(menu, OTHERS_ID)).toEqual(["Pré-treino Raiz"]); // a new collection is never left out of the menu
+    expect(menu.categories.find((c) => c.id === OTHERS_ID)?.href).toBeNull(); // it has no page of its own
   });
 
-  test("given occasions and publics (Natal, Kids, Novidades), then they are the line under the menu, in the sketch's order, and never inside a category", () => {
+  test("given occasions and publics (Natal, Kids, Novidades), then they are the line under the menu in the sketch's order, never inside a category", () => {
     const menu = megaMenu("sul", doc(), states, filePath)!;
     expect(menu.strip.map((l) => l.label)).toEqual(["Novidades", "Kids", "Natal"]);
     expect(menu.strip.every((l) => l.href.startsWith("/sul/colecoes/"))).toBe(true);
-    const inside = menu.categories.flatMap((c) => (c.kind === "collection" ? c.subcategories.map((s) => s.label) : []));
-    expect(inside).not.toContain("Natal");
-    expect(inside).not.toContain("Kids");
+    const all = menu.categories.flatMap((c) => (c.kind === "collection" ? c.subcategories.map((s) => s.label) : []));
+    expect(all).not.toContain("Natal");
+    expect(all).not.toContain("Kids");
+  });
+
+  test("given collections named ZZ (INK segmentations only for navigating), a state's collection and an internal one, then none is ever in the menu, wherever it came from", () => {
+    const everywhere = doc({
+      stateCategories: [ref(1), ref(2), ref(16)], // a ZZ made a category by hand
+      stateSubcategories: { hidden: [], added: [ref(16), ref(18)] }, // and brought in as a subcategory, with an internal one
+      productsMenu: [{ ...ref(16), place: 2 }], // and placed inside a category
+    });
+    const menu = megaMenu("sul", everywhere, states, filePath)!;
+    const names = [...menu.categories.flatMap((c) => [c.label, ...(c.kind === "collection" ? c.subcategories.map((s) => s.label) : [])]), ...menu.strip.map((l) => l.label)];
+    expect(names.filter((n) => /^ZZ|Rio Grande do Sul|Fé de Origem/.test(n))).toEqual([]);
+    expect(isNavigationOnly({ name: "ZZ - NO - TRACO - AC" })).toBe(true);
+    expect(isNavigationOnly({ name: "Zazá" })).toBe(false);
+    const overview = productsMenuOverview("sul", everywhere, filePath)!;
+    expect(overview.rows.map((r) => r.name)).not.toContain("ZZ - SU - ORIG - RS");
+  });
+
+  test("given the owner's decisions, then they win over the automatic placement: inside another category, out of the menu, into the strip", () => {
+    const decided = doc({ productsMenu: [{ ...ref(10), place: 3 }, { ...ref(11), place: "none" }, { ...ref(12), place: "strip" }, { ...ref(14), place: 4 }] });
+    const menu = megaMenu("sul", decided, states, filePath)!;
+    expect(inside(menu, "da-nossa-terra")).toEqual([]); // Identidade was moved away
+    expect(inside(menu, "fala-daqui")).toEqual(["Identidade"]); // ... to Fala Daqui; Dizeres is out of the menu
+    expect(inside(menu, "do-nosso-jeito")).toEqual(["Kids"]); // Kids left the strip for a category
+    expect(menu.categories.some((c) => c.id === OTHERS_ID)).toBe(false); // Pré-treino Raiz is decided too: nothing is left over
+    expect(menu.strip.map((l) => l.label)).toEqual(["Novidades", "Natal", "Pré-treino Raiz"]); // the sketch's own first, then the owner's
+  });
+
+  test("given a decision that points to something that is no longer a category, then it is as if the owner had not decided, and the collection is never dropped", () => {
+    const stale = doc({ productsMenu: [{ ...ref(10), place: 999 }, { ...ref(11), place: 1 }, { ...ref(12), place: 10 }] }); // gone, the city-made category, a collection
+    const menu = megaMenu("sul", stale, states, filePath)!;
+    expect(inside(menu, "da-nossa-terra")).toEqual(["Identidade"]);
+    expect(inside(menu, "fala-daqui")).toEqual(["Dizeres"]);
+    expect(inside(menu, OTHERS_ID)).toEqual(["Pré-treino Raiz"]);
+    const overview = productsMenuOverview("sul", stale, filePath)!;
+    expect(overview.rows.map((r) => [r.name, r.choice, r.where, r.inside])).toEqual([
+      ["Identidade", "auto", "inside", "Da Nossa Terra"],
+      ["Dizeres", "auto", "inside", "Fala Daqui"],
+      ["Pré-treino Raiz", "auto", "others", null],
+      ["Natal", "auto", "strip", null],
+      ["Kids", "auto", "strip", null],
+      ["Novidades", "auto", "strip", null],
+    ]);
+  });
+
+  test("given the panel's overview, then the parents are the categories that can hold collections and each row says what the owner chose", () => {
+    const overview = productsMenuOverview("sul", doc({ productsMenu: [{ ...ref(10), place: 3 }, { ...ref(13), place: "none" }] }), filePath)!;
+    expect(overview.parents).toEqual([{ id: 2, name: "Da Nossa Terra" }, { id: 3, name: "Fala Daqui" }, { id: 4, name: "Do Nosso Jeito" }]); // never "Seu Lugar"
+    expect(overview.rows.find((r) => r.name === "Identidade")).toMatchObject({ choice: 3, where: "inside", inside: "Fala Daqui" });
+    expect(overview.rows.find((r) => r.name === "Natal")).toMatchObject({ choice: "none", where: "none" });
+    expect(overview.rows.find((r) => r.name === "Dizeres")).toMatchObject({ choice: "auto", where: "inside", inside: "Fala Daqui" });
   });
 
   test("given a tie in shared products, then the category that comes first wins", async () => {
-    await write([
-      rec(2, "Da Nossa Terra", 2, ["1", "2", "3"]),
-      rec(3, "Fala Daqui", 3, ["4", "5", "6"]),
-      rec(10, "Empatada", 10, ["1", "4", "7"]),
-    ]);
+    await write([rec(2, "Da Nossa Terra", 2, ["1", "2", "3"]), rec(3, "Fala Daqui", 3, ["4", "5", "6"]), rec(10, "Empatada", 10, ["1", "4", "7"])]);
     const menu = megaMenu("sul", doc({ stateCategories: [ref(2), ref(3)] }), [], filePath)!;
-    const first = menu.categories[0];
-    expect(first.kind === "collection" && first.subcategories.map((s) => s.label)).toEqual(["Empatada"]);
+    expect(inside(menu, "da-nossa-terra")).toEqual(["Empatada"]);
   });
 
   test("given nothing published or no category with a page, then there is no big menu and the header keeps its two dropdowns", () => {
     expect(megaMenu("sul", undefined, states, filePath)).toBeNull();
     expect(megaMenu("sul", doc({ stateCategories: [ref(999)] }), states, filePath)).toBeNull();
+  });
+});
+
+describe("the strip of pictures under the open menu", () => {
+  let dir: string;
+  let filePath: string;
+  const env = process.env;
+  const doc = (extra: Record<string, unknown> = {}) => ({ scope: "sul", collections: { enabled: [], stateCategories: [ref(1), ref(2)], ...extra } }) as unknown as ScopeDoc;
+  beforeEach(async () => {
+    catalog.broken = false;
+    dir = await mkdtemp(path.join(tmpdir(), "mega-menu-thumbs-"));
+    filePath = path.join(dir, "collections-snapshot.json");
+    process.env = { ...env, CATALOG_SNAPSHOT_DIR: dir };
+    const collections = [rec(1, "Seu Lugar", 1, range(1000, 1010), { merchCount: 0, cityDesignCount: 11 }), rec(2, "Da Nossa Terra", 2, range(1, 20))];
+    await writeFile(filePath, JSON.stringify({ version: 2, stores: { "use-sul": { commerceStoreKey: "use-sul", syncedAt: "t", catalogSyncedAt: "c", totalCount: 2, collections } } }));
+  });
+  afterEach(async () => {
+    catalog.broken = false;
+    process.env = env;
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  test("given a category of collections, then its pictures are the first products of its page (the region's arrangement, hidden ones out), few and light", () => {
+    const menu = megaMenu("sul", doc({ arrangements: [{ ...ref(2), hiddenIds: ["1"], productIds: ["5"] }] }), states, filePath)!;
+    const terra = menu.categories.find((c) => c.id === "da-nossa-terra")!;
+    expect(terra.thumbs.length).toBe(14);
+    expect(terra.thumbs[0]).toEqual({ name: "Produto 5", href: "https://www.usesul.com.br/usesul/product/p-5", imageUrl: "https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/5.jpg" });
+    expect(terra.thumbs.map((t) => t.name)).not.toContain("Produto 1");
+  });
+
+  test("given the cities of 'Seu Lugar', then the pictures are one design of each city listed, taking turns between the states", () => {
+    const menu = megaMenu("sul", doc(), states, filePath)!;
+    expect(menu.categories[0].thumbs.map((t) => [t.name, t.href])).toEqual([
+      ["Porto Alegre · RS", "/sul/rs/porto-alegre"],
+      ["Florianópolis · SC", "/sul/sc/florianopolis"],
+      ["Caxias do Sul · RS", "/sul/rs/caxias-do-sul"],
+    ]);
+  });
+
+  test("given a catalog that cannot be read, then the menu still comes, without pictures", () => {
+    catalog.broken = true;
+    const menu = megaMenu("sul", doc(), states, filePath)!;
+    expect(menu.categories.length).toBe(2);
+    expect(menu.categories.every((c) => c.thumbs.length === 0 || c.id === "seu-lugar")).toBe(true);
+    expect(menu.categories.find((c) => c.id === "da-nossa-terra")!.thumbs).toEqual([]);
+  });
+});
+
+describe("the owner's placement in the document", () => {
+  const seed = () => buildSeedBundle({ metaPixelId: null, ga4MeasurementId: null });
+  const sul = (): ScopeDoc => structuredClone(seed().docs.sul);
+  const ctx = { newId: () => "t1" };
+  const place = (d: ScopeDoc, collectionId: number, where: "auto" | "strip" | "none" | number) => applyOp(d, { type: "set-products-menu-place", store: "use-sul", collectionId, place: where }, ctx);
+
+  test("given a placement, then only the departure from automatic is stored, and going back to automatic leaves no trace", () => {
+    const a = place(sul(), 10, 3);
+    if (!a.ok) throw new Error(a.errors.join());
+    const b = place(a.doc, 11, "none");
+    if (!b.ok) throw new Error(b.errors.join());
+    expect(b.doc.collections?.productsMenu).toEqual([{ ...ref(10), place: 3 }, { ...ref(11), place: "none" }]);
+    const moved = place(b.doc, 10, "strip");
+    expect(moved.ok && moved.doc.collections?.productsMenu).toEqual([{ ...ref(11), place: "none" }, { ...ref(10), place: "strip" }]); // one entry per collection
+    const back = place(place(b.doc, 10, "auto").ok ? (place(b.doc, 10, "auto") as { ok: true; doc: ScopeDoc }).doc : b.doc, 11, "auto");
+    expect(back.ok && back.doc.collections?.productsMenu).toBeUndefined();
+    expect(back.ok && validateScopeDoc(back.doc).ok).toBe(true);
+  });
+
+  test("given a place that is not a category id, 'strip' or 'none', or the collection inside itself, then the document refuses it; the global scope has no collections", () => {
+    expect(place(sul(), 10, 0).ok).toBe(false);
+    expect(place(sul(), 10, 10).ok).toBe(false);
+    const bad = sul();
+    bad.collections = { enabled: [], productsMenu: [{ ...ref(10), place: "fora" as unknown as "none" }] };
+    expect(validateScopeDoc(bad).ok).toBe(false);
+    bad.collections = { enabled: [], productsMenu: [{ ...ref(10), place: 2, extra: 1 } as never] };
+    expect(validateScopeDoc(bad).ok).toBe(false);
+    expect(applyOp(structuredClone(seed().docs.global), { type: "set-products-menu-place", store: "use-sul", collectionId: 10, place: 2 }, ctx).ok).toBe(false);
+  });
+
+  test("given a published document with placements, then reading it back keeps them (a field the reader dropped would wipe the owner's menu)", () => {
+    const bundle = seed();
+    const placed = place(bundle.docs.sul, 10, 3);
+    if (!placed.ok) throw new Error(placed.errors.join());
+    const raw = structuredClone(bundle) as unknown as { docs: Record<string, ScopeDoc> };
+    raw.docs.sul = placed.doc;
+    const read = sanitizeBundle(raw, bundle);
+    expect(read.bundle?.docs.sul.collections?.productsMenu).toEqual([{ ...ref(10), place: 3 }]);
+    expect(read.diagnostics.filter((d) => /collections/.test(d))).toEqual([]);
+  });
+
+  test("given a placement, then the publish screen lists it, so an edit of only this field can be published", () => {
+    const a = place(sul(), 10, 3);
+    if (!a.ok) throw new Error(a.errors.join());
+    const names = (r: { collectionId: number }) => ({ 10: "Identidade", 3: "Fala Daqui" })[r.collectionId as 10 | 3] ?? null;
+    expect(diffDocs(sul(), a.doc, names).map((c) => c.text)).toEqual(["Menu Produtos: “Identidade” fica dentro de “Fala Daqui”"]);
+    const b = place(a.doc, 10, "none");
+    if (!b.ok) throw new Error(b.errors.join());
+    expect(diffDocs(a.doc, b.doc, names).map((c) => c.text)).toEqual(["Menu Produtos: “Identidade” sai do menu"]);
+    expect(diffDocs(b.doc, sul(), names).map((c) => c.text)).toEqual(["Menu Produtos: “Identidade” volta ao automático"]);
   });
 });

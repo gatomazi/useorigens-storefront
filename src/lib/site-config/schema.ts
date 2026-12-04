@@ -701,6 +701,12 @@ export type ScopeDoc = {
      * count as categories, the rest as the only subcategories); the next subcategory edit replaces it with `stateSubcategories`. Never written by new code.
      */
     stateRows?: CollectionRef[];
+    /**
+     * Where each collection sits in the header's "Produtos" menu (catalog/mega-menu.ts), decided by the owner. The menu's CATEGORIES are the state page's
+     * (`stateCategories`); every other public collection is inside one of them, in the strip under the menu, or out of it. Only what departs from the
+     * automatic placement is stored (a collection with no entry is placed by the products it shares with the categories). At most one entry per collection.
+     */
+    productsMenu?: ProductsMenuPlace[];
   };
 };
 
@@ -709,6 +715,9 @@ export const MAX_STATE_ROWS = 20;
 /** Grid rows: the categories and subcategories (two lists) plus the states' own collections. */
 export const MAX_STATE_GRIDS = 2 * MAX_STATE_ROWS + 30;
 export type StateSubcategories = { hidden: CollectionRef[]; added: CollectionRef[] };
+/** `place`: the id (same store) of the category it sits inside, `"strip"` = the line under the menu, `"none"` = not in the menu. */
+export type ProductsMenuPlace = CollectionRef & { place: number | "strip" | "none" };
+export const MAX_PRODUCTS_MENU = 300;
 
 /** `variants` (uploads only): the pre-sized WebP widths the storefront uses as a `srcset`, so an uploaded image never goes through the image optimizer. */
 export type MediaAssetInfo = { src: string; width: number; height: number; variants?: { w: number; src: string }[] };
@@ -1414,6 +1423,16 @@ function checkCollections(c: Collector, path: string, v: unknown): void {
     sub.added.forEach((r, i) => { if (isRecord(r) && hidden.has(`${r.store}:${r.collectionId}`)) c.fail(`${path}.stateSubcategories.added[${i}]`, "already in hidden"); });
   }
   if (v.stateSubcategoryList !== undefined) checkRefList(c, `${path}.stateSubcategoryList`, v.stateSubcategoryList, MAX_STATE_ROWS);
+  if (v.productsMenu !== undefined) {
+    checkRefList(c, `${path}.productsMenu`, v.productsMenu, MAX_PRODUCTS_MENU);
+    if (Array.isArray(v.productsMenu)) v.productsMenu.forEach((p, i) => {
+      if (!isRecord(p)) return;
+      const extra = Object.keys(p).filter((k) => k !== "store" && k !== "collectionId" && k !== "place");
+      if (extra.length > 0) c.fail(`${path}.productsMenu[${i}]`, `unknown field ${extra.join(", ")}`);
+      const ok = p.place === "strip" || p.place === "none" || (typeof p.place === "number" && Number.isInteger(p.place) && p.place > 0 && p.place !== p.collectionId);
+      if (!ok) c.fail(`${path}.productsMenu[${i}].place`, 'must be a category id, "strip" or "none"');
+    });
+  }
   if (v.stateGrids !== undefined) checkRefList(c, `${path}.stateGrids`, v.stateGrids, MAX_STATE_GRIDS);
   if (v.stateRows !== undefined) checkRefList(c, `${path}.stateRows`, v.stateRows, MAX_STATE_ROWS);
   if (v.arrangements !== undefined) {

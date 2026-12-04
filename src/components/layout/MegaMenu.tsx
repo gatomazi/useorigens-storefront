@@ -1,9 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { SOURCES } from "@/lib/analytics/sources";
-import type { MegaCategory, MegaLink, MegaMenuData, MegaPlace } from "@/lib/catalog/mega-menu";
+import type { MegaCategory, MegaLink, MegaMenuData, MegaPlace, MegaThumb } from "@/lib/catalog/mega-menu";
 import type { RegionSlug } from "@/lib/geo/regions";
 import { TrackedStateLink } from "../analytics/TrackedStateLink";
 import { CityJourneyTrigger } from "../city-journey/CityJourney";
@@ -51,6 +52,8 @@ export function MegaMenu({ menu, region }: { menu: MegaMenuData; region: RegionS
             })}
           </div>
         </div>
+        {/* Only the active category's pictures are drawn, so opening the menu loads one strip, not five. */}
+        <Thumbs key={active.id} items={active.thumbs} />
         {menu.strip.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-7 gap-y-1 border-t border-line bg-paper px-6 py-1.5">
             {menu.strip.map((link) => (
@@ -186,5 +189,35 @@ function Subcategories({ category }: { category: Extract<MegaCategory, { kind: "
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * The strip of small pictures under the open menu: the active category's products, turning slowly from right to left. It stops under the pointer and
+ * under the keyboard focus, and for people who asked for less motion it is a still row they scroll (the repeated half is hidden). With fewer pictures than
+ * it takes to fill the width twice, it does not turn at all. The row keeps its height when a category has no pictures, so the menu never jumps.
+ */
+function Thumbs({ items }: { items: MegaThumb[] }) {
+  const turns = items.length >= 10;
+  const row = (repeat: boolean) => (
+    <ul className="flex shrink-0 gap-3 pr-3" aria-hidden={repeat ? true : undefined}>
+      {items.map((thumb) => (
+        <li key={thumb.href} className="shrink-0">
+          <Link href={thumb.href} tabIndex={repeat ? -1 : undefined} title={thumb.name} className="block h-20 w-20 overflow-hidden bg-ground outline-offset-2 hover:outline hover:outline-2 hover:outline-ink">
+            <Image src={thumb.imageUrl} alt={repeat ? "" : thumb.name} width={80} height={80} sizes="80px" loading="lazy" className="h-full w-full object-contain text-[0.6875rem] leading-tight" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="mega-thumbs min-h-[7.25rem] overflow-hidden border-t border-line px-6 py-3" data-testid="header-mega-thumbs">
+      {items.length > 0 && (
+        <div className={turns ? "mega-thumbs-track flex w-max" : "flex"}>
+          {row(false)}
+          {turns && row(true)}
+        </div>
+      )}
+    </div>
   );
 }
