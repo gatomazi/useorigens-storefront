@@ -1,5 +1,5 @@
 import { parseCityValue } from "../geo/brazil-cities";
-import { BUILTIN_FONTS, type ImageLayer, type MapSpec, type PrintLayer, type PrintProject, type TextLayer } from "./model";
+import { BUILTIN_FONTS, type ImageLayer, type MapSpec, type PrintLayer, type PrintProject, type TextLayer, type Underline } from "./model";
 import { loadMaps, type MapData } from "./maps";
 import { pdfFontCharacterError } from "./pdf-fonts";
 
@@ -162,6 +162,30 @@ function drawText(context: CanvasRenderingContext2D, text: string, x: number, y:
   context.fillText(text, x, y);
 }
 
+/** The rule of `TextLayer.underline`: from where the line's name starts (after the skipped words) to where it ends plus the extension, with a dot at the right end. */
+function paintUnderline(context: CanvasRenderingContext2D, underline: Underline, line: string, x: number, width: number, baseline: number) {
+  const words = line.trim().split(/\s+/);
+  const skip = underline.skip ?? 0;
+  if (!line.trim() || words.length <= skip) return; // nothing after the skipped words: nothing to underline
+  const start = x + (skip ? context.measureText(`${words.slice(0, skip).join(" ")} `).width : 0);
+  const y = baseline + underline.gap;
+  const end = x + width + underline.extension;
+  context.save();
+  context.strokeStyle = underline.color;
+  context.fillStyle = underline.color;
+  context.lineWidth = underline.width;
+  context.beginPath();
+  context.moveTo(start, y);
+  context.lineTo(end, y);
+  context.stroke();
+  if (underline.circle > 0) {
+    context.beginPath();
+    context.arc(end, y, underline.circle, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+}
+
 /** One line along an upward arch centred on `cx`; `baseline` is the baseline at the apex. Kerning pairs are not applied between letters. */
 function paintArc(context: CanvasRenderingContext2D, line: string, cx: number, baseline: number, radius: number, stroke: number) {
   const spacing = parseFloat(context.letterSpacing) || 0;
@@ -225,7 +249,9 @@ export function paintProject(canvas: HTMLCanvasElement, project: PrintProject, r
       lines.forEach((line, index) => {
         const lineWidth = context.measureText(line).width;
         const offset = layer.align === "center" ? (box.width - lineWidth) / 2 : layer.align === "right" ? box.width - lineWidth : blockShift;
-        drawText(context, line, layer.x + offset, layer.y + ascent + index * fontSize * layer.lineHeight, stroke);
+        const baseline = layer.y + ascent + index * fontSize * layer.lineHeight;
+        drawText(context, line, layer.x + offset, baseline, stroke);
+        if (layer.underline && index === lines.length - 1) paintUnderline(context, layer.underline, line, layer.x + offset, lineWidth, baseline);
       });
     }
   }

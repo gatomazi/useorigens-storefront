@@ -161,9 +161,9 @@ export function fieldsCopy(base: PrintProject) {
       : buying ? "Monte a estampa com os seus dados e compre na hora, na loja Use Origens." : "Monte a estampa com os seus dados. A gente prepara e fala com você pelo WhatsApp ou e-mail.",
   };
 }
-/** What the page says under a preview that is only an illustration (a map layer: the final art is made by the team after the order); null for an art that is the real thing. */
+/** What the page says under a preview that is only an illustration (a map layer or a silent question: the final art is made by the team after the order); null for an art that is the real thing. */
 export const previewNotice = (project: PrintProject): string | null =>
-  project.layers.some((l) => l.visible && l.kind === "image" && l.map) ? "Esta é só uma prévia para você visualizar. A arte final é criada pela nossa equipe depois do pedido." : null;
+  project.layers.some((l) => l.visible && (l.kind === "image" ? l.map : l.slot?.silent)) ? "Esta é só uma prévia para você visualizar. A arte final é criada pela nossa equipe depois do pedido." : null;
 
 /** How to fill a field, behind its "i". */
 export function fieldHint(field: Pick<ArtworkField, "input" | "pick">): string {
@@ -203,6 +203,8 @@ export function fieldEdits(base: PrintProject, values: Record<string, string>): 
   return slotLayers(base).map(({ id, fontId, color, slot, map }) => {
     // A map takes the city as the customer's answer ("Nome/UF"), not the way a print writes it ("UF - NOME").
     if (map) { const city = normalizeValue(values[slot.field] ?? ""); return { id, fontId, color, text: parseCityValue(city) ? city : "" }; }
+    // A silent question (the city of a "Seu bairro" shirt) is answered and kept with the request, and prints nothing.
+    if (slot.silent) return { id, fontId, color, text: "" };
     const value = breakLines(applyCase(slotValue(slot, values[slot.field] ?? ""), slot.textCase), slot.maxLines ?? 1);
     const choice = slot.choice;
     const picked = choice ? pickedOption(choice, values[choice.field]) : undefined;

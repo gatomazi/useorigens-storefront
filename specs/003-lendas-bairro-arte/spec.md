@@ -1,6 +1,6 @@
 # Spec 003: Lendas e "Seu bairro" em modo Arte
 
-Status: **aprovada pelo dono em 03/12/2026** (R7 ajustado no plano) · Date: 2026-12-03 · Pedido do dono: "precisamos manter um padrão, placa da cidade e sobrenome já estão. Agora precisaríamos deixar lendas e bairro também… adicionar a fonte e modificar apenas a escrita no modo Arte conforme a pessoa digita, e permitir trocar as cores no lendas para cada linha. O projeto arte-lojas tem como é feito as escritas, dá pra pegar a fonte de lá e a base das escritas."
+Status: **aprovada pelo dono em 03/12/2026** (R7 ajustado no plano e revisado em 04/12) · Date: 2026-12-03 · Pedido do dono: "precisamos manter um padrão, placa da cidade e sobrenome já estão. Agora precisaríamos deixar lendas e bairro também… adicionar a fonte e modificar apenas a escrita no modo Arte conforme a pessoa digita, e permitir trocar as cores no lendas para cada linha. O projeto arte-lojas tem como é feito as escritas, dá pra pegar a fonte de lá e a base das escritas."
 
 ## O pedido, em duas frases
 Placa e Natal mostram a estampa mudando enquanto o cliente digita (modo Arte), com fonte, posição e cor travadas. Lendas e "Seu bairro" ainda são formulários com uma foto parada; o dono quer os dois no mesmo padrão, e no Lendas quer também escolher a cor de cada linha.
@@ -32,7 +32,7 @@ Placa e Natal mostram a estampa mudando enquanto o cliente digita (modo Arte), c
 
 ### Fase 2: Seu bairro
 - R6: Quando o cliente escolhe a cidade, escolhe "DE", "DA" ou "DO" e digita o bairro, a prévia mostra "LÁ {DE|DA|DO} {BAIRRO}" na fonte Kesong da Origem, na hora. Começa em "DE", que combina com qualquer nome.
-- R7: A prévia mostra o **mapa do estado da cidade escolhida** (RS, SC ou PR) com o **município escolhido pintado**, junto com o texto. Uma base só para os três estados: o mapa acompanha o estado da cidade escolhida (ajuste do plano; três bases obrigariam o cliente a escolher a arte pelo estado). (Custo medido: a malha municipal do IBGE, a mesma fonte que os scripts do `arte-lojas` usam, vem com o código de cada município e pesa 250 KB (RS), 130 KB (SC) e 203 KB (PR) em qualidade mínima. Os SVGs do `arte-lojas` não servem: pesam de 5,7 a 28 MB e a maioria dos caminhos não tem o nome do município. O desenho do mapa nasce de um script no repositório, não da internet em tempo de uso.)
+- R7 (revisado em 04/12 por pedido do dono, antes de publicar o Seu bairro): a prévia mostra **só a escrita**, "LÁ {DE|DA|DO} {BAIRRO}" na fonte da arte, com o **sublinhado do nome** da Origem embaixo (ele cresce com o texto), **sem mapa**. Motivo: com o mapa só de RS, SC e PR, um cliente de outro estado acharia que não dá para fazer a estampa dele. **Uma base por região** (Sul, Norte, Centro-Oeste), cada uma com a cor do sublinhado da região na Origem (bege/oliva, verde/azul, laranja/marrom; a primeira cor na camiseta escura, a segunda na clara). A cidade continua sendo perguntada e guardada no pedido, mas não imprime nada. (A versão anterior, aprovada em 03/12, mostrava o mapa do estado com o município pintado: o código e os dados do mapa ficam no repositório, sem uso, até o dono decidir tirá-los.)
 - R8: Perto da prévia aparece o aviso: "Esta é só uma prévia para você visualizar. A arte final é criada pela nossa equipe depois do pedido." (ASSUMPTION: texto meu, o dono ajusta.)
 - R9: A solicitação do "Seu bairro" guarda cidade, estado e bairro, como hoje. A prévia não é prometida como arte final.
 
@@ -51,4 +51,4 @@ Placa e Natal mostram a estampa mudando enquanto o cliente digita (modo Arte), c
 - Só dá para testar a arte final na loja de produção para Natal e Placa (a base não existe no ambiente local); para Lendas e "Seu bairro" eu crio as bases no repositório, então testo local.
 
 ## Fora do escopo
-Compra direta/produto na INK; o cliente mudar fonte, posição ou tamanho; cores fora da paleta; mapa de outros estados além de RS, SC e PR (a camada de mapa é feita de modo a aceitar outros estados depois, sem refazer); outras regiões além da Sul; arte final do bairro feita pelo site.
+Compra direta/produto na INK; o cliente mudar fonte, posição ou tamanho; cores fora da paleta; mapa na prévia (R7); arte final do bairro feita pelo site. As bases de Norte e Centro-Oeste ficam geradas, mas só entram no painel quando o Seu bairro abrir nessas regiões.

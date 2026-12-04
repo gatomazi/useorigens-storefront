@@ -8,6 +8,12 @@ export const DEFAULT_FONT = "hanken";
 export type PrintFont = { id: string; name: string; dataUrl: string; weight?: number };
 export type ImageAsset = { dataUrl: string; name: string; width: number; height: number };
 type BaseLayer = { id: string; name: string; x: number; y: number; visible: boolean; groupId?: string };
+/**
+ * A rule under the last line of a text, the way the Origem prints its name: `width` thick, `gap` px under the baseline, as wide as the line plus
+ * `extension` px on the right, ending in a dot of `circle` px radius (0: no dot). It follows the text as it changes and has its own colour.
+ * `skip`: the first words of the line the rule starts after ("LÁ DE " is not underlined, the name is).
+ */
+export type Underline = { color: string; width: number; gap: number; extension: number; circle: number; skip?: number };
 export type TextLayer = BaseLayer & {
   kind: "text";
   text: string;
@@ -31,6 +37,7 @@ export type TextLayer = BaseLayer & {
    * is centred in the box by its widest line, so a stack of words sits in the middle of the print whatever its longest word.
    */
   blockCenter?: boolean;
+  underline?: Underline;
   /** Filled by the customer in the storefront; the rest of a base with slots stays locked. */
   slot?: TextSlot;
 };
@@ -44,8 +51,10 @@ export type TextLayer = BaseLayer & {
  * `input`: what the customer gives instead of free letters. "city": picks a municipality (UF, then the city with autocomplete); the answer is
  * "Nome/UF" and prints as "UF - NOME". "plate": 3 letters and 4 digits, printed as "ABC-1234". "line": one line of a stacked text, letters, digits and
  * the few marks a line of a shirt takes ("PAI,", "MATO-GROSSENSE").
+ * `silent`: the answer is asked and kept with the request but nothing is printed from it (the city of a "Seu bairro" shirt: the team draws the
+ * rest of the art after the order, so the preview is only an illustration).
  */
-export type TextSlot = { field: string; label: string; template: string; textCase: "upper" | "title" | "none"; maxLength: number; example: string; maxLines?: number; dropParticle?: boolean; input?: "city" | "plate" | "line"; optional?: boolean; choice?: SlotChoice };
+export type TextSlot = { field: string; label: string; template: string; textCase: "upper" | "title" | "none"; maxLength: number; example: string; maxLines?: number; dropParticle?: boolean; input?: "city" | "plate" | "line"; optional?: boolean; silent?: boolean; choice?: SlotChoice };
 /**
  * A pick-one answer tied to a text slot, asked as its own field next to the slot's text. `target: "color"`: the options are colours (#RRGGBB) and the
  * picked one paints the slot's layer, so a line of a shirt can be orange or blue while font, size and position stay locked. `target: "text"`: the
@@ -132,10 +141,11 @@ function slot(value: unknown): TextSlot {
   if (!["upper", "title", "none"].includes(String(s.textCase))) throw new Error("O projeto contém um campo de personalização inválido.");
   if (s.input !== undefined && s.input !== "city" && s.input !== "plate" && s.input !== "line") throw new Error("O projeto contém um campo de personalização inválido.");
   if (s.optional !== undefined && typeof s.optional !== "boolean") throw new Error("O projeto contém um campo de personalização inválido.");
+  if (s.silent !== undefined && typeof s.silent !== "boolean") throw new Error("O projeto contém um campo de personalização inválido.");
   const picked = s.choice === undefined ? undefined : slotChoice(s.choice, field);
   // A text choice fills a hole of the template: without `{artigo}` the answer would go nowhere.
   if (picked?.target === "text" && !template.includes(`{${picked.field}}`)) throw new Error("O projeto contém uma escolha de personalização inválida.");
-  return { field, label: string(s.label, 60), template, textCase: s.textCase as TextSlot["textCase"], maxLength: number(s.maxLength, 1, 60), example: string(s.example, 60), ...(s.maxLines === undefined ? {} : { maxLines: number(s.maxLines, 1, 3) }), ...(s.dropParticle === undefined ? {} : { dropParticle: s.dropParticle === true }), ...(s.input === undefined ? {} : { input: s.input as TextSlot["input"] }), ...(s.optional === true ? { optional: true } : {}), ...(picked ? { choice: picked } : {}) };
+  return { field, label: string(s.label, 60), template, textCase: s.textCase as TextSlot["textCase"], maxLength: number(s.maxLength, 1, 60), example: string(s.example, 60), ...(s.maxLines === undefined ? {} : { maxLines: number(s.maxLines, 1, 3) }), ...(s.dropParticle === undefined ? {} : { dropParticle: s.dropParticle === true }), ...(s.input === undefined ? {} : { input: s.input as TextSlot["input"] }), ...(s.optional === true ? { optional: true } : {}), ...(s.silent === true ? { silent: true } : {}), ...(picked ? { choice: picked } : {}) };
 }
 /** Colours are kept in lower case, the way `composeArtwork` paints them, so an answer is compared with the options as-is; a text option is capital letters. */
 function slotChoice(value: unknown, textField: string): SlotChoice {
@@ -164,6 +174,10 @@ function mapSpec(value: unknown): MapSpec {
   if (asked.input !== "city" || (answer !== undefined && !/^[^/]{1,60}\/[A-Z]{2}$/.test(answer))) throw new Error("O mapa do projeto precisa de uma pergunta de cidade.");
   return { slot: asked, ...(answer === undefined ? {} : { city: answer }), ink: color(m.ink), highlight: color(m.highlight), stroke: number(m.stroke, 1, 60) };
 }
+function underline(value: unknown): Underline {
+  const u = object(value);
+  return { color: color(u.color), width: number(u.width, 1, 200), gap: number(u.gap, -200, 400), extension: number(u.extension, 0, 1000), circle: number(u.circle, 0, 200), ...(u.skip === undefined ? {} : { skip: number(u.skip, 0, 10) }) };
+}
 function imageAsset(value: unknown): ImageAsset {
   const a = object(value);
   const width = number(a.width, 1, 16000);
@@ -191,7 +205,7 @@ export function parseProject(input: unknown): PrintProject {
     const base = { id: string(l.id, 100), name: string(l.name, 100), x: number(l.x, -10000, 10000), y: number(l.y, -10000, 10000), visible: l.visible, ...(l.groupId === undefined ? {} : { groupId: string(l.groupId, 100) }) };
     if (l.kind === "image") return { ...base, kind: "image", asset: imageAsset(l.asset), width: number(l.width, 1, 10000), ...(l.pushedBy === undefined ? {} : { pushedBy: string(l.pushedBy, 100) }), ...(l.map === undefined ? {} : { map: mapSpec(l.map) }) };
     if (l.kind !== "text" || !fontIds.has(String(l.fontId)) || !["left", "center", "right"].includes(String(l.align))) throw new Error("O projeto contém uma camada ou fonte desconhecida.");
-    return { ...base, kind: "text", text: string(l.text, 3000), fontId: String(l.fontId), fontSize: number(l.fontSize, 8, 2000), weight: number(l.weight, 100, 900), color: color(l.color), letterSpacing: number(l.letterSpacing, -100, 300), lineHeight: number(l.lineHeight, 0.7, 3), align: l.align as TextLayer["align"], ...(l.maxWidth === undefined ? {} : { maxWidth: number(l.maxWidth, 1, 8000) }), ...(l.boxWidth === undefined ? {} : { boxWidth: number(l.boxWidth, 1, 8000) }), ...(l.arc === undefined ? {} : { arc: number(l.arc, 100, 50000) }), ...(l.stroke === undefined ? {} : { stroke: number(l.stroke, 0, 200) }), ...(l.blockCenter === true ? { blockCenter: true } : {}), ...(l.slot === undefined ? {} : { slot: slot(l.slot) }) };
+    return { ...base, kind: "text", text: string(l.text, 3000), fontId: String(l.fontId), fontSize: number(l.fontSize, 8, 2000), weight: number(l.weight, 100, 900), color: color(l.color), letterSpacing: number(l.letterSpacing, -100, 300), lineHeight: number(l.lineHeight, 0.7, 3), align: l.align as TextLayer["align"], ...(l.maxWidth === undefined ? {} : { maxWidth: number(l.maxWidth, 1, 8000) }), ...(l.boxWidth === undefined ? {} : { boxWidth: number(l.boxWidth, 1, 8000) }), ...(l.arc === undefined ? {} : { arc: number(l.arc, 100, 50000) }), ...(l.stroke === undefined ? {} : { stroke: number(l.stroke, 0, 200) }), ...(l.blockCenter === true ? { blockCenter: true } : {}), ...(l.underline === undefined ? {} : { underline: underline(l.underline) }), ...(l.slot === undefined ? {} : { slot: slot(l.slot) }) };
   });
   if (new Set(layers.map((l) => l.id)).size !== layers.length) throw new Error("Existem camadas duplicadas no projeto.");
   // A pick-one field is asked once: it may not reuse a text field's name nor another pick-one's.
@@ -218,5 +232,5 @@ export function projectFileName(name: string): string {
 /** Scale all positions and type together when changing print dimensions. */
 export function resizeProject(project: PrintProject, width: number, height: number): PrintProject {
   const scale = Math.min(width / project.width, height / project.height);
-  return { ...project, width, height, layers: project.layers.map((l) => l.kind === "text" ? { ...l, x: l.x * scale, y: l.y * scale, fontSize: l.fontSize * scale, letterSpacing: l.letterSpacing * scale, ...(l.maxWidth === undefined ? {} : { maxWidth: l.maxWidth * scale }), ...(l.boxWidth === undefined ? {} : { boxWidth: l.boxWidth * scale }), ...(l.arc === undefined ? {} : { arc: l.arc * scale }), ...(l.stroke === undefined ? {} : { stroke: l.stroke * scale }) } : { ...l, x: l.x * scale, y: l.y * scale, width: l.width * scale }) };
+  return { ...project, width, height, layers: project.layers.map((l) => l.kind === "text" ? { ...l, x: l.x * scale, y: l.y * scale, fontSize: l.fontSize * scale, letterSpacing: l.letterSpacing * scale, ...(l.maxWidth === undefined ? {} : { maxWidth: l.maxWidth * scale }), ...(l.boxWidth === undefined ? {} : { boxWidth: l.boxWidth * scale }), ...(l.arc === undefined ? {} : { arc: l.arc * scale }), ...(l.stroke === undefined ? {} : { stroke: l.stroke * scale }), ...(l.underline === undefined ? {} : { underline: { ...l.underline, width: l.underline.width * scale, gap: l.underline.gap * scale, extension: l.underline.extension * scale, circle: l.underline.circle * scale } }) } : { ...l, x: l.x * scale, y: l.y * scale, width: l.width * scale }) };
 }

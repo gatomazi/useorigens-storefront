@@ -58,3 +58,10 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 ## Fora das tarefas (continua com o dono)
 - Publicar o "Preço mostrado" 129,90 nos 4 modelos (pedido separado, não é desta spec).
 - Tags de município nas artes da INK.
+
+## Revisão de 04/12 (R7: só a escrita, sem mapa)
+- [x] **T16. Prévia do Seu bairro só com texto e sublinhado, uma base por região** (R7, R8, R10)
+  - How: `TextLayer.underline` (traço, ponto na ponta, `skip` de palavras: o traço começa no nome, depois de "LÁ DE") desenhado pelo mesmo `paintProject`; `TextSlot.silent` faz a pergunta da cidade valer para o pedido sem imprimir; `scripts/bairro-base.py` gera as 6 bases (3 regiões × escura/clara) com a cor do sublinhado de cada região do `UF_CONFIG` do gerador.
+  - Verify: testes do sublinhado (começo, fim, ponto, sem palavra, redimensionar), do `silent` e do aviso; prévias das 6 bases conferidas contra uma arte da Origem (traço 35 px abaixo da linha de base); ida e volta das bases pelo modelo com diferença zero.
+- [ ] **T15 (refeito). Passos de painel do Seu bairro com as bases novas** (importar `seu-bairro-sul-escura` e `-clara`, trocar a arte no modelo, rascunho, publicar só com OK, pedido de teste).
+
