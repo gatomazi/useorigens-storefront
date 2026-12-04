@@ -76,3 +76,10 @@ button.seeShirt { border-color: var(--region-primary); background: var(--region-
 .swatchName { margin-left: .4rem; color: var(--color-ink-mute, #565656); font-size: .8125rem; }
 .lineActions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .onDark .swatchName { color: rgb(255 255 255 / .78); }
+
+/* A text pick-one ("DE", "DA", "DO"): three plain choices side by side, the picked one filled. */
+.pills { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .35rem .75rem; }
+.pill { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 4rem; min-height: 44px; padding: .4rem 1rem; border: 2px solid var(--color-ink, #171717); background: white; color: var(--color-ink, #171717); font-weight: 700; cursor: pointer; }
+.pillInput { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pill:has(.pillInput:checked) { background: var(--color-ink, #171717); color: white; }
+.pill:has(.pillInput:focus-visible) { outline: 3px solid var(--color-region-primary, #316444); outline-offset: 3px; }

@@ -1,8 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { createCanvas, GlobalFonts, loadImage } from "@napi-rs/canvas";
-import type { PrintProject } from "./model";
-import { paintProject, type RenderResources } from "./renderer";
+import type { ImageLayer, PrintProject } from "./model";
+import { hasMap, paintProject, type RenderResources } from "./renderer";
+import { loadMaps } from "./maps";
 
 /** Fonts already registered in this process, by content. `GlobalFonts` is process-wide, so each font file is registered once and then reused. */
 const registered = new Map<string, string>();
@@ -31,12 +32,12 @@ export async function loadServerResources(project: PrintProject): Promise<Render
     if (layer.kind === "text" && layer.visible && !families.has(layer.fontId)) throw new Error(`O texto “${layer.name}” usa uma fonte do site, que o servidor não desenha.`);
   }
   const images = new Map<string, unknown>();
-  await Promise.all(project.layers.filter((layer) => layer.kind === "image").map(async (layer) => {
+  await Promise.all(project.layers.filter((layer): layer is ImageLayer => layer.kind === "image" && !layer.map).map(async (layer) => {
     const image = await loadImage(dataUrlBytes(layer.asset.dataUrl));
     if (image.width !== layer.asset.width || image.height !== layer.asset.height) throw new Error(`As dimensões de “${layer.asset.name}” não correspondem à imagem.`);
     images.set(layer.id, image);
   }));
-  return { families, images } as unknown as RenderResources;
+  return { families, images, ...(hasMap(project) ? { maps: await loadMaps() } : {}) } as unknown as RenderResources;
 }
 
 /** The art as a PNG, drawn by the same painter as the preview and the studio (`paintProject`); full size unless `width` is given. */

@@ -59,6 +59,7 @@ describe("Lendas: linhas e cor de cada linha", () => {
     expect(errorsOf({ linha1: "ABCDEFGHIJKLMNOPQRS" })).toHaveLength(1); // 19 letras: o limite da linha é 18
     expect(errorsOf({ linha1: "Pai\nMãe" })).toHaveLength(1);
     expect(errorsOf({ linha1: "Pai, Gaúcho 2025!" })).toEqual([]);
+    expect(errorsOf({ linha1: "Jÿ" })).toHaveLength(1); // "ÿ" não é letra do português, e uma das fontes não tem o "Ÿ"
   });
 
   test("o resumo mostra o nome da cor, e a linha vazia some", () => {

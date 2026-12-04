@@ -125,6 +125,24 @@ A segunda linha desenha amostras (4 linhas, 6 linhas, palavra comprida, uma linh
 
 Para publicar em produção: `/admin/estampas` → **Importar modelo** (`lendas.origens.json`) → conferir → **Salvar como modelo**. Depois, em `/admin/personalizacao`, no modelo Lendas, ligar a arte "Lendas" (uma versão, a base salva) e salvar; olhar o rascunho; publicar o modelo.
 
+### Seu bairro: mapa do estado e "LÁ DE / DA / DO"
+
+A estampa do bairro é a composição da Origem (`arte-lojas/gerar_arte_completa.py`: "LÁ DE {NOME}" em Kesong no alto, o mapa do estado abaixo) com o **município do cliente pintado no mapa**. As bases saem de `scripts/bairro-base.py`:
+
+```zsh
+../arte-lojas/.venv/bin/python scripts/bairro-base.py output/bairro-base      # só pillow: gera a base escura e a clara
+NODE_OPTIONS=--conditions=react-server npx tsx scripts/bairro-previa.mts output/bairro-base   # amostras de RS, SC e PR com o mesmo desenho do site
+```
+
+- **Três perguntas**, nesta ordem: a **Cidade** (a própria camada do mapa pergunta; lista do IBGE), o **Artigo** (DE, DA ou DO, antes do bairro: é o que combina com o nome) e o **Bairro** (uma linha, até 30 letras). Sem cidade escolhida, a prévia mostra o exemplo (São Leopoldo, Scharlau).
+- **O mapa** é uma camada de imagem com `map`: o estúdio a trata como uma imagem (a figura só dá a proporção da caixa). Todos os municípios do estado em linha fina e o do cliente em destaque. **Uma base só para RS, SC e PR**: o mapa acompanha o estado da cidade. Uma cidade de outro estado fica sem mapa (a prévia é só uma ilustração).
+- **Os dados do mapa** (`src/lib/print-studio/maps/sul.json`, 194 KB) vêm da malha municipal do IBGE: `npx tsx scripts/build-malha-sul.mts` baixa, projeta, simplifica e confere que os **1.191 municípios** das listas de cidades têm desenho. Carregam sob demanda, só na página que tem a camada de mapa. Para outro estado, acrescente-o à lista `STATES` do script.
+- **O aviso** "Esta é só uma prévia para você visualizar. A arte final é criada pela nossa equipe depois do pedido." aparece logo abaixo da prévia, só em base com mapa. O fio que a Origem liga do nome ao município **não** entra: a equipe faz a arte final.
+- **Fonte**: Xiangcui Kesong (OFL 1.1), recorte só com maiúsculas, números e pontuação (23 KB; o original tem 20 MB). Detalhes e o comando em `FONTES-GOOGLE.md`.
+- **Duas bases**: `seu-bairro-escura` (letra clara, para camiseta escura) e `seu-bairro-clara` (letra preta, para camiseta clara).
+
+Para publicar em produção: `/admin/estampas` → **Importar modelo** nas duas bases → conferir → **Salvar como modelo**. Depois, em `/admin/personalizacao`, no modelo "Seu bairro", ligar a arte "Seu bairro" com **uma versão** (base escura e, em "camiseta clara", a clara) e salvar; **manter os campos Cidade e Bairro do modelo** (a volta ao formulário de hoje se a base não abrir); olhar o rascunho e publicar.
+
 ## Pedido de estampa para bairro (só solicitação)
 
 Enquanto a INK mantém desligada a criação de produto pela API, a estampa de um bairro **não é criada pelo site**: o cliente faz um pedido e a equipe cria a arte e o produto à mão, pelo painel da INK.

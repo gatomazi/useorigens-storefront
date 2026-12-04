@@ -5,7 +5,7 @@ import { artworkAnswerLines, fieldAnswerText, initialValues, lineLabelOf, normal
 import { CONTACT_CONFIRM_TEXT, CONTACT_KEYS, CONTACT_NOTICE, validateContact } from "@/lib/customization/contact";
 import type { Customizer } from "@/lib/site-config/schema";
 import type { StartProductsResult, SubmitResult } from "@/app/[region]/personalizar/actions";
-import { artworkFields, composeArtwork, fieldEdits, fieldsCopy, fieldsSummary, initialArtworkEdits, validateArtworkInput, type ArtworkEdit } from "@/lib/customization/artwork";
+import { artworkFields, composeArtwork, fieldEdits, fieldsCopy, fieldsSummary, initialArtworkEdits, previewNotice, validateArtworkInput, type ArtworkEdit } from "@/lib/customization/artwork";
 import { takePrefill } from "@/lib/customization/live-banner";
 import { choiceLabel, choiceOf, MAX_FAMILY_ARTS, offersChoice, type ArtChoice } from "@/lib/customization/studio-arts";
 import { SHIRT_COLORS, shirtColor, shirtColorsFor } from "@/lib/customization/shirts";
@@ -299,9 +299,14 @@ export function CustomizerForm({
   };
 
   const mid = mockup.variants?.[Math.min(1, (mockup.variants?.length ?? 1) - 1)]?.src ?? mockup.src;
+  // A preview that is only an illustration (the map of a neighbourhood print) says so right under the shirt.
+  const notice = artworkBase ? previewNotice(artworkBase) : null;
   const previewBlock = (compact: boolean) => artworkProject ? (
-    <ArtworkPreview key={`${compact ? "full" : "page"}-${templateId}`} project={artworkProject} onReady={compact ? undefined : setArtworkReady} view={previewView} onViewChange={setPreviewView} shirt={shirt} compact={compact}
-      actions={compact ? undefined : <button type="button" className={styles.viewsEnd} onClick={openFull} aria-haspopup="dialog" aria-label="Tela cheia" title="Tela cheia"><span className="inline-flex items-center justify-center gap-1.5"><ExpandIcon /><span className={styles.viewsLabel}>Tela cheia</span></span></button>} />
+    <>
+      <ArtworkPreview key={`${compact ? "full" : "page"}-${templateId}`} project={artworkProject} onReady={compact ? undefined : setArtworkReady} view={previewView} onViewChange={setPreviewView} shirt={shirt} compact={compact}
+        actions={compact ? undefined : <button type="button" className={styles.viewsEnd} onClick={openFull} aria-haspopup="dialog" aria-label="Tela cheia" title="Tela cheia"><span className="inline-flex items-center justify-center gap-1.5"><ExpandIcon /><span className={styles.viewsLabel}>Tela cheia</span></span></button>} />
+      {notice && <p className="t-small mt-3 border-l-[3px] border-ink bg-white/60 px-3 py-2 text-ink-soft" role="note" data-testid="preview-notice">{notice}</p>}
+    </>
   ) : (
     <div className={`mt-14 flex w-full items-center justify-center bg-[#242424] p-6 text-center text-white ${previewView === "shirt" ? "aspect-[800/820]" : "aspect-[4270/4900]"}`} role="status" aria-live="polite">{baseError || "Carregando a arte…"}</div>
   );
