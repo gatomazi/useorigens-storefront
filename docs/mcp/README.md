@@ -81,7 +81,7 @@ Toda resposta traz `meta` com:
 - `coverage` (`complete` / `partial` / `unavailable`, com o motivo);
 - `unclassified_count` e `next_cursor`.
 
-Os erros saem como resultado da ferramenta com código estável: `INVALID_INPUT`, `NOT_FOUND`, `FORBIDDEN`, `MISSING_SCOPE`, `MISSING_CREDENTIAL`, `RATE_LIMITED`, `UPSTREAM_UNAVAILABLE`, `INCOMPLETE_COVERAGE`, `CATALOG_UNAVAILABLE`, `CONFLICT` (código usado, expirado, de outra conta, ou pedido fora da janela) e `INK_REJECTED` (a INK recusou a escrita).
+Os erros saem como resultado da ferramenta com código estável: `INVALID_INPUT`, `NOT_FOUND`, `FORBIDDEN`, `MISSING_SCOPE`, `MISSING_CREDENTIAL`, `RATE_LIMITED`, `UPSTREAM_UNAVAILABLE`, `INCOMPLETE_COVERAGE`, `CATALOG_UNAVAILABLE`, `CONFLICT` (código usado, expirado, de outra conta, ou pedido fora da janela) e `INK_REJECTED` (a INK recusou e disse o motivo: validação 422, ou um 403 com texto, como o bloqueio da edição de produto pela API; num lote, o primeiro 403 interrompe os demais itens, marcados como não enviados).
 
 ## 3. Contrato das métricas
 

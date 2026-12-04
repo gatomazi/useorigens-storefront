@@ -15,13 +15,15 @@ export type McpErrorCode =
   | "CATALOG_UNAVAILABLE"
   /** A confirmation code that is unknown, expired, already used, of another account — or a state that changed since the preview. */
   | "CONFLICT"
-  /** INK refused a write (its own validation, 422): nothing was changed by that request. */
+  /** INK refused a request and said why (its own validation, 422; or a 403 block with a message, like product edits turned off): nothing was changed by that request. */
   | "INK_REJECTED";
 
 export class McpToolError extends Error {
   constructor(
     readonly code: McpErrorCode,
     message: string,
+    /** The HTTP status INK answered with, when the error is INK's refusal: lets a batch stop on a refusal that every item would repeat (403). */
+    readonly httpStatus?: number,
   ) {
     super(message);
     this.name = "McpToolError";

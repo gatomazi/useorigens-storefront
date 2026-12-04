@@ -445,7 +445,8 @@ export function createUseOrigensMcpServer(grant: McpGrant, deps: writeTools.AllD
         title: "Prévia: alterar produtos",
         description:
           "PRÉVIA (não altera nada) de uma alteração em até 25 produtos de uma loja: preço, preço promocional (definir ou encerrar), publicar/ocultar, nome (um produto), descrição, tags (incluir/remover) e categorias (incluir/remover). " +
-          "Lê a INK agora e devolve o antes → depois e um confirmation_code de 10 minutos. Para aplicar: mostre ao dono e, com o OK dele, origens_confirm_change.",
+          "Lê a INK agora e devolve o antes → depois e um confirmation_code de 10 minutos. Para aplicar: mostre ao dono e, com o OK dele, origens_confirm_change. " +
+          "Aviso: desde 03/11/2026 a INK pode recusar (403, \"criação e edição de produtos pela API temporariamente desativadas\") qualquer edição de produto pela API, mesmo com credencial válida; a prévia não prevê isso. Se a confirmação voltar com essa recusa, nada foi alterado: a mudança só pode ser feita pelo painel da INK.",
         inputSchema: {
           store: STORE,
           product_ids: z.array(PRODUCT_ID).min(1).max(25),
