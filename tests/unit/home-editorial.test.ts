@@ -143,6 +143,20 @@ describe("collection descriptions in the menu", () => {
     expect(cleared.ok && cleared.doc.collections?.descriptions).toBeUndefined();
   });
 
+  test("given the form covers only some collections, then only those change: the description written elsewhere (Produtos card) for another one is kept", () => {
+    const a = { store: "use-sul" as const, collectionId: 152188 };
+    const b = { store: "use-sul" as const, collectionId: 152079 };
+    const c = { store: "use-sul" as const, collectionId: 152078 };
+    const doc = { ...sul(), collections: { enabled: [], descriptions: [{ ...a, text: "velha A" }, { ...b, text: "só no Produtos" }] } };
+    const ctx = { newId: () => "x" };
+    const r = applyOp(doc, { type: "set-collection-descriptions", descriptions: [{ ...c, text: "nova C" }], covered: [a, c] }, ctx);
+    // A was covered and left empty (removed), C is new, B was not in the form (kept).
+    expect(r.ok && r.doc.collections?.descriptions).toEqual([{ ...b, text: "só no Produtos" }, { ...c, text: "nova C" }]);
+    // Without `covered` the list is still replaced whole.
+    const whole = applyOp(doc, { type: "set-collection-descriptions", descriptions: [{ ...c, text: "nova C" }] }, ctx);
+    expect(whole.ok && whole.doc.collections?.descriptions).toEqual([{ ...c, text: "nova C" }]);
+  });
+
   test("given a description too long, on two lines or twice for one collection, when validated, then it is rejected", () => {
     const ref = { store: "use-sul" as const, collectionId: 152188 };
     for (const descriptions of [[{ ...ref, text: "x".repeat(81) }], [{ ...ref, text: "uma\nduas" }], [{ ...ref, text: "a" }, { ...ref, text: "b" }]]) {

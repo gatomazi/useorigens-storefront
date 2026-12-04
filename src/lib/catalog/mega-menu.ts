@@ -8,6 +8,7 @@ import { collectionPagePath } from "../site-config/sources";
 import { journeyPicks } from "./city-journey";
 import type { CollectionRecord } from "./collections";
 import { collectionPageLookup, collectionPageSlug, stateCategoryCollections } from "./collection-source";
+import { productSalesUnits } from "../podio/server";
 import { getStoreCollections } from "./collections-file";
 import { storeForRegion } from "./commerce-mode";
 import { getCatalog } from "./repository";
@@ -30,11 +31,13 @@ import { resolveCity } from "./resolver";
  */
 export type MegaLink = { label: string; href: string; detail?: string };
 export type MegaThumb = { name: string; href: string; imageUrl: string };
+/** A product shown as a small card inside a category: its photo, name and price (`listPrice` only while it is on sale). Leads to its INK page. */
+export type MegaProduct = { id: string; name: string; href: string; imageUrl: string; price: string | null; listPrice?: string };
 export type MegaPlace = { uf: string; label: string; href: string; detail?: string; cities: MegaLink[]; trackState?: { state: string; region: string } };
 export type MegaCategory =
   | { kind: "places"; id: string; label: string; href: string; detail?: string; places: MegaPlace[]; thumbs: MegaThumb[] }
   /** `href` null: the group has no page of its own ("Mais coleções"), it only holds the collections that belong to no category. */
-  | { kind: "collection"; id: string; label: string; href: string | null; detail?: string; subcategories: MegaLink[]; thumbs: MegaThumb[] };
+  | { kind: "collection"; id: string; label: string; href: string | null; detail?: string; subcategories: MegaLink[]; thumbs: MegaThumb[]; best: MegaProduct[]; bestRanked: boolean };
 export type MegaMenuData = { label: string; categories: MegaCategory[]; strip: MegaLink[] };
 
 export const MEGA_LABEL = "Produtos";
@@ -46,6 +49,8 @@ export const OTHERS_LABEL = "Mais coleções";
 const CITIES_PER_STATE = 6;
 /** Pictures in the turning strip: enough to fill the panel's width twice over, few enough to be light in the HTML of every page. */
 const THUMBS = 14;
+/** Small product cards in a category with nothing inside (the compact menu shows the first four of them). */
+const BEST_SHOWN = 6;
 /** How many members of a subcategory are tested against the categories: enough to tell where it belongs, never a 50k-product internal list. */
 const OVERLAP_SAMPLE = 2000;
 
@@ -134,13 +139,13 @@ const stillPoints = (choice: ProductsMenuPlace["place"] | "auto", parents: reado
  * For the panel's "Menu" screen: the menu's parents (the state-page categories that can hold collections) and, for every collection that can be placed, the
  * owner's decision (`auto` when there is none) and where it ends up right now.
  */
-export type ProductsMenuRow = { ref: CollectionRef; name: string; choice: ProductsMenuPlace["place"] | "auto"; where: "inside" | "strip" | "none" | "others"; inside: string | null };
+export type ProductsMenuRow = { ref: CollectionRef; name: string; choice: ProductsMenuPlace["place"] | "auto"; where: "inside" | "strip" | "none" | "others"; inside: string | null; /** The short description shown under its name in the menu (`collections.descriptions`), if any. */ note: string | null };
 export function productsMenuOverview(region: RegionSlug, doc: ScopeDoc, filePath?: string): { parents: { id: number; name: string }[]; rows: ProductsMenuRow[] } | null {
   const plan = planOf(region, doc, filePath);
   if (!plan) return null;
   return {
     parents: plan.parents.map((p) => ({ id: p.id, name: p.name })),
-    rows: plan.candidates.map(({ record, placement, choice }) => ({ ref: { store: plan.store, collectionId: record.id }, name: record.name, choice, where: placement.kind, inside: placement.kind === "inside" ? placement.category.name : null })),
+    rows: plan.candidates.map(({ record, placement, choice }) => ({ ref: { store: plan.store, collectionId: record.id }, name: record.name, choice, where: placement.kind, inside: placement.kind === "inside" ? placement.category.name : null, note: plan.link(record)?.detail ?? null })),
   };
 }
 
@@ -157,6 +162,25 @@ function collectionThumbs(region: RegionSlug, doc: ScopeDoc, store: CommerceStor
     return found.status === "ok" ? found.items.filter((i) => i.imageUrl && i.href).map((i) => ({ name: i.name, href: i.href, imageUrl: i.imageUrl })) : [];
   } catch {
     return [];
+  }
+}
+
+/**
+ * The best sellers of a collection, as small cards with their price, for a category with NO collection inside (its panel would be one lonely block). As the
+ * collection's own page lists them: the region's arrangement first when the owner set one, otherwise by what sold in the last 30 days (the pódio, else INK's
+ * cumulative count). `ranked` says whether sales were known: without them the cards are the collection's first products, and the menu calls them "Em destaque".
+ * Never the whole list; a failure to read leaves the panel as it was.
+ */
+function collectionBest(region: RegionSlug, doc: ScopeDoc, store: CommerceStoreKey, c: CollectionRecord, filePath?: string): { best: MegaProduct[]; ranked: boolean } {
+  try {
+    const sales = productSalesUnits(region);
+    const lookup = collectionPageLookup((s) => getCatalog().productsOfStore(s), (s) => enabledInternalIds(doc, s), filePath, (source) => arrangementOf(doc, source.store, source.collectionId, source), region, sales);
+    const found = lookup({ kind: "ink-category", store, collectionId: c.id, order: "category", limit: BEST_SHOWN, sort: "best-selling" }, 1);
+    if (found.status !== "ok") return { best: [], ranked: false };
+    const best = found.items.filter((i) => i.imageUrl && i.href).map((i): MegaProduct => ({ id: i.id, name: i.name, href: i.href, imageUrl: i.imageUrl, price: i.price, ...(i.listPrice ? { listPrice: i.listPrice } : {}) }));
+    return { best, ranked: sales !== null };
+  } catch {
+    return { best: [], ranked: false };
   }
 }
 
@@ -224,8 +248,10 @@ function build(region: RegionSlug, doc: ScopeDoc, states: readonly NavItemData[]
   const out: MegaCategory[] = categories.map((c) => {
     const entry = link(c)!;
     if (isPlaces(c) && places.length > 0) return { kind: "places", id: c.slug, ...entry, places, thumbs: cityThumbs(region, places, picks) };
-    return { kind: "collection", id: c.slug, ...entry, subcategories: inside.get(c.id) ?? [], thumbs: collectionThumbs(region, doc, store, c, filePath) };
+    const subcategories = inside.get(c.id) ?? [];
+    const { best, ranked } = subcategories.length === 0 ? collectionBest(region, doc, store, c, filePath) : { best: [], ranked: false };
+    return { kind: "collection", id: c.slug, ...entry, subcategories, thumbs: collectionThumbs(region, doc, store, c, filePath), best, bestRanked: ranked };
   });
-  if (orphans.length > 0) out.push({ kind: "collection", id: OTHERS_ID, label: OTHERS_LABEL, href: null, subcategories: orphans, thumbs: [] });
+  if (orphans.length > 0) out.push({ kind: "collection", id: OTHERS_ID, label: OTHERS_LABEL, href: null, subcategories: orphans, thumbs: [], best: [], bestRanked: false });
   return { label: MEGA_LABEL, categories: out, strip };
 }

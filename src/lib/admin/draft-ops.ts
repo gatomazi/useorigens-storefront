@@ -80,7 +80,7 @@ export type DraftOp =
   /** The ground of the home theme ("Fundo da home": colour, text tone, optional pattern); `null` gives the home back the region's own ground. */
   | { type: "set-home-backdrop"; backdrop: PageBackdrop | null }
   /** The short descriptions of the menu's collections, all at once (the panel's form). An empty list removes them. */
-  | { type: "set-collection-descriptions"; descriptions: CollectionNote[] }
+  | { type: "set-collection-descriptions"; descriptions: CollectionNote[]; /** The collections the form covered (an empty field = no description). When given, descriptions of any OTHER collection stay as they are; absent = the list is replaced whole. */ covered?: CollectionRef[] }
   /** The highlighted collections of the bar (button, text and line colours), all at once (the panel's form). An empty list removes them. */
   | { type: "set-collection-highlights"; highlights: CollectionHighlight[] }
   /**
@@ -100,7 +100,7 @@ export type DraftOp =
   /** Back to automatic: every public collection that is neither a state's nor a category (a hand-picked list is dropped too). */
   | { type: "reset-state-subcategories" }
   /** "Produtos" menu: where a collection sits (`"auto"` = no entry: placed by the products it shares with the categories). */
-  | ({ type: "set-products-menu-place"; place: ProductsMenuPlace["place"] | "auto" } & CollectionRef)
+  | ({ type: "set-products-menu-place"; place: ProductsMenuPlace["place"] | "auto"; /** Also sets this collection's short description (empty = removes it); absent = leaves it. One collection at a time, never the whole list. */ note?: string } & CollectionRef)
   /**
    * The state page's SUBCATEGORIES chosen by hand (`collections.stateSubcategoryList`). `start-…` writes the list as `base` (what shows today, computed
    * by the caller), so switching to manual changes nothing on the site; `set-…`/`move-…` put one in or take it out, or move it one step, starting from
@@ -269,7 +269,9 @@ export function applyOp(doc: ScopeDoc, op: DraftOp, ctx: OpContext): OpResult {
   if (op.type === "set-collection-descriptions") {
     if (doc.scope === "global") return fail("global has no collections");
     const collections = { ...(doc.collections ?? { enabled: [] }) };
-    if (op.descriptions.length > 0) collections.descriptions = op.descriptions.map((d) => ({ store: d.store, collectionId: d.collectionId, text: d.text }));
+    const kept = op.covered ? (collections.descriptions ?? []).filter((d) => !op.covered!.some((c) => c.store === d.store && c.collectionId === d.collectionId)) : [];
+    const descriptions = [...kept, ...op.descriptions].map((d) => ({ store: d.store, collectionId: d.collectionId, text: d.text }));
+    if (descriptions.length > 0) collections.descriptions = descriptions;
     else delete collections.descriptions;
     const next: ScopeDoc = { ...doc, collections };
     const check = validateScopeDoc(next);
@@ -658,6 +660,13 @@ function editProductsMenu(doc: ScopeDoc, op: Extract<DraftOp, { type: "set-produ
   const edited: ScopeDoc = { ...doc, collections: { ...collections } };
   if (list.length > 0) edited.collections!.productsMenu = list;
   else delete edited.collections!.productsMenu;
+  if (op.note !== undefined) {
+    const text = op.note.replace(/\s+/g, " ").trim();
+    const notes = (collections.descriptions ?? []).filter((d) => !(d.store === op.store && d.collectionId === op.collectionId)).map((d) => ({ store: d.store, collectionId: d.collectionId, text: d.text }));
+    if (text) notes.push({ store: op.store, collectionId: op.collectionId, text });
+    if (notes.length > 0) edited.collections!.descriptions = notes;
+    else delete edited.collections!.descriptions;
+  }
   const check = validateScopeDoc(edited);
   return check.ok ? { ok: true, doc: edited } : { ok: false, errors: check.errors };
 }

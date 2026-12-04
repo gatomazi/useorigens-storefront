@@ -375,11 +375,13 @@ export async function setProductsMenuPlaceAction(fd: FormData) {
   const raw = text(fd, "place");
   const place = raw === "auto" || raw === "strip" || raw === "none" ? raw : Number(raw);
   if (typeof place === "number" && !overview!.parents.some((p) => p.id === place)) back(to, { err: ["Escolha uma das categorias do menu."] });
-  const outcome = await applyAndSave(scope, { type: "set-products-menu-place", ...ref!, place }, revNumber(fd), actor);
+  // The row's short description travels with its place (one form, one save); a form without the field leaves the description alone.
+  const note = fd.has("note") ? text(fd, "note").slice(0, MAX_COLLECTION_NOTE) : undefined;
+  const outcome = await applyAndSave(scope, { type: "set-products-menu-place", ...ref!, place, ...(note !== undefined ? { note } : {}) }, revNumber(fd), actor);
   revalidatePath("/admin", "layout");
   if (!outcome.ok) back(to, { err: outcome.errors });
   const where = place === "auto" ? "volta ao automático" : place === "strip" ? "vai para a faixa de baixo" : place === "none" ? "sai do menu" : `fica dentro de “${overview!.parents.find((p) => p.id === place)!.name}”`;
-  back(`${to}#menu-produtos`, { ok: `“${record!.name}” ${where} no menu Produtos depois que você publicar.` });
+  back(`${to}#menu-produtos`, { ok: `“${record!.name}” ${where} no menu Produtos${note ? ", com a descrição nova" : ""} depois que você publicar.` });
 }
 
 /** Menu: one step left or right on the bar. */
@@ -650,12 +652,15 @@ export async function setHomeThemeAction(fd: FormData) {
 export async function saveCollectionNotesAction(fd: FormData) {
   const { actor, scope } = await editScope(fd);
   const descriptions: CollectionNote[] = [];
+  const covered: CollectionRef[] = [];
   for (const [name, value] of fd.entries()) {
     const ref = name.startsWith("note_") ? parseCollectionRef(name.slice(5)) : null;
     const text = typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, MAX_COLLECTION_NOTE) : "";
+    if (ref) covered.push(ref);
     if (ref && text) descriptions.push({ ...ref, text });
   }
-  const outcome = await applyAndSave(scope, { type: "set-collection-descriptions", descriptions }, revNumber(fd), actor);
+  // Only the collections this form listed change: a collection the menu of collections does not list (hidden there, but inside "Produtos") keeps the description written in the Produtos card.
+  const outcome = await applyAndSave(scope, { type: "set-collection-descriptions", descriptions, covered }, revNumber(fd), actor);
   revalidatePath("/admin", "layout");
   if (!outcome.ok) back(MENU_SCREEN, { err: outcome.errors });
   await audit(actor, "draft.save", scope, "set-collection-descriptions");

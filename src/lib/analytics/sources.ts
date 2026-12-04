@@ -67,6 +67,8 @@ export const SOURCES = {
   search: "search_results",
   /** A best seller of the search sheet's suggestions (shown before anything is typed). */
   searchSuggestions: "search_suggestions",
+  /** A best seller shown inside a category of the header's "Produtos" menu (a category with no collection inside). */
+  menuBestSellers: "menu_best_sellers",
   /** A place offered by the search sheet's "Perto de você" (the visitor allowed the location). */
   searchNearYou: "search_near_you",
   stateShowcase: "state_showcase",

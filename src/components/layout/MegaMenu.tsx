@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { SOURCES } from "@/lib/analytics/sources";
-import type { MegaCategory, MegaLink, MegaMenuData, MegaPlace, MegaThumb } from "@/lib/catalog/mega-menu";
+import { trackGoToInk } from "@/lib/analytics/track";
+import type { MegaCategory, MegaLink, MegaMenuData, MegaPlace, MegaProduct, MegaThumb } from "@/lib/catalog/mega-menu";
 import type { RegionSlug } from "@/lib/geo/regions";
 import { TrackedStateLink } from "../analytics/TrackedStateLink";
 import { CityJourneyTrigger } from "../city-journey/CityJourney";
@@ -49,7 +50,7 @@ export function MegaMenu({ menu, region }: { menu: MegaMenuData; region: RegionS
               return (
                 <div key={category.id} className={`col-start-1 row-start-1 ${shown ? "" : "invisible"}`} aria-hidden={shown ? undefined : true}>
                   <Heading category={category} />
-                  {category.kind === "places" ? <Places places={category.places} region={region} /> : <Subcategories category={category} />}
+                  {category.kind === "places" ? <Places places={category.places} region={region} /> : <Subcategories category={category} shown={shown} />}
                 </div>
               );
             })}
@@ -163,8 +164,10 @@ function StateHead({ place }: { place: MegaPlace }) {
   );
 }
 
-function Subcategories({ category }: { category: Extract<MegaCategory, { kind: "collection" }> }) {
+function Subcategories({ category, shown }: { category: Extract<MegaCategory, { kind: "collection" }>; shown: boolean }) {
   const subs: MegaLink[] = category.subcategories;
+  // Nothing inside: the category's best sellers, as small cards with their price (the panel is not left with one lonely "Ver tudo").
+  if (subs.length === 0 && category.best.length > 0) return <BestSellers products={category.best} ranked={category.bestRanked} shown={shown} />;
   if (subs.length === 0) {
     return (
       <p className="mt-5 max-w-md text-[0.9375rem] text-ink-soft short:mt-3">
@@ -192,6 +195,42 @@ function Subcategories({ category }: { category: Extract<MegaCategory, { kind: "
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * A category with no collection inside shows its best sellers as small cards (photo, name, price; the old price struck out while on sale), two across and
+ * three down; the compact menu keeps the first four. Each opens its INK product page, reported like any other INK product link (GoToInk).
+ */
+function BestSellers({ products, ranked, shown }: { products: MegaProduct[]; ranked: boolean; /** Only the open category draws its photos: every panel is in the page (so the menu keeps one height), a hidden one downloads nothing. */ shown: boolean }) {
+  return (
+    <section aria-label={ranked ? "Mais vendidos" : "Em destaque"} className="mt-4 short:mt-3" data-testid="mega-best-sellers">
+      <p className="t-label mb-2 text-ink-mute" aria-hidden="true">{ranked ? "Mais vendidos" : "Em destaque"}</p>
+      <ul className="grid grid-cols-2 gap-3">
+        {products.map((p, i) => (
+          <li key={p.id} className={i >= 4 ? "short:hidden" : ""}>
+            <a
+              href={p.href}
+              onClick={() => trackGoToInk({ productId: p.id, sourceSection: SOURCES.menuBestSellers, productName: p.name, destinationUrl: p.href })}
+              className="group flex h-full items-center gap-3 border border-line p-2 hover:border-ink"
+            >
+              <span className="relative block h-20 w-20 shrink-0 overflow-hidden bg-ground short:h-14 short:w-14" aria-hidden="true">
+                {shown && <Image src={p.imageUrl} alt="" fill sizes="80px" quality={70} loading="lazy" className="object-contain" />}
+              </span>
+              <span className="min-w-0">
+                <span className="line-clamp-2 block text-[0.9375rem] font-semibold leading-tight group-hover:underline">{p.name}</span>
+                {p.price && (
+                  <span className="mt-1 block text-[0.9375rem] font-semibold">
+                    {p.price}
+                    {p.listPrice && <span className="ml-2 text-[0.8125rem] font-normal text-ink-mute line-through">{p.listPrice}</span>}
+                  </span>
+                )}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
