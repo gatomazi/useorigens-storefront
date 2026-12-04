@@ -11,13 +11,15 @@ import type { MerchProduct } from "@/lib/catalog/types";
 import type { NavItemData } from "@/lib/site-config/navigation";
 import { coveredByProducts } from "@/lib/site-config/navigation";
 import { megaForWorker } from "@/lib/site-config/navbar";
+import { formatPrice } from "@/lib/format";
 import type { MegaMenuData } from "@/lib/catalog/mega-menu";
 import { sanitizeBundle } from "@/lib/site-config/sanitize";
 import { buildSeedBundle } from "@/lib/site-config/seed";
 import { validateScopeDoc, type ScopeDoc } from "@/lib/site-config/schema";
 
-const catalog = vi.hoisted(() => ({ broken: false }));
+const catalog = vi.hoisted(() => ({ broken: false, units: null as Record<string, number> | null }));
 // The showcase of cities, the city pages and the catalog come from the catalog snapshot; this test is about the menu's hierarchy.
+vi.mock("@/lib/podio/server", () => ({ productSalesUnits: () => catalog.units }));
 vi.mock("@/lib/catalog/city-journey", () => ({
   journeyPicks: () => [
     { name: "Porto Alegre", uf: "RS", slug: "porto-alegre" },
@@ -60,6 +62,7 @@ describe("the desktop's big menu: categories and what is inside them", () => {
 
   beforeEach(async () => {
     catalog.broken = false;
+    catalog.units = null;
     dir = await mkdtemp(path.join(tmpdir(), "mega-menu-"));
     filePath = path.join(dir, "collections-snapshot.json");
     process.env = { ...env, CATALOG_SNAPSHOT_DIR: dir };
@@ -183,6 +186,66 @@ describe("the desktop's big menu: categories and what is inside them", () => {
   });
 });
 
+describe("a category with nothing inside shows its best sellers, with their price", () => {
+  let dir: string;
+  let filePath: string;
+  const env = process.env;
+  const doc = (extra: Record<string, unknown> = {}) => ({ scope: "sul", collections: { enabled: [], stateCategories: [ref(1), ref(2), ref(3)], ...extra } }) as unknown as ScopeDoc;
+  beforeEach(async () => {
+    catalog.broken = false;
+    catalog.units = null;
+    dir = await mkdtemp(path.join(tmpdir(), "mega-menu-best-"));
+    filePath = path.join(dir, "collections-snapshot.json");
+    process.env = { ...env, CATALOG_SNAPSHOT_DIR: dir };
+    const collections = [
+      rec(1, "Seu Lugar", 1, range(1000, 1010), { merchCount: 0, cityDesignCount: 11 }),
+      rec(2, "Do Nosso Jeito", 2, range(1, 12)), // nothing inside it
+      rec(3, "Fala Daqui", 3, range(20, 30)), // has a collection inside it
+      rec(10, "Dizeres", 10, ["21", "22", "23"]),
+    ];
+    await writeFile(filePath, JSON.stringify({ version: 2, stores: { "use-sul": { commerceStoreKey: "use-sul", syncedAt: "t", catalogSyncedAt: "c", totalCount: collections.length, collections } } }));
+  });
+  afterEach(async () => {
+    process.env = env;
+    await rm(dir, { recursive: true, force: true });
+  });
+  const category = (menu: NonNullable<ReturnType<typeof megaMenu>>, id: string) => {
+    const c = menu.categories.find((x) => x.id === id);
+    if (c?.kind !== "collection") throw new Error(`${id} must be a collection`);
+    return c;
+  };
+
+  test("given the last 30 days' sales, then the cards are the best sellers first, with their price, and the category with something inside has none", () => {
+    catalog.units = { "9": 7, "4": 3 };
+    const menu = megaMenu("sul", doc(), states, filePath)!;
+    const jeito = category(menu, "do-nosso-jeito");
+    expect(jeito.bestRanked).toBe(true);
+    expect(jeito.best.length).toBe(6);
+    expect(jeito.best.slice(0, 2).map((p) => p.name)).toEqual(["Produto 9", "Produto 4"]);
+    expect(jeito.best[0]).toEqual({ id: "9", name: "Produto 9", href: "https://www.usesul.com.br/usesul/product/p-9", imageUrl: "https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/9.jpg", price: formatPrice(99.9) });
+    const fala = category(menu, "fala-daqui");
+    expect(fala.subcategories.map((s) => s.label)).toEqual(["Dizeres"]);
+    expect(fala.best).toEqual([]); // it has a collection inside: that is its panel
+  });
+
+  test("given no sales known, then the cards are the collection's first products and the menu calls them 'em destaque' (never 'mais vendidos')", () => {
+    catalog.units = null;
+    const jeito = category(megaMenu("sul", doc(), states, filePath)!, "do-nosso-jeito");
+    expect(jeito.bestRanked).toBe(false);
+    expect(jeito.best.slice(0, 3).map((p) => p.name)).toEqual(["Produto 1", "Produto 2", "Produto 3"]);
+  });
+
+  test("given the owner arranged the collection, then the cards follow that arrangement and leave the hidden ones out; a catalog that cannot be read leaves the panel as it was", () => {
+    catalog.units = { "9": 7 };
+    const arranged = doc({ arrangements: [{ ...ref(2), productIds: ["3"], hiddenIds: ["9"] }] });
+    const jeito = category(megaMenu("sul", arranged, states, filePath)!, "do-nosso-jeito");
+    expect(jeito.best[0].name).toBe("Produto 3");
+    expect(jeito.best.map((p) => p.name)).not.toContain("Produto 9");
+    catalog.broken = true;
+    expect(category(megaMenu("sul", doc(), states, filePath)!, "do-nosso-jeito").best).toEqual([]);
+  });
+});
+
 describe("the strip of pictures under the open menu", () => {
   let dir: string;
   let filePath: string;
@@ -269,6 +332,23 @@ describe("the owner's placement in the document", () => {
     expect(read.diagnostics.filter((d) => /collections/.test(d))).toEqual([]);
   });
 
+  test("given a short description with the placement, then only that collection's description changes: the others stay, an empty one removes it, a long one is refused", () => {
+    const withNotes = sul();
+    withNotes.collections = { enabled: [], descriptions: [{ ...ref(3), text: "Frases & Expressões" }, { ...ref(7), text: "Outra" }] };
+    const a = applyOp(withNotes, { type: "set-products-menu-place", ...ref(10), place: "auto", note: "  Frases   do dia  a dia " }, ctx);
+    if (!a.ok) throw new Error(a.errors.join());
+    expect(a.doc.collections?.descriptions).toEqual([{ ...ref(3), text: "Frases & Expressões" }, { ...ref(7), text: "Outra" }, { ...ref(10), text: "Frases do dia a dia" }]);
+    expect(a.doc.collections?.productsMenu).toBeUndefined(); // "auto" with a description leaves no placement behind
+    const left = applyOp(a.doc, { type: "set-products-menu-place", ...ref(10), place: 3 }, ctx); // no `note`: the description is left alone
+    expect(left.ok && left.doc.collections?.descriptions).toEqual(a.doc.collections?.descriptions);
+    const cleared = applyOp(a.doc, { type: "set-products-menu-place", ...ref(10), place: "auto", note: "   " }, ctx);
+    expect(cleared.ok && cleared.doc.collections?.descriptions).toEqual([{ ...ref(3), text: "Frases & Expressões" }, { ...ref(7), text: "Outra" }]);
+    expect(applyOp(a.doc, { type: "set-products-menu-place", ...ref(10), place: "auto", note: "x".repeat(81) }, ctx).ok).toBe(false);
+    const alone = applyOp(sul(), { type: "set-products-menu-place", ...ref(10), place: "auto", note: "Única" }, ctx);
+    const gone = alone.ok ? applyOp(alone.doc, { type: "set-products-menu-place", ...ref(10), place: "auto", note: "" }, ctx) : alone;
+    expect(gone.ok && gone.doc.collections?.descriptions).toBeUndefined(); // the last description leaves no empty list
+  });
+
   test("given a placement, then the publish screen lists it, so an edit of only this field can be published", () => {
     const a = place(sul(), 10, 3);
     if (!a.ok) throw new Error(a.errors.join());
@@ -294,8 +374,8 @@ describe("the Worker's copy of the menu (site.mega of /api/navbar)", () => {
     label: "Produtos",
     categories: [
       { kind: "places", id: "seu-lugar", label: "Seu Lugar", href: "/sul/colecoes/seu-lugar", detail: "Todas as cidades do Sul", places: [{ uf: "RS", label: "Rio Grande do Sul", href: "/sul/rs", detail: "497 cidades", cities: [{ label: "Porto Alegre", href: "/sul/rs/porto-alegre" }], trackState: { state: "RS", region: "sul" } }], thumbs: [thumb(1)] },
-      { kind: "collection", id: "fala-daqui", label: "Fala Daqui", href: "/sul/colecoes/fala-daqui", subcategories: [{ label: "Dizeres", href: "/sul/colecoes/dizeres", detail: "Frases" }], thumbs: Array.from({ length: 14 }, (_, i) => thumb(i + 1)) },
-      { kind: "collection", id: "mais-colecoes", label: "Mais coleções", href: null, subcategories: [{ label: "Pré-treino", href: "/sul/colecoes/pre-treino" }], thumbs: [] },
+      { kind: "collection", id: "fala-daqui", label: "Fala Daqui", href: "/sul/colecoes/fala-daqui", subcategories: [{ label: "Dizeres", href: "/sul/colecoes/dizeres", detail: "Frases" }], thumbs: Array.from({ length: 14 }, (_, i) => thumb(i + 1)), best: [], bestRanked: false },
+      { kind: "collection", id: "mais-colecoes", label: "Mais coleções", href: null, subcategories: [{ label: "Pré-treino", href: "/sul/colecoes/pre-treino" }], thumbs: [], best: [], bestRanked: false },
     ],
     strip: [{ label: "Natal", href: "/sul/colecoes/natal" }],
   };

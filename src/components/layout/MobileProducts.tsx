@@ -4,8 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SOURCES } from "@/lib/analytics/sources";
-import { trackSelectState } from "@/lib/analytics/track";
-import type { MegaCategory, MegaMenuData, MegaPlace, MegaThumb } from "@/lib/catalog/mega-menu";
+import { trackGoToInk, trackSelectState } from "@/lib/analytics/track";
+import type { MegaCategory, MegaMenuData, MegaPlace, MegaProduct, MegaThumb } from "@/lib/catalog/mega-menu";
 import type { RegionSlug } from "@/lib/geo/regions";
 import type { NavItemData } from "@/lib/site-config/navigation";
 
@@ -107,7 +107,8 @@ export function ProductsCategory({ category, region, search, onBack, onNavigate 
           <Collections category={category} onNavigate={onNavigate} />
         </>
       )}
-      <Pictures items={category.thumbs} onNavigate={onNavigate} />
+      {/* A category with nothing inside: its best sellers with their price take the place of the row of pictures. */}
+      {category.kind === "collection" && category.subcategories.length === 0 && category.best.length > 0 ? <BestList products={category.best} ranked={category.bestRanked} onNavigate={onNavigate} /> : <Pictures items={category.thumbs} onNavigate={onNavigate} />}
     </section>
   );
 }
@@ -197,6 +198,45 @@ function Pictures({ items, onNavigate }: { items: MegaThumb[]; onNavigate: () =>
             <Link href={thumb.href} onClick={onNavigate} title={thumb.name} className="block h-28 w-28 overflow-hidden bg-ground text-ink">
               <Image src={thumb.imageUrl} alt={thumb.name} width={112} height={112} sizes="112px" loading="lazy" className="h-full w-full object-contain text-[0.6875rem] leading-tight" />
             </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The best sellers of a category with nothing inside, one row each: photo, name and price (the old price struck out while on sale). */
+function BestList({ products, ranked, onNavigate }: { products: MegaProduct[]; ranked: boolean; onNavigate: () => void }) {
+  return (
+    <div className="mt-7" data-testid="mobile-products-best">
+      <h3 className={HEADING}>
+        <span aria-hidden="true" className="inline-block h-[3px] w-5" style={{ background: "var(--region-accent, currentColor)" }} />
+        {ranked ? "Mais vendidos" : "Em destaque"}
+      </h3>
+      <ul>
+        {products.map((p) => (
+          <li key={p.id}>
+            <a
+              href={p.href}
+              onClick={() => {
+                trackGoToInk({ productId: p.id, sourceSection: SOURCES.menuBestSellers, productName: p.name, destinationUrl: p.href });
+                onNavigate();
+              }}
+              className={`${ROW} justify-start gap-4`}
+            >
+              <span className="relative block h-[4.5rem] w-[4.5rem] shrink-0 overflow-hidden bg-ground" aria-hidden="true">
+                <Image src={p.imageUrl} alt="" fill sizes="72px" quality={70} loading="lazy" className="object-contain" />
+              </span>
+              <span className="min-w-0">
+                <span className="line-clamp-2 block text-[1.0625rem] font-semibold leading-snug">{p.name}</span>
+                {p.price && (
+                  <span className="mt-0.5 block text-[1rem] font-semibold">
+                    {p.price}
+                    {p.listPrice && <span className="ml-2 text-[0.875rem] font-normal line-through opacity-70">{p.listPrice}</span>}
+                  </span>
+                )}
+              </span>
+            </a>
           </li>
         ))}
       </ul>

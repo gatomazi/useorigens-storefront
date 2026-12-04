@@ -256,6 +256,35 @@ test.describe("home, menu and overlays", () => {
     });
   });
 
+  test("given a category with no collection inside, when its panel is open, then it shows its best sellers as small cards with the price, each leading to the real INK product, and no photo of a closed panel is downloaded", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/sul");
+    const nav = page.getByRole("navigation", { name: "Principal" });
+    test.skip((await nav.locator("summary", { hasText: "Produtos" }).count()) === 0, "this region has no big Produtos menu");
+    await nav.locator("summary", { hasText: "Produtos" }).click();
+    const panel = page.getByTestId("header-mega-panel");
+    const best = panel.getByTestId("mega-best-sellers");
+    test.skip((await best.count()) === 0, "every category of this region has a collection inside");
+    // The card's category is the one whose panel holds it: open it from the list on the left, as a visitor would.
+    const categories = await panel.locator("ul").first().locator("a, button").count();
+    let shown = false;
+    for (let i = 0; i < categories && !shown; i++) {
+      await panel.locator("ul").first().locator("a, button").nth(i).hover();
+      shown = await best.locator("visible=true").count().then((n) => n > 0);
+    }
+    expect(shown, "one category shows best sellers").toBe(true);
+    const open = best.locator("visible=true").first();
+    const cards = open.locator("li a");
+    expect(await cards.count()).toBeGreaterThanOrEqual(1);
+    expect(await cards.count()).toBeLessThanOrEqual(6);
+    for (const card of await cards.all()) {
+      await expect(card).toContainText(/R\$\s?\d/); // each card carries its price
+      expect(await card.getAttribute("href")).toMatch(/^https:\/\/.+\/product\//); // the INK product page, never a made-up path
+    }
+    // Panels that are not open draw no photo (every panel is in the page, so the menu keeps one height).
+    expect(await best.locator("img").count()).toBe(await open.locator("img").count());
+  });
+
   test("given the desktop header, when read, then the states and the categories are ONE menu, Produtos (or, without it, Estados and Categorias), and the home's Estados link is not repeated", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/sul");
