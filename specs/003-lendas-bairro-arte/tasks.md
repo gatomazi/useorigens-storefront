@@ -6,17 +6,17 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 
 ## PR 1 · Lendas (`feat/arte-lendas-bairro`, worktree `useorigens-arte-ao-vivo`)
 
-- [ ] **T1. Worktree em dia e spec no repo** (entrega)
+- [x] **T1. Worktree em dia e spec no repo** (entrega)
   - How: trazer a `main` (traz o #214) para a branch com `git merge origin/main`; copiar `data/generated`, `data/admin-dev` e `.env.local` do checkout principal e clonar `node_modules` com `cp -cR`; commitar `specs/003-lendas-bairro-arte/` sozinho.
   - Verify: `npm run typecheck` e `npx vitest run tests/unit/customization-artwork-fields.test.ts tests/unit/customizer-form.test.ts` passam antes de qualquer mudança.
-- [ ] **T2. Tipos do campo de escolha e da linha opcional** (R3, R4)
+- [x] **T2. Tipos do campo de escolha e da linha opcional** (R3, R4)
   - How: em `model.ts`, `TextSlot` ganha `optional?: boolean` e `choice?: SlotChoice` (`{ field, label, target: "color", options: {value,label}[], default }`); o `slot()` do `parseProject` valida: 2 a 8 opções, cores `#RRGGBB`, `default` entre as opções, `field` no padrão dos campos e diferente do campo do texto e dos outros `choice` da base.
   - Verify: teste novo em `print-studio.test.ts`: base válida passa; recusa `default` fora das opções, cor inválida, 1 e 9 opções, `field` repetido, `target` desconhecido; as bases de Placa e Natal continuam abrindo.
-- [ ] **T3. Campos e textos da arte com escolha e linha opcional** (R2, R3, R10)
-  - How: em `artwork.ts`, `ArtworkField` ganha `optional`, `options` e `for`, e `input` aceita `"choice"`; `artworkFields` devolve o texto e, logo depois, o campo de escolha ligado a ele (`linha1, cor1, linha2, …`); `fieldEdits` usa a cor escolhida (se estiver nas opções) no lugar da cor da base e gera texto vazio para linha opcional vazia; `initialFieldValues` põe o `default` da escolha.
+- [x] **T3. Campos e textos da arte com escolha e linha opcional** (R2, R3, R10)
+  - How: em `artwork.ts`, `ArtworkField` ganha `optional`, `options` e `for`, e `input` aceita `"choice"` e `"line"` (a linha do Lendas: letras, números e , . ' - & ! ?, até 18; a regra de nome dos sobrenomes não deixaria "PAI,"); `artworkFields` devolve o texto e, logo depois, o campo de escolha ligado a ele (`linha1, cor1, linha2, …`); `fieldEdits` usa a cor escolhida (se estiver nas opções) no lugar da cor da base e gera texto vazio para linha opcional vazia; `initialFieldValues` põe o `default` da escolha.
   - Verify: `customization-artwork-fields.test.ts` com uma base de 6 camadas no formato do Lendas: ordem dos campos, cor padrão por posição, cor escolhida vai para a camada certa, linha opcional vazia não desenha, posição/fonte/tamanho iguais antes e depois.
-- [ ] **T4. Validação e resumo da escolha, no navegador e no servidor** (R2, R4, R5, R14)
-  - How: `validateArtworkFields` aceita linha opcional vazia, recusa uma linha preenchida sem a anterior ("preencha a linha 5 antes da 6"), recusa escolha fora das opções e trata escolha ausente como o `default`; `fieldDisplay`/`fieldsSummary`/`fieldAnswer` mostram o **nome** da opção; o `RequestArtwork.fields` guarda `cor1…cor6` com o valor `#RRGGBB`.
+- [x] **T4. Validação e resumo da escolha, no navegador e no servidor** (R2, R4, R5, R14)
+  - How: `validateArtworkFields` aceita linha opcional vazia, recusa uma linha opcional preenchida depois de uma vazia ("Preencha a linha 5 antes da linha 6"), recusa escolha fora das opções e trata escolha ausente como o `default`; `fieldDisplay`/`fieldsSummary`/`fieldAnswer` mostram o **nome** da opção; o `RequestArtwork.fields` guarda `cor1…cor6` com o valor `#RRGGBB`.
   - Verify: testes: 4, 5 e 6 linhas ok; 3 recusada; 6 sem 5 recusada; cor fora da paleta recusada; `<`/`>` e caractere de controle recusados; o pedido guarda texto e cor por linha; `loadRequestArtwork` recompõe a mesma arte (`customization-artwork-action.test.ts`).
 - [ ] **T5. Fonte Handelson Six no estúdio** (R1)
   - How: copiar `arte-lojas/font/handelson/handelson-six.otf` para `assets/print-studio/fonts/HandelsonSix-Regular.otf`; registrar em `font-server.ts` (`font-handelson-six`, peso 400); anotar a origem e a confirmação de licença do dono no `FONTES-GOOGLE.md` (ou arquivo vizinho).

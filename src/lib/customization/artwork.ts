@@ -1,5 +1,5 @@
 import { parseCityValue } from "../geo/brazil-cities";
-import { BUILTIN_FONTS, type PrintProject, type TextLayer, type TextSlot } from "../print-studio/model";
+import { BUILTIN_FONTS, type PrintProject, type SlotChoice, type TextLayer, type TextSlot } from "../print-studio/model";
 import { pdfFontCharacterError } from "../print-studio/pdf-fonts";
 import { fontOptionWeight } from "../print-studio/font-options";
 import { normalizeValue, problemWith, type FieldError } from "./validate";
@@ -14,21 +14,33 @@ export type RequestArtwork = {
   /** On a page with several arts or versions: the one picked ("Eu vim pela ceia · Infantil"). */
   choice?: string;
 };
-export type ArtworkField = { id: string; label: string; maxLength: number; example: string; input?: TextSlot["input"] };
+/**
+ * `input: "choice"` is a pick-one answer (a line's colour): `options` are its answers, `example` the one it starts on and `for` the text field it
+ * belongs to. `optional` fields may stay empty (the lines of a shirt after the first).
+ */
+export type ArtworkField = { id: string; label: string; maxLength: number; example: string; input?: TextSlot["input"] | "choice"; optional?: boolean; options?: { value: string; label: string }[]; for?: string };
 export type ArtworkInput = { layers?: unknown; fields?: unknown };
 
 const slotLayers = (project: PrintProject) => project.layers.filter((l): l is TextLayer & { slot: TextSlot } => l.visible && l.kind === "text" && Boolean(l.slot));
-/** One question per slot field, in layer order. A base with slots locks every other text, font and colour. */
+/**
+ * One question per slot field, in layer order, each followed by its pick-one field when the slot has one (`linha1, cor1, linha2, cor2`). A base
+ * with slots locks every other text, font and colour: the customer's only colour is the one a slot offers.
+ */
 export function artworkFields(project: PrintProject): ArtworkField[] {
   const out: ArtworkField[] = [];
-  for (const { slot } of slotLayers(project)) if (!out.some((f) => f.id === slot.field)) out.push({ id: slot.field, label: slot.label, maxLength: slot.maxLength, example: slot.example, ...(slot.input ? { input: slot.input } : {}) });
+  for (const { slot } of slotLayers(project)) {
+    if (!out.some((f) => f.id === slot.field)) out.push({ id: slot.field, label: slot.label, maxLength: slot.maxLength, example: slot.example, ...(slot.input ? { input: slot.input } : {}), ...(slot.optional ? { optional: true } : {}) });
+    const pick = slot.choice;
+    if (pick && !out.some((f) => f.id === pick.field)) out.push({ id: pick.field, label: pick.label, maxLength: 7, example: pick.default, input: "choice", options: pick.options, for: slot.field });
+  }
   return out;
 }
 export const editableTexts = (project: PrintProject): TextLayer[] => slotLayers(project).length ? [] : project.layers.filter((l): l is TextLayer => l.visible && l.kind === "text");
 export const artworkFonts = (project: PrintProject) => [...BUILTIN_FONTS, ...project.fonts];
 export const initialArtworkEdits = (project: PrintProject): ArtworkEdit[] => editableTexts(project).map(({ id, text, fontId, color }) => ({ id, text, fontId, color }));
 const normalizeArtworkText = (text: string) => text.split(/\r?\n/).map(normalizeValue).join("\n").trim();
-export const initialFieldValues = (project: PrintProject): Record<string, string> => Object.fromEntries(artworkFields(project).map((f) => [f.id, f.example]));
+/** The examples of a base, except an optional line: those start empty (a line that is not there draws nothing). */
+export const initialFieldValues = (project: PrintProject): Record<string, string> => Object.fromEntries(artworkFields(project).map((f) => [f.id, f.optional ? "" : f.example]));
 
 // Latin-1 letters only: every font offered for a slot is checked to cover them when the base is prepared.
 const NAME = /^[A-Za-zÀ-ÖØ-öø-ÿ]+(?:[ '’.-]+[A-Za-zÀ-ÖØ-öø-ÿ]+)*\.?$/;
@@ -38,6 +50,9 @@ function applyCase(value: string, textCase: TextSlot["textCase"]) {
   if (textCase === "none") return value;
   return value.toLocaleLowerCase("pt-BR").replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+/g, (word, at: number) => at > 0 && PARTICLES.has(word) ? word : word[0].toLocaleUpperCase("pt-BR") + word.slice(1));
 }
+
+// A line of a stacked text: letters, digits and the marks a line takes. Every glyph is checked against the font when the base is prepared.
+const LINE = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9 '’.,!?&-]*$/;
 
 const PARTICLE_START = /^d[ao]s?\s+/i; // da, das, do, dos: "de", "di" e "du" fazem parte de sobrenomes como De Lucca e Di Napoli
 
@@ -86,17 +101,28 @@ export function fieldAnswer(field: Pick<ArtworkField, "input" | "maxLength">, ra
   if (!value) return null;
   if (field.input === "plate") return plateValue(value);
   if (field.input === "city") return parseCityValue(value) ? value : null;
+  if (field.input === "line") return [...value].length <= field.maxLength && !problemWith(value, field.maxLength) && LINE.test(value) ? value : null;
   return [...value].length <= field.maxLength && !problemWith(value, field.maxLength) && NAME.test(value) ? value : null;
 }
 
 /** How an answer reads to the customer and the team: a city as "Santa Terezinha de Itaipu (PR)"; anything else as typed. */
-export function fieldDisplay(field: Pick<ArtworkField, "input">, value: string): string {
+export function fieldDisplay(field: Pick<ArtworkField, "input" | "options">, value: string): string {
   const city = field.input === "city" ? parseCityValue(value) : null;
+  if (field.input === "choice") return field.options?.find((o) => o.value === value.toLowerCase())?.label ?? "";
   return city ? `${city.name} (${city.uf})` : normalizeValue(value);
 }
-/** Every answer of a base, in field order ("TOM-1996 · Santa Terezinha de Itaipu (PR)"; a single surname reads "Silva"). */
-export const fieldsSummary = (base: PrintProject, values: Record<string, string>): string =>
-  artworkFields(base).map((f) => fieldDisplay(f, values[f.id] ?? "")).filter(Boolean).join(" · ");
+/**
+ * Every answer of a base, in field order ("TOM-1996 · Santa Terezinha de Itaipu (PR)"; a single surname reads "Silva"). A line's pick-one answer
+ * follows its text in brackets ("PAI, (Laranja) · GAÚCHO (Dourado)"); a line left empty is left out.
+ */
+export function fieldsSummary(base: PrintProject, values: Record<string, string>): string {
+  const fields = artworkFields(base);
+  return fields.filter((f) => f.input !== "choice").map((f) => {
+    const text = fieldDisplay(f, values[f.id] ?? "");
+    const pick = fields.find((o) => o.for === f.id);
+    return text && pick ? `${text} (${fieldDisplay(pick, values[pick.id] ?? pick.example)})` : text;
+  }).filter(Boolean).join(" · ");
+}
 
 const SURNAME_HINT = "Escreva como é: “Silva”, “dos Santos”, “Costa e Silva”. Maiúsculas e minúsculas se ajustam ao estilo da estampa.";
 /**
@@ -106,6 +132,13 @@ const SURNAME_HINT = "Escreva como é: “Silva”, “dos Santos”, “Costa e
 export function fieldsCopy(base: PrintProject) {
   const fields = artworkFields(base);
   const surname = fields.every((f) => !f.input);
+  const lines = fields.some((f) => f.input === "line");
+  if (lines) return {
+    legend: "Escreva as linhas da estampa",
+    exampleCta: "É só um exemplo. Escreva as suas linhas",
+    check: "Conferi as linhas e as cores",
+    intro: (buying: boolean) => buying ? "Escreva as linhas, escolha a cor de cada uma e compre na hora, na loja Use Origens." : "Escreva as linhas e escolha a cor de cada uma. A gente prepara e fala com você pelo WhatsApp ou e-mail.",
+  };
   return {
     legend: surname ? "Escreva o sobrenome" : "Personalize a estampa",
     exampleCta: surname ? "É só um exemplo. Escreva o seu sobrenome" : "É só um exemplo. Coloque os seus dados",
@@ -117,6 +150,8 @@ export function fieldsCopy(base: PrintProject) {
 }
 /** How to fill a field, behind its "i". */
 export function fieldHint(field: Pick<ArtworkField, "input">): string {
+  if (field.input === "line") return "Uma palavra ou uma frase curta por linha. Pode usar letras, números e , . ' - & ! ? A estampa põe em maiúsculas.";
+  if (field.input === "choice") return "Escolha a cor desta linha. A fonte e o tamanho já vêm prontos.";
   if (field.input === "city") return "Escolha o estado e comece a digitar o nome da cidade. Toque na cidade certa na lista.";
   if (field.input === "plate") return "3 letras e 4 números, como numa placa antiga: por exemplo, as suas iniciais e o ano em que você nasceu.";
   return SURNAME_HINT;
@@ -150,9 +185,14 @@ function breakLines(text: string, maxLines: number) {
 export function fieldEdits(base: PrintProject, values: Record<string, string>): ArtworkEdit[] {
   return slotLayers(base).map(({ id, fontId, color, slot }) => {
     const value = breakLines(applyCase(slotValue(slot, values[slot.field] ?? ""), slot.textCase), slot.maxLines ?? 1);
-    return { id, fontId, color, text: slot.template.replace(`{${slot.field}}`, value) };
+    return { id, fontId, color: slot.choice ? pickedColor(slot.choice, values[slot.choice.field]) : color, text: slot.template.replace(`{${slot.field}}`, value) };
   });
 }
+/** The colour an answer picks from a slot's options; anything else (or nothing yet) is the option the slot starts on. */
+const pickedColor = (choice: SlotChoice, raw: string | undefined) => {
+  const value = (raw ?? "").trim().toLowerCase();
+  return choice.options.some((o) => o.value === value) ? value : choice.default;
+};
 
 /** `cityExists`: the server's check of a city answer against IBGE's list (brazil-cities-server); the browser checks only its shape. */
 export type ArtworkChecks = { cityExists?: (value: string) => boolean };
@@ -167,7 +207,16 @@ export function validateArtworkFields(base: PrintProject, templateId: string, in
     let value = typeof raw[field.id] === "string" ? normalizeValue(raw[field.id] as string) : "";
     const problem = problemWith(value, field.maxLength);
     const key = `artwork.${field.id}`;
-    if (!value) errors.push({ key, message: field.input === "city" ? `${field.label}: escolha a cidade na lista` : field.input === "plate" ? `${field.label}: escreva as letras e os números` : `${field.label}: escreva o ${field.label.toLowerCase()}` });
+    if (field.input === "choice") {
+      // A pick-one answer must be one of the base's own options; left out, it is the one the base starts on.
+      const picked = value.toLowerCase();
+      if (!picked) values[field.id] = field.example.toLowerCase();
+      else if (field.options?.some((o) => o.value === picked)) values[field.id] = picked;
+      else errors.push({ key, message: `${field.label}: escolha uma das cores da lista` });
+      continue;
+    }
+    if (!value && field.optional) { values[field.id] = ""; continue; }
+    if (!value) errors.push({ key, message: field.input === "city" ? `${field.label}: escolha a cidade na lista` : field.input === "plate" ? `${field.label}: escreva as letras e os números` : field.input === "line" ? `${field.label}: escreva o texto da linha` : `${field.label}: escreva o ${field.label.toLowerCase()}` });
     else if (problem) errors.push({ key, message: `${field.label}: ${problem}` });
     else if (field.input === "plate") {
       const plate = plateValue(value);
@@ -175,9 +224,17 @@ export function validateArtworkFields(base: PrintProject, templateId: string, in
       else errors.push({ key, message: `${field.label}: use 3 letras e 4 números, como ABC-1234` });
     } else if (field.input === "city") {
       if (!parseCityValue(value) || (checks.cityExists && !checks.cityExists(value))) errors.push({ key, message: `${field.label}: escolha a cidade na lista` });
+    } else if (field.input === "line") {
+      if (!LINE.test(value)) errors.push({ key, message: `${field.label}: use só letras, números, espaço e , . ' - & ! ?` });
     } else if (!NAME.test(value)) errors.push({ key, message: `${field.label}: use só letras, espaço, hífen ou apóstrofo` });
     else if (slotLayers(base).some(({ slot }) => slot.field === field.id && !slotValue(slot, value))) errors.push({ key: `artwork.${field.id}`, message: `${field.label}: escreva o sobrenome depois de “${value}”` });
     values[field.id] = value;
+  }
+  // Optional lines are filled from the top: a line after an empty one would leave a hole in the stack.
+  const texts = fields.filter((f) => f.input !== "choice");
+  for (let i = 1; i < texts.length; i++) {
+    const [before, here] = [texts[i - 1], texts[i]];
+    if (before.optional && here.optional && !values[before.id] && values[here.id]) errors.push({ key: `artwork.${before.id}`, message: `Preencha a ${before.label.toLowerCase()} antes da ${here.label.toLowerCase()}` });
   }
   if (errors.length) return { ok: false, errors };
   const fonts = artworkFonts(base);

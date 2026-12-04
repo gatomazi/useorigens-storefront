@@ -37,9 +37,10 @@ export type TextLayer = BaseLayer & {
  */
 /**
  * `input`: what the customer gives instead of free letters. "city": picks a municipality (UF, then the city with autocomplete); the answer is
- * "Nome/UF" and prints as "UF - NOME". "plate": 3 letters and 4 digits, printed as "ABC-1234".
+ * "Nome/UF" and prints as "UF - NOME". "plate": 3 letters and 4 digits, printed as "ABC-1234". "line": one line of a stacked text, letters, digits and
+ * the few marks a line of a shirt takes ("PAI,", "MATO-GROSSENSE").
  */
-export type TextSlot = { field: string; label: string; template: string; textCase: "upper" | "title" | "none"; maxLength: number; example: string; maxLines?: number; dropParticle?: boolean; input?: "city" | "plate"; optional?: boolean; choice?: SlotChoice };
+export type TextSlot = { field: string; label: string; template: string; textCase: "upper" | "title" | "none"; maxLength: number; example: string; maxLines?: number; dropParticle?: boolean; input?: "city" | "plate" | "line"; optional?: boolean; choice?: SlotChoice };
 /**
  * A pick-one answer tied to a text slot, asked as its own field next to the slot's text. `target: "color"`: the options are colours (#RRGGBB) and the
  * picked one paints the slot's layer, so a line of a shirt can be orange or blue while font, size and position stay locked.
@@ -117,7 +118,7 @@ function slot(value: unknown): TextSlot {
   const template = string(s.template, 200);
   if (!/^[a-z][a-z0-9-]*$/.test(field) || !template.includes(`{${field}}`)) throw new Error("O projeto contém um campo de personalização inválido.");
   if (!["upper", "title", "none"].includes(String(s.textCase))) throw new Error("O projeto contém um campo de personalização inválido.");
-  if (s.input !== undefined && s.input !== "city" && s.input !== "plate") throw new Error("O projeto contém um campo de personalização inválido.");
+  if (s.input !== undefined && s.input !== "city" && s.input !== "plate" && s.input !== "line") throw new Error("O projeto contém um campo de personalização inválido.");
   if (s.optional !== undefined && typeof s.optional !== "boolean") throw new Error("O projeto contém um campo de personalização inválido.");
   return { field, label: string(s.label, 60), template, textCase: s.textCase as TextSlot["textCase"], maxLength: number(s.maxLength, 1, 60), example: string(s.example, 60), ...(s.maxLines === undefined ? {} : { maxLines: number(s.maxLines, 1, 3) }), ...(s.dropParticle === undefined ? {} : { dropParticle: s.dropParticle === true }), ...(s.input === undefined ? {} : { input: s.input as TextSlot["input"] }), ...(s.optional === true ? { optional: true } : {}), ...(s.choice === undefined ? {} : { choice: slotChoice(s.choice, field) }) };
 }

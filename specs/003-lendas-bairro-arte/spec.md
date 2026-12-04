@@ -25,7 +25,7 @@ Placa e Natal mostram a estampa mudando enquanto o cliente digita (modo Arte), c
 
 ### Fase 1: Lendas
 - R1: Quando o cliente digita uma linha do Lendas, a camiseta da prévia mostra a linha em maiúsculas na Handelson Six, com o mesmo visual dos produtos Lendas que já estão na loja, na hora. (Como encaixar no espaço fixo da estampa fica para o `plan.md`: o gerador do `arte-lojas` deixa a largura crescer; aqui ela é fixa.)
-- R2: O Lendas tem de 4 a 6 linhas; o cliente adiciona e remove dentro desse intervalo e a prévia acompanha. (ASSUMPTION: os mesmos limites de hoje; o tamanho máximo de cada linha é o de hoje, a conferir no painel.)
+- R2: O Lendas tem de 1 a 6 linhas, começando com 4 na tela; o cliente adiciona e remove dentro desse intervalo e a prévia acompanha. Cada linha tem até 18 caracteres. (Conferido em 03/12 no modelo no ar: `min` 1, `initial` 4, `max` 6, `maxLength` 18; a primeira versão desta spec dizia "4 a 6" por engano.)
 - R3: Cada linha tem uma cor que o cliente escolhe entre as **6 cores da paleta** acima; a prévia muda na hora. Cada linha começa na cor da sua posição (1ª laranja, 2ª dourado, 3ª verde-azulado, 4ª cinza, 5ª azul, 6ª bege).
 - R4: O servidor refaz a mesma arte da prévia e recusa cor fora da paleta, linha fora do limite e caracteres que a fonte não desenha.
 - R5: A solicitação do Lendas guarda o texto e a cor de cada linha e a arte desenhada (a mesma da prévia), para a equipe não refazer. (Reaproveita o que já existe: a solicitação guarda `values.artwork` e o painel abre a arte no estúdio; o novo é carregar várias linhas e a cor de cada uma.)

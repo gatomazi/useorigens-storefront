@@ -44,7 +44,7 @@ type ArtworkField = { …; optional?: boolean; options?: { value: string; label:
 ### Base do Lendas (`scripts/lendas-base.py`, Pillow, como `placa-base.py`)
 - Tela 4270×4900 (a das outras bases), fundo transparente, sem imagem. Seis camadas `linha1..linha6`, fonte `font-handelson-six` embutida, `textCase: "upper"`, alinhadas à esquerda, `letterSpacing` de −3,3% do tamanho (−37 px a 822 px do gerador), `boxWidth` ≈ largura útil (a linha que passa disso encolhe sozinha, mantendo o centro vertical).
 - Tamanho: a mesma proporção do gerador para a tela de 4270 px: 822 × 4270 / 5532 ≈ **634 px**. "CHURRASQUEIRO" (13 letras) fica com ~3.700 px (87% da largura); acima disso a linha encolhe.
-- Passo vertical = altura das maiúsculas menos o recuo do gerador, escalados; primeira linha com folga no topo para o til. Linhas 5 e 6 `optional`. Exemplos: "PAI,", "GAÚCHO", "PESCADOR", "CHURRASQUEIRO" (a arte do mockup de hoje).
+- Passo vertical = altura das maiúsculas menos o recuo do gerador, escalados; primeira linha com folga no topo para o til. Só a linha 1 é obrigatória (como o Lendas de hoje: de 1 a 6 linhas, 4 na tela de início, 18 letras); as linhas 2 a 6 são `optional`, com `input: "line"`. Exemplos: "PAI,", "GAÚCHO", "PESCADOR", "CHURRASQUEIRO" (a arte do mockup de hoje).
 - `scripts/lendas-previa.mts` (como `placa-previa.mts`): desenha a base com o renderizador do site, para conferir contra `gerar_estampa_escrita.py` com as mesmas palavras.
 
 ### Tela (`ArtworkEditor.tsx` → `ArtworkFields`, `CustomizerForm.tsx`)
