@@ -26,6 +26,11 @@ export type TextLayer = BaseLayer & {
   arc?: number;
   /** Outline (px) in the text colour, drawn under the fill to thicken a light typeface. */
   stroke?: number;
+  /**
+   * With `align: "left"` and a `boxWidth`: the lines stay left-aligned with each other, but the block they form (every layer of the same `groupId`)
+   * is centred in the box by its widest line, so a stack of words sits in the middle of the print whatever its longest word.
+   */
+  blockCenter?: boolean;
   /** Filled by the customer in the storefront; the rest of a base with slots stays locked. */
   slot?: TextSlot;
 };
@@ -163,7 +168,7 @@ export function parseProject(input: unknown): PrintProject {
     const base = { id: string(l.id, 100), name: string(l.name, 100), x: number(l.x, -10000, 10000), y: number(l.y, -10000, 10000), visible: l.visible, ...(l.groupId === undefined ? {} : { groupId: string(l.groupId, 100) }) };
     if (l.kind === "image") return { ...base, kind: "image", asset: imageAsset(l.asset), width: number(l.width, 1, 10000), ...(l.pushedBy === undefined ? {} : { pushedBy: string(l.pushedBy, 100) }) };
     if (l.kind !== "text" || !fontIds.has(String(l.fontId)) || !["left", "center", "right"].includes(String(l.align))) throw new Error("O projeto contém uma camada ou fonte desconhecida.");
-    return { ...base, kind: "text", text: string(l.text, 3000), fontId: String(l.fontId), fontSize: number(l.fontSize, 8, 2000), weight: number(l.weight, 100, 900), color: color(l.color), letterSpacing: number(l.letterSpacing, -100, 300), lineHeight: number(l.lineHeight, 0.7, 3), align: l.align as TextLayer["align"], ...(l.maxWidth === undefined ? {} : { maxWidth: number(l.maxWidth, 1, 8000) }), ...(l.boxWidth === undefined ? {} : { boxWidth: number(l.boxWidth, 1, 8000) }), ...(l.arc === undefined ? {} : { arc: number(l.arc, 100, 50000) }), ...(l.stroke === undefined ? {} : { stroke: number(l.stroke, 0, 200) }), ...(l.slot === undefined ? {} : { slot: slot(l.slot) }) };
+    return { ...base, kind: "text", text: string(l.text, 3000), fontId: String(l.fontId), fontSize: number(l.fontSize, 8, 2000), weight: number(l.weight, 100, 900), color: color(l.color), letterSpacing: number(l.letterSpacing, -100, 300), lineHeight: number(l.lineHeight, 0.7, 3), align: l.align as TextLayer["align"], ...(l.maxWidth === undefined ? {} : { maxWidth: number(l.maxWidth, 1, 8000) }), ...(l.boxWidth === undefined ? {} : { boxWidth: number(l.boxWidth, 1, 8000) }), ...(l.arc === undefined ? {} : { arc: number(l.arc, 100, 50000) }), ...(l.stroke === undefined ? {} : { stroke: number(l.stroke, 0, 200) }), ...(l.blockCenter === true ? { blockCenter: true } : {}), ...(l.slot === undefined ? {} : { slot: slot(l.slot) }) };
   });
   if (new Set(layers.map((l) => l.id)).size !== layers.length) throw new Error("Existem camadas duplicadas no projeto.");
   // A pick-one field is asked once: it may not reuse a text field's name nor another pick-one's.

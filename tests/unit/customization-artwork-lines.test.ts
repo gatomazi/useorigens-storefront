@@ -11,7 +11,7 @@ const lendas = (): PrintProject => parseProject(JSON.parse(JSON.stringify({
   version: 1, name: "Lendas", width: 4270, height: 4900, dpi: 300, background: null, reference: null,
   fonts: [{ id: "font-handelson-six", name: "Handelson Six", weight: 400, dataUrl: "data:application/octet-stream;base64,AA==" }],
   layers: EXAMPLES.map((example, i): TextLayer => ({
-    ...newTextLayer(`linha${i + 1}`), name: `Linha ${i + 1}`, text: example, x: 100, y: 200 + i * 480, fontSize: 634, fontId: "font-handelson-six", weight: 400, color: "#ffffff", align: "left", boxWidth: 3900,
+    ...newTextLayer(`linha${i + 1}`), name: `Linha ${i + 1}`, text: example, x: 200, y: 330 + i * 432, fontSize: 634, fontId: "font-handelson-six", weight: 400, color: "#ffffff", align: "left", boxWidth: 3870, groupId: "lendas", blockCenter: true,
     slot: { field: `linha${i + 1}`, label: `Linha ${i + 1}`, template: `{linha${i + 1}}`, textCase: "upper", maxLength: 18, example, input: "line", ...(i ? { optional: true } : {}),
       choice: { field: `cor${i + 1}`, label: `Cor da linha ${i + 1}`, target: "color", options: PALETTE.map(([value, label]) => ({ value, label })), default: PALETTE[i][0] } },
   })),
@@ -95,5 +95,26 @@ describe("Lendas: linhas e cor de cada linha", () => {
     paintProject(canvas, project, { families, images: new Map() } as unknown as RenderResources, 427);
     expect(drawn[0]).toEqual({ text: "PAI", fill: "#026495" });
     expect(drawn.slice(1).every((d) => d.text === "")).toBe(true);
+  });
+
+  test("o bloco de linhas fica centrado pela linha mais larga, com as linhas alinhadas entre si", () => {
+    const base = lendas();
+    const project = composeArtwork(base, fieldEdits(base, { linha1: "AB", linha2: "ABCD", linha3: "ABC" }));
+    const drawn: { text: string; x: number }[] = [];
+    const context = new Proxy({ measureText: (t: string) => ({ width: t.length * 100, actualBoundingBoxAscent: 400, actualBoundingBoxDescent: 0 }), fillText: (text: string, x: number) => drawn.push({ text, x }), scale() {}, fillRect() {} } as Record<string, unknown>, { set: (t, k, v) => ((t[k as string] = v), true) }) as unknown as CanvasRenderingContext2D;
+    const canvas = { getContext: () => context, width: 0, height: 0 } as unknown as HTMLCanvasElement;
+    const families = new Map(project.fonts.map((f) => [f.id, `"${f.id}"`]));
+    paintProject(canvas, project, { families, images: new Map() } as unknown as RenderResources, 4270);
+    const first = base.layers[0] as TextLayer;
+    // A caixa tem boxWidth; a linha mais larga ("ABCD", 400) ocupa o meio dela, e as outras começam no mesmo x.
+    const left = first.x + (first.boxWidth! - 400) / 2;
+    expect(drawn.filter((d) => d.text).map((d) => [d.text, d.x])).toEqual([["AB", left], ["ABCD", left], ["ABC", left]]);
+  });
+
+  test("uma base sem blockCenter continua alinhada à esquerda da caixa", () => {
+    const base = lendas();
+    const plain = parseProject(JSON.parse(JSON.stringify({ ...base, layers: base.layers.map((l) => ({ ...l, blockCenter: undefined, groupId: undefined })) })));
+    expect(plain.layers.every((l) => l.kind === "text" && !l.blockCenter)).toBe(true);
+    expect(base.layers.every((l) => l.kind === "text" && l.blockCenter && l.groupId === "lendas")).toBe(true);
   });
 });

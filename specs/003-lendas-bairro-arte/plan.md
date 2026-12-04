@@ -90,7 +90,8 @@ type ArtworkField = { …; optional?: boolean; options?: { value: string; label:
 | R6–R9 | fase 2 | detalhados na fase 2 |
 
 ## Trade-offs
-- **Seis camadas fixas** em vez de uma camada multilinha com `lineColors`: a multilinha pediria um campo de várias linhas, cor por linha dentro da camada, centralização do bloco e mudanças no renderizador. As seis camadas reaproveitam o desenho e a validação de hoje. Custo: o número máximo de linhas fica gravado na base (6, o mesmo limite de hoje).
+- **Seis camadas fixas** em vez de uma camada multilinha com `lineColors`: a multilinha pediria um campo de várias linhas, cor por linha dentro da camada e mudanças maiores no renderizador. As seis camadas reaproveitam o desenho e a validação de hoje. Custo: o número máximo de linhas fica gravado na base (6, o mesmo limite de hoje).
+- **Bloco centrado na horizontal pela linha mais larga** (`blockCenter` + `groupId`, opção nova e opt-in do desenho, 15 linhas): sem ela, as linhas curtas ficariam coladas à esquerda na camiseta, e a loja mostra o bloco centrado (a INK corta a margem do PNG do gerador). O desenho das outras bases não muda.
 - **Arte que cresce para baixo** em vez de centrar o bloco na vertical: é como as artes do Lendas já saem do gerador. Se o dono preferir o bloco centrado, a base muda de posição (um número por camada), sem código.
 - **Campo de escolha genérico** (cor agora, DE/DA/DO depois) em vez de dois campos especiais: uma peça só, validada num lugar só.
 - Com 10x mais modelos: `artworkFields` virava um arquivo de tipos de campo (texto, cidade, placa, escolha) em vez de `if` por `input`.
