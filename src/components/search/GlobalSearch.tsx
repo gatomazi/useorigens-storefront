@@ -399,13 +399,13 @@ const CHIP = "inline-flex min-h-11 items-center border-2 border-ink px-4 text-[0
  * of the storefront (GoToInk); a chip opens a page of the storefront.
  */
 function Suggestions({ data, onNavigate }: { data: SearchSuggestions; onNavigate?: () => void }) {
-  const label = "t-label mt-6 mb-2 px-3 text-ink-mute";
+  const label = "t-label mt-6 mb-2 text-ink-mute";
   return (
     <div className="mt-2" data-testid="search-suggestions">
       {data.bestSellers.length > 0 && (
         <section aria-label="Mais vendidos">
           <p className={label} aria-hidden="true">Mais vendidos</p>
-          <ul className="-mx-5 flex snap-x scroll-pl-5 gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-3">
+          <ul className="-mx-5 flex snap-x scroll-pl-5 gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0">
             {data.bestSellers.map((p, i) => (
               <li key={p.id} className={`w-36 shrink-0 snap-start sm:w-auto ${i >= 4 ? "sm:hidden" : ""}`}>
                 <a
@@ -427,7 +427,7 @@ function Suggestions({ data, onNavigate }: { data: SearchSuggestions; onNavigate
       {data.collections.length > 0 && (
         <section aria-label="Coleções">
           <p className={label} aria-hidden="true">Coleções</p>
-          <ul className="flex flex-wrap gap-2 px-3">
+          <ul className="flex flex-wrap gap-2">
             {data.collections.map((c) => (
               <li key={c.href}>
                 <Link href={c.href} onClick={() => onNavigate?.()} className={CHIP}>{c.label}</Link>
@@ -439,7 +439,7 @@ function Suggestions({ data, onNavigate }: { data: SearchSuggestions; onNavigate
       {data.states.length > 0 && (
         <section aria-label="Estados">
           <p className={label} aria-hidden="true">Estados</p>
-          <ul className="flex flex-wrap gap-2 px-3">
+          <ul className="flex flex-wrap gap-2">
             {data.states.map((s) => (
               <li key={s.href}>
                 <Link href={s.href} onClick={() => onNavigate?.()} className={CHIP}>{s.label}</Link>

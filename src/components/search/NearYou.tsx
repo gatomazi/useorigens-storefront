@@ -81,8 +81,8 @@ export function NearYou({ region, onNavigate }: { region: RegionSlug; onNavigate
   }, [locate]);
 
   if (!available) return null;
-  const label = "t-label mt-6 mb-2 px-3 text-ink-mute";
-  const box = "mx-3 border-2 border-ink bg-white p-3 text-ink";
+  const label = "t-label mt-6 mb-2 text-ink-mute";
+  const box = "border-2 border-ink bg-white p-3 text-ink";
   const regionName = REGIONS[region].name;
 
   return (
@@ -115,7 +115,7 @@ export function NearYou({ region, onNavigate }: { region: RegionSlug; onNavigate
         )}
       </div>
       {state.kind === "ready" && (
-        <div className="mx-3">
+        <div>
           <Link
             href={cityHref(region, state.places[0])}
             onClick={() => {
