@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { artworkFields, composeArtwork, fieldDisplay, fieldEdits, fieldsCopy, fieldsSummary, initialFieldValues, validateArtworkInput } from "@/lib/customization/artwork";
 import { parseProject, type TextLayer } from "@/lib/print-studio/model";
-import { EXAMPLES, lendas, PALETTE, templateId } from "../fixtures/lendas-base";
+import { lendas, PALETTE, templateId } from "../fixtures/lendas-base";
 import { paintProject, type RenderResources } from "@/lib/print-studio/renderer";
 
 const ids = (fields: { id: string }[]) => fields.map((f) => f.id);

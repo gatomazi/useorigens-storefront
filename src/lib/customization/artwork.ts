@@ -10,7 +10,7 @@ export type RequestArtwork = {
   templateName: string;
   layers: (ArtworkEdit & { name: string; fontName: string })[];
   /** Present when the base has slots: the customer's answers, from which `layers` were built. */
-  fields?: { id: string; label: string; value: string; /** How a pick-one answer reads ("Laranja" for "#d46a3a"); the team and the customer never read the code. */ display?: string }[];
+  fields?: { id: string; label: string; value: string; /** How a pick-one answer reads ("Laranja" for "#d46a3a"); the team and the customer never read the code. */ display?: string; /** A pick-one answer: the text field it belongs to. */ for?: string }[];
   /** On a page with several arts or versions: the one picked ("Eu vim pela ceia · Infantil"). */
   choice?: string;
 };
@@ -242,7 +242,7 @@ export function validateArtworkFields(base: PrintProject, templateId: string, in
     const layer = slotLayers(base).find((l) => l.id === edit.id)!;
     return { ...edit, name: layer.name, fontName: fonts.find((f) => f.id === edit.fontId)?.name ?? edit.fontId };
   });
-  return { ok: true, artwork: { templateId, templateName: base.name, layers, fields: fields.map((f) => ({ id: f.id, label: f.label, value: values[f.id], ...(f.input === "choice" ? { display: fieldDisplay(f, values[f.id]) } : {}) })) } };
+  return { ok: true, artwork: { templateId, templateName: base.name, layers, fields: fields.map((f) => ({ id: f.id, label: f.label, value: values[f.id], ...(f.input === "choice" ? { display: fieldDisplay(f, values[f.id]), ...(f.for ? { for: f.for } : {}) } : {}) })) } };
 }
 
 /** The storefront sends `fields` for a base with slots and `layers` for a free text base; the base decides which one is accepted. */

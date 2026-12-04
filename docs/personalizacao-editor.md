@@ -105,6 +105,26 @@ As quatro fontes (OFL) ficam em `assets/print-studio/fonts/` e também entram na
 
 Para publicar em produção: em cada um dos 12 `.origens.json`, `/admin/estampas` → **Importar modelo** → conferir → **Salvar como modelo**. Depois, em `/admin/personalizacao`, um único modelo "Natal em família" (coleção, mockup) com cinco artes: Universitário, Eu vim pela ceia (versões "Adulto", com a base "eu vim pela ceia", e "Infantil", com "eu vim pelo presente"), Ceia dos, Árvore e Pavê ou pacumê, cada versão com a base escura e a clara. Salvar e publicar o modelo.
 
+### Lendas: linhas e cores
+
+A estampa "Lendas" (`PAI, / GAÚCHO / PESCADOR / CHURRASQUEIRO`, uma palavra por linha, cada linha numa cor) é a do `arte-lojas/gerar_estampa_escrita.py`. A base vira em `scripts/lendas-base.py`:
+
+```zsh
+../arte-lojas/.venv/bin/python scripts/lendas-base.py output/lendas-base     # só pillow
+NODE_OPTIONS=--conditions=react-server npx tsx scripts/lendas-previa.mts output/lendas-base/lendas.origens.json output/lendas-base
+```
+
+A segunda linha desenha amostras (4 linhas, 6 linhas, palavra comprida, uma linha só, cores trocadas) com o mesmo desenho do site, sobre camiseta preta e branca. Para conferir contra o gerador, rode `gerar_estampa_escrita.py` com as mesmas palavras e ponha os dois lado a lado: as letras, as cores e a textura saem iguais; o passo entre linhas é o do gerador quando há "Q".
+
+- **Seis linhas fixas**, `Linha 1` a `Linha 6`, cada uma com o seu campo (`linha1…linha6`, tipo `line`: letras, números e `, . ' - & ! ?`, até 18, sempre em maiúsculas). Só a primeira é obrigatória, como no Lendas de hoje (de 1 a 6 linhas, 4 na tela de início). Uma linha vazia não desenha nada.
+- **A cor de cada linha** é um campo de escolha (`cor1…cor6`) com as 6 cores do gerador, nesta ordem: Laranja `#D46A3A`, Dourado `#C9A33A`, Verde-azulado `#2F6F68`, Cinza `#9A9A9A`, Azul `#026495`, Bege `#D6C1A3`. Cada linha começa na cor da sua posição. O servidor recusa qualquer cor fora dessa lista. Para mudar a paleta, edite `PALETTE` no script e gere a base de novo.
+- **A fonte** é a Handelson Six (© Mika Melvas; o dono confirmou em 03/12/2026 que pode ir para a web). O arquivo do repositório é um recorte só com maiúsculas, números e pontuação (323 KB); a origem e o comando do recorte estão em `assets/print-studio/fonts/FONTES-GOOGLE.md`.
+- **O bloco** de linhas fica centrado na camiseta pela linha mais larga, com as linhas alinhadas à esquerda entre si (`groupId` + `blockCenter`, opção da camada de texto). Linha que passa de 3.870 px encolhe sozinha.
+- **Na solicitação**: o cliente vê "Linha 1 · Pai, / Cor da linha 1 · Laranja"; a equipe vê o mesmo e abre a arte (com as cores) no estúdio. Linhas vazias e a cor delas não aparecem.
+- **Se a base não abrir**, a página mostra o formulário de linhas de hoje (o modelo mantém "Linhas da camiseta") e aceita o envio sem arte. Por isso, **ao ligar a arte no modelo Lendas, não apague os campos nem as linhas do modelo**.
+
+Para publicar em produção: `/admin/estampas` → **Importar modelo** (`lendas.origens.json`) → conferir → **Salvar como modelo**. Depois, em `/admin/personalizacao`, no modelo Lendas, ligar a arte "Lendas" (uma versão, a base salva) e salvar; olhar o rascunho; publicar o modelo.
+
 ## Pedido de estampa para bairro (só solicitação)
 
 Enquanto a INK mantém desligada a criação de produto pela API, a estampa de um bairro **não é criada pelo site**: o cliente faz um pedido e a equipe cria a arte e o produto à mão, pelo painel da INK.

@@ -45,9 +45,10 @@ describe("solicitação do Lendas: arte com cor por linha e volta ao formulário
       { label: "Linha 1", value: "Pai," }, { label: "Cor da linha 1", value: "Laranja" },
       { label: "Linha 2", value: "Gaúcho" }, { label: "Cor da linha 2", value: "Azul" },
       { label: "Linha 3", value: "Pescador" }, { label: "Cor da linha 3", value: "Verde-azulado" },
-      { label: "Texto na arte", value: "GAÚCHO" },
     ]));
-    expect(result.summary.some((line) => line.label === "Linha 4" || line.value === "")).toBe(false);
+    expect(result.summary.some((line) => line.label === "Texto na arte")).toBe(false); // cada linha já está listada pelo seu campo
+    // Linha vazia e a cor dela não entram no resumo.
+    expect(result.summary.some((line) => /^(Cor da )?[Ll]inha [456]$/.test(line.label) || line.value === "")).toBe(false);
     const [stored] = (await state.store!.list({}, 20, 0)).rows;
     const artwork = stored.values.artwork!;
     expect(artwork.fields?.find((f) => f.id === "cor2")).toMatchObject({ value: "#026495", display: "Azul" });
