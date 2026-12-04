@@ -3,6 +3,8 @@ export type RegionSlug = "sul" | "norte" | "centro-oeste";
 export type Region = {
   slug: RegionSlug;
   name: string;
+  /** The name people search for and the old stores carried ("Use Sul"); not always "Use" + name: the Centro-Oeste brand is "Use Centro". */
+  brand: string;
   /** Regional INK store that currently sells this region's products. */
   storeKey: CommerceStoreKey;
   ufs: readonly string[];
@@ -11,16 +13,18 @@ export type Region = {
 export type CommerceStoreKey = "use-sul" | "use-norte" | "use-centro" | "use-origens";
 
 export const REGIONS: Readonly<Record<RegionSlug, Region>> = {
-  sul: { slug: "sul", name: "Sul", storeKey: "use-sul", ufs: ["PR", "SC", "RS"] },
+  sul: { slug: "sul", name: "Sul", brand: "Use Sul", storeKey: "use-sul", ufs: ["PR", "SC", "RS"] },
   norte: {
     slug: "norte",
     name: "Norte",
+    brand: "Use Norte",
     storeKey: "use-norte",
     ufs: ["AC", "AM", "AP", "PA", "RO", "RR", "TO"],
   },
   "centro-oeste": {
     slug: "centro-oeste",
     name: "Centro-Oeste",
+    brand: "Use Centro",
     storeKey: "use-centro",
     ufs: ["DF", "GO", "MS", "MT"],
   },

@@ -46,13 +46,14 @@ export async function generateMetadata({ params }: { params: Promise<{ region: s
   };
 }
 
-/** Site + organisation structured data: only facts that are verifiable (the name, the domain, the region's logo and its own Instagram). */
+/** Site + organisation structured data: only facts that are verifiable (the name, the domain, the region's logo, its own Instagram and the name the region was known by). */
 function RegionStructuredData({ region }: { region: RegionSlug }) {
   const logo = region === "centro-oeste" ? "centro" : region;
+  const { brand } = REGIONS[region];
   return (
     <>
-      <JsonLd data={webSite(SITE_URL)} />
-      <JsonLd data={organization(SITE_URL, { logoPath: `/brand/logo-${logo}.png`, sameAs: [INSTAGRAM_URLS[region]] })} />
+      <JsonLd data={webSite(SITE_URL, brand)} />
+      <JsonLd data={organization(SITE_URL, { logoPath: `/brand/logo-${logo}.png`, sameAs: [INSTAGRAM_URLS[region]], alternateName: brand })} />
     </>
   );
 }

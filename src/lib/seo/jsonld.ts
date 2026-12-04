@@ -17,15 +17,24 @@ export function breadcrumbList(siteUrl: string, crumbs: readonly Crumb[]): Json 
   };
 }
 
-export function webSite(siteUrl: string): Json {
-  return { "@context": "https://schema.org", "@type": "WebSite", name: "Use Origens", url: absolute(siteUrl, "/"), inLanguage: "pt-BR" };
+/** `alternateName`: the name the region was known by ("Use Norte"), so a search for it still resolves to this site. */
+export function webSite(siteUrl: string, alternateName?: string): Json {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Use Origens",
+    ...(alternateName ? { alternateName } : {}),
+    url: absolute(siteUrl, "/"),
+    inLanguage: "pt-BR",
+  };
 }
 
-export function organization(siteUrl: string, input: { logoPath: string; sameAs: readonly string[] }): Json {
+export function organization(siteUrl: string, input: { logoPath: string; sameAs: readonly string[]; alternateName?: string }): Json {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "Use Origens",
+    ...(input.alternateName ? { alternateName: input.alternateName } : {}),
     url: absolute(siteUrl, "/"),
     logo: absolute(siteUrl, input.logoPath),
     ...(input.sameAs.length > 0 ? { sameAs: [...input.sameAs] } : {}),

@@ -9,13 +9,24 @@ const ALL_FAMILY_NAMES = DESIGN_FAMILIES.map((f) => f.name);
 
 describe("region home copy", () => {
   test("given the Sul, when title and description are built, then they follow the reviewed wording", () => {
-    expect(regionTitle("sul")).toBe("Camisetas do Sul e da Sua Cidade");
-    expect(regionDescription("sul")).toBe("Encontre camisetas de cidades do Paraná, de Santa Catarina e do Rio Grande do Sul. Escolha sua cidade, explore as estampas e vista suas origens.");
+    expect(regionTitle("sul")).toBe("Use Sul: Camisetas do Sul e da Sua Cidade");
+    expect(regionDescription("sul")).toBe("Use Sul: camisetas de cidades do Paraná, de Santa Catarina e do Rio Grande do Sul. Escolha sua cidade, explore as estampas e vista suas origens.");
   });
 
-  test("given a region with many states, when the description is built, then it names the region instead of a long list", () => {
-    expect(regionDescription("norte")).toContain("cidades do Norte");
-    for (const region of Object.keys(REGIONS) as (keyof typeof REGIONS)[]) expect(regionDescription(region).length, region).toBeLessThanOrEqual(160);
+  test("given each region, when title and description are built, then they lead with the brand people search for", () => {
+    expect(regionTitle("norte")).toBe("Use Norte: Camisetas do Norte e da Sua Cidade");
+    expect(regionTitle("centro-oeste")).toBe("Use Centro: Camisetas do Centro-Oeste e da Sua Cidade");
+    for (const region of Object.keys(REGIONS) as (keyof typeof REGIONS)[]) expect(regionDescription(region).startsWith(`${REGIONS[region].brand}: `), region).toBe(true);
+  });
+
+  test("given a region whose state names do not fit a snippet, when the description is built, then it lists the UFs, whole and under the limit", () => {
+    expect(regionDescription("norte")).toContain("cidades do Norte (AC, AM, AP, PA, RO, RR e TO)");
+    expect(regionDescription("centro-oeste")).toContain("cidades do Centro-Oeste (DF, GO, MS e MT)");
+    for (const region of Object.keys(REGIONS) as (keyof typeof REGIONS)[]) {
+      const description = regionDescription(region);
+      expect(description.length, region).toBeLessThanOrEqual(160);
+      expect(description.endsWith("…"), region).toBe(false);
+    }
   });
 
   test("given the three regions, when titles are built, then they are all different", () => {

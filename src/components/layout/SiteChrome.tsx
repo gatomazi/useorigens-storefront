@@ -321,7 +321,7 @@ export function Footer({ region, syncedAt, onBrand = false }: { region: RegionSl
       </div>
 
       <div className="wrap border-t border-line py-6">
-        <p className="t-small max-w-xl text-ink-soft">A experiência regional da Use {r.name}, agora dentro da Use Origens.</p>
+        <p className="t-small max-w-xl text-ink-soft">A experiência regional da {r.brand}, agora dentro da Use Origens.</p>
         <p className="t-caption mt-3 max-w-3xl">
           Você escolhe a cidade e o estilo aqui e finaliza a compra {checkout.finishIn}, onde ficam tamanho, cor, frete e pagamento.
           {updated ? ` Preços e disponibilidade atualizados em ${updated}.` : ""}
