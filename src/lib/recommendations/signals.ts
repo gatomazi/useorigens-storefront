@@ -16,7 +16,7 @@ const STOPWORDS = new Set([
   // print/piece words: "Pocket", "Club", "Edition", "P&B" never say what the design is about
   "pocket", "club", "edition", "pb", "p", "b", "colored", "clean", "minimal", "essencia", "dizeres", "lenda", "treino", "regional",
   // the city families (a city product is ALWAYS one of them: they say nothing about affinity)
-  "origem", "coordenadas", "legado", "traco", "territorio", "tipografia", "gentilico", "pin", "feito", "personalizado", "personalizada", "localidade",
+  "origem", "coordenadas", "legado", "traco", "territorio", "tipografia", "gentilico", "pin", "ruas", "feito", "personalizado", "personalizada", "localidade",
 ]);
 
 /**

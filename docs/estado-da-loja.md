@@ -223,8 +223,9 @@ O proxy não passa pelas rotas `/api`, então elas não têm a trava de catálog
 
 **Classificação dos produtos** (`src/lib/catalog/parse.ts`, `indexer.ts`)
 - O nome do produto decide a cidade e a família: `<título> | <Família> [UF]` ou `Feito em <Cidade> [- UF]`. O que não casa vira **merch**, ou seja, produto avulso. Nada é adivinhado.
-- São 9 famílias de estampa, nesta ordem: Ponto de Origem, Feito em, Coordenadas, Legado, Território, Tipografia, Traço, Gentílico e Pin (`families.ts`). Algumas têm variantes, como regional, personalizado, localidade ou centro. Uma cidade pode ter só parte delas: nada no site supõe um número fixo.
+- São 10 famílias de estampa, nesta ordem: Ponto de Origem, Feito em, Coordenadas, Legado, Território, Tipografia, Traço, Gentílico, Pin e Ruas de Origem (`families.ts`). Algumas têm variantes, como regional, personalizado, localidade ou centro. Uma cidade pode ter só parte delas: nada no site supõe um número fixo.
 - Pin (modelo 9, 30/10/2026): o nome da cidade com um pin, sem mapa. Nome na INK `<Cidade> | Pin <UF>` (no DF, a RA: `SCIA | Pin DF`), categorias internas `ZZ - SU|CO|NO - PIN` e `ZZ - SU|CO|NO - PIN - <UF>`. Criada direto na loja única pelo migrador (modelo `pin`).
+- Ruas de Origem (modelo 10, 03/12/2026): o mapa das ruas da cidade. Nome na INK `<Cidade> | Ruas <UF>` (no DF, a RA: `SCIA | Ruas DF`), R$ 119,90 sem promoção, categorias internas `ZZ - SU|CO|NO - RUAS` e `ZZ - SU|CO|NO - RUAS - <UF>` (além de `Seu Lugar`, `ZZ - SU|CO|NO` e `ZZ - SU|CO|NO - <UF>`). "Ruas de Origem" é só o nome da família e da sub de navegação do site, não uma categoria de produto. Criada direto na loja única (modelo `ruas` do migrador), cadastrada pelo painel da INK.
 - Ranking: a variante principal vem primeiro, depois a prioridade da loja, depois o id da INK.
 
 **Peças** (`garment-index.json`)

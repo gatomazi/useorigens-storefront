@@ -87,6 +87,10 @@ describe("chave de identidade", () => {
     expect(MODELO_PARA_FAMILIA.pin).toBe("pin");
     expect(chaveMigracaoDoVinculo({ cityId: "4106902", designFamily: "pin", designVariant: "base" })).toEqual({ ok: true, chave: "pin/PR/curitiba" });
   });
+  test("given o modelo 10 (ruas) do migrador, then a chave e a família se correspondem nos dois sentidos", () => {
+    expect(MODELO_PARA_FAMILIA.ruas).toBe("ruas");
+    expect(chaveMigracaoDoVinculo({ cityId: "4106902", designFamily: "ruas", designVariant: "base" })).toEqual({ ok: true, chave: "ruas/PR/curitiba" });
+  });
 });
 
 describe("modo sombra", () => {
