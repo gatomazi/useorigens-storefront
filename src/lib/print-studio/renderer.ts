@@ -1,11 +1,13 @@
-import { parseCityValue } from "../geo/brazil-cities";
 import { BUILTIN_FONTS, type ImageLayer, type MapSpec, type PrintLayer, type PrintProject, type TextLayer, type Underline } from "./model";
 import { loadMaps, type MapData } from "./maps";
 import { pdfFontCharacterError } from "./pdf-fonts";
 
 export type LayerBounds = { id: string; x: number; y: number; width: number; height: number };
-export type RenderResources = { families: Map<string, string>; images: Map<string, HTMLImageElement>; /** Present when the project has a map layer. */ maps?: MapData };
-export const hasMap = (project: PrintProject) => project.layers.some((l) => l.kind === "image" && l.visible && l.map);
+export type RenderResources = { families: Map<string, string>; images: Map<string, HTMLImageElement>; /** Present when the project has a map layer: the states it draws. */ maps?: MapData };
+/** The state a map layer draws: the one in its answer ("Nome/UF" or "/UF"), or the slot's example while nobody has answered; null for an empty answer. */
+export const mapState = (map: MapSpec): string | null => /\/([A-Z]{2})$/.exec(map.city ?? map.slot.example)?.[1] ?? null;
+/** The states the project's map layers draw, so the resources load only those files. */
+export const mapStates = (project: PrintProject): string[] => project.layers.flatMap((l) => (l.kind === "image" && l.visible && l.map ? mapState(l.map) ?? [] : []));
 const loadedFonts = new Map<string, { dataUrl: string; weight: number; face: FontFace }>();
 const loadedImages = new Map<string, { dataUrl: string; image: Promise<HTMLImageElement> }>();
 
@@ -51,10 +53,33 @@ export async function loadResources(project: PrintProject): Promise<RenderResour
     if (img.naturalWidth !== layer.asset.width || img.naturalHeight !== layer.asset.height) throw new Error(`As dimensões de “${layer.asset.name}” não correspondem à imagem.`);
     images.set(layer.id, img);
   }));
-  return { families, images, ...(hasMap(project) ? { maps: await loadMaps() } : {}) };
+  const states = mapStates(project);
+  return { families, images, ...(states.length ? { maps: await loadMaps(states) } : {}) };
 }
 
-function setTextStyle(context: CanvasRenderingContext2D, layer: TextLayer, resources: RenderResources) {
+/** The lines of a layer with a `lead` (see `TextLayer.lead`), measured with the context's font as it is set: the layer's own, at its nominal size. */
+function leadLines(context: CanvasRenderingContext2D, layer: TextLayer): string[] {
+  const words = layer.text.split(/\s+/).filter(Boolean);
+  const lead = Math.trunc(layer.lead ?? 0);
+  if (!layer.boxWidth || lead < 1 || words.length <= lead) return layer.text.split("\n");
+  const width = (text: string) => context.measureText(text).width;
+  const all = words.join(" ");
+  if (width(all) <= layer.boxWidth) return [all];
+  const opener = words.slice(0, lead).join(" ");
+  const name = words.slice(lead);
+  // A name that fits alone goes below its opener; one that does not is split in two (a single word cannot be: it shrinks to fit).
+  if (name.length < 2 || width(name.join(" ")) <= layer.boxWidth) return [opener, name.join(" ")];
+  let best = 1;
+  let gap = Infinity;
+  for (let i = 1; i < name.length; i++) {
+    const diff = Math.abs(width(`${opener} ${name.slice(0, i).join(" ")}`) - width(name.slice(i).join(" ")));
+    if (diff < gap) { gap = diff; best = i; }
+  }
+  return [`${opener} ${name.slice(0, best).join(" ")}`, name.slice(best).join(" ")];
+}
+
+/** Sets the context's font for a layer and returns the size it is drawn at (smaller than its own when the widest line is wider than the box) and its lines. */
+function setTextStyle(context: CanvasRenderingContext2D, layer: TextLayer, resources: RenderResources): { fontSize: number; lines: string[] } {
   const family = resources.families.get(layer.fontId);
   if (!family) throw new Error("Uma fonte da composição não foi carregada.");
   context.font = `${layer.weight} ${layer.fontSize}px ${family}`;
@@ -65,17 +90,18 @@ function setTextStyle(context: CanvasRenderingContext2D, layer: TextLayer, resou
   context.textAlign = "left";
   context.letterSpacing = `${layer.letterSpacing}px`;
   context.fontKerning = "normal";
+  const lines = leadLines(context, layer);
   const fit = layer.boxWidth ?? layer.maxWidth;
   if (fit) {
-    const width = Math.max(...layer.text.split("\n").map((line) => context.measureText(line).width));
+    const width = Math.max(...lines.map((line) => context.measureText(line).width));
     if (width > fit) {
       const ratio = fit / width;
       context.font = `${layer.weight} ${layer.fontSize * ratio}px ${family}`;
       context.letterSpacing = `${layer.letterSpacing * ratio}px`;
-      return layer.fontSize * ratio;
+      return { fontSize: layer.fontSize * ratio, lines };
     }
   }
-  return layer.fontSize;
+  return { fontSize: layer.fontSize, lines };
 }
 
 /** Distance from the layer top to the first baseline. A fixed box anchors on the cap height, so accents never move a locked composition, and a shrunk line keeps its vertical centre. */
@@ -89,8 +115,7 @@ function firstAscent(context: CanvasRenderingContext2D, layer: TextLayer, lines:
 
 export function measureLayer(context: CanvasRenderingContext2D, layer: PrintLayer, resources: RenderResources): LayerBounds {
   if (layer.kind === "image") return { id: layer.id, x: layer.x, y: layer.y, width: layer.width, height: layer.width * layer.asset.height / layer.asset.width };
-  const fontSize = setTextStyle(context, layer, resources);
-  const lines = layer.text.split("\n");
+  const { fontSize, lines } = setTextStyle(context, layer, resources);
   const metrics = lines.map((line) => context.measureText(line || " "));
   const ascent = firstAscent(context, layer, lines, fontSize);
   const descent = Math.max(0, ...metrics.map((m) => m.actualBoundingBoxDescent));
@@ -103,8 +128,8 @@ export function measureLayer(context: CanvasRenderingContext2D, layer: PrintLaye
 
 /** Height added by a text layer's lines after the first, at the size it is drawn. */
 function extraLinesHeight(context: CanvasRenderingContext2D, layer: TextLayer, resources: RenderResources) {
-  const lines = layer.text.split("\n").length;
-  return lines > 1 ? (lines - 1) * setTextStyle(context, layer, resources) * layer.lineHeight : 0;
+  const { fontSize, lines } = setTextStyle(context, layer, resources);
+  return lines.length > 1 ? (lines.length - 1) * fontSize * layer.lineHeight : 0;
 }
 
 /** The widest drawn line of each group of block-centred layers (`TextLayer.blockCenter`), at the size each layer is drawn. */
@@ -112,48 +137,35 @@ function blockWidths(context: CanvasRenderingContext2D, project: PrintProject, r
   const widths = new Map<string, number>();
   for (const layer of project.layers) {
     if (layer.kind !== "text" || !layer.visible || !layer.blockCenter || !layer.groupId) continue;
-    setTextStyle(context, layer, resources);
-    const width = Math.max(0, ...layer.text.split("\n").map((line) => context.measureText(line).width));
+    const { lines } = setTextStyle(context, layer, resources);
+    const width = Math.max(0, ...lines.map((line) => context.measureText(line).width));
     widths.set(layer.groupId, Math.max(widths.get(layer.groupId) ?? 0, width));
   }
   return widths;
 }
 
 /**
- * The customer's state with every municipality outlined and their own filled. The state is fitted into the layer's box and centred in it. A base
- * nobody has answered yet (the studio, a saved template's thumbnail) draws the slot's example city; an answer that is no city, or a state the map
- * data does not have, draws nothing (the page says the preview is only an illustration).
+ * The customer's state with every municipality outlined and none marked (the final art, with the customer's municipality, is made by the team
+ * after the order). The state is fitted into the layer's box, centred across it and against its top, where the Origem sets its map under the text.
+ * An empty answer, or a state the map data does not have, draws nothing.
  */
 function paintMap(context: CanvasRenderingContext2D, map: MapSpec, box: LayerBounds, maps: MapData | undefined) {
-  const city = parseCityValue(map.city ?? map.slot.example);
-  const state = city ? maps?.[city.uf] : undefined;
-  if (!city || !state) return;
+  const uf = mapState(map);
+  const state = uf ? maps?.[uf] : undefined;
+  if (!state) return;
   const fit = Math.min(box.width / state.w, box.height / state.h);
-  const [x0, y0] = [box.x + (box.width - state.w * fit) / 2, box.y + (box.height - state.h * fit) / 2];
-  const trace = (rings: number[][]) => {
-    for (const ring of rings) {
-      context.moveTo(x0 + ring[0] * fit, y0 + ring[1] * fit);
-      for (let i = 2; i < ring.length; i += 2) context.lineTo(x0 + ring[i] * fit, y0 + ring[i + 1] * fit);
-      context.closePath();
-    }
-  };
+  const [x0, y0] = [box.x + (box.width - state.w * fit) / 2, box.y];
   context.save();
   context.lineJoin = "round";
   context.lineWidth = map.stroke;
   context.strokeStyle = map.ink;
   context.beginPath();
-  for (const rings of Object.values(state.cities)) trace(rings);
-  context.stroke();
-  const own = state.cities[city.name];
-  if (own) {
-    context.beginPath();
-    trace(own);
-    context.fillStyle = map.highlight;
-    context.strokeStyle = map.highlight;
-    context.lineWidth = map.stroke * 2;
-    context.fill("evenodd");
-    context.stroke();
+  for (const ring of state.rings) {
+    context.moveTo(x0 + ring[0] * fit, y0 + ring[1] * fit);
+    for (let i = 2; i < ring.length; i += 2) context.lineTo(x0 + ring[i] * fit, y0 + ring[i + 1] * fit);
+    context.closePath();
   }
+  context.stroke();
   context.restore();
 }
 
@@ -163,9 +175,9 @@ function drawText(context: CanvasRenderingContext2D, text: string, x: number, y:
 }
 
 /** The rule of `TextLayer.underline`: from where the line's name starts (after the skipped words) to where it ends plus the extension, with a dot at the right end. */
-function paintUnderline(context: CanvasRenderingContext2D, underline: Underline, line: string, x: number, width: number, baseline: number) {
+function paintUnderline(context: CanvasRenderingContext2D, underline: Underline, line: string, x: number, width: number, baseline: number, before: number) {
   const words = line.trim().split(/\s+/);
-  const skip = underline.skip ?? 0;
+  const skip = Math.max(0, (underline.skip ?? 0) - before); // words skipped on the lines above count: a name set on its own line is underlined whole
   if (!line.trim() || words.length <= skip) return; // nothing after the skipped words: nothing to underline
   const start = x + (skip ? context.measureText(`${words.slice(0, skip).join(" ")} `).width : 0);
   const y = baseline + underline.gap;
@@ -231,8 +243,7 @@ export function paintProject(canvas: HTMLCanvasElement, project: PrintProject, r
       if (!img) throw new Error(`A imagem “${layer.name}” não foi carregada.`);
       context.drawImage(img, layer.x, layer.y, box.width, box.height);
     } else {
-      const fontSize = setTextStyle(context, layer, resources);
-      const lines = layer.text.split("\n");
+      const { fontSize, lines } = setTextStyle(context, layer, resources);
       const ascent = firstAscent(context, layer, lines, fontSize);
       const stroke = (layer.stroke ?? 0) * fontSize / layer.fontSize;
       if (layer.arc) {
@@ -251,7 +262,7 @@ export function paintProject(canvas: HTMLCanvasElement, project: PrintProject, r
         const offset = layer.align === "center" ? (box.width - lineWidth) / 2 : layer.align === "right" ? box.width - lineWidth : blockShift;
         const baseline = layer.y + ascent + index * fontSize * layer.lineHeight;
         drawText(context, line, layer.x + offset, baseline, stroke);
-        if (layer.underline && index === lines.length - 1) paintUnderline(context, layer.underline, line, layer.x + offset, lineWidth, baseline);
+        if (layer.underline && index === lines.length - 1) paintUnderline(context, layer.underline, line, layer.x + offset, lineWidth, baseline, lines.slice(0, index).join(" ").split(/\s+/).filter(Boolean).length);
       });
     }
   }

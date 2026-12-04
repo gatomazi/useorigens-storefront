@@ -1,4 +1,4 @@
-import { parseCityValue } from "../geo/brazil-cities";
+import { BRAZIL_UFS, parseCityValue } from "../geo/brazil-cities";
 import { BUILTIN_FONTS, type PrintProject, type SlotChoice, type TextLayer, type TextSlot } from "../print-studio/model";
 import { pdfFontCharacterError } from "../print-studio/pdf-fonts";
 import { fontOptionWeight } from "../print-studio/font-options";
@@ -198,11 +198,32 @@ function breakLines(text: string, maxLines: number) {
   return [groups.slice(0, Math.ceil(groups.length / 3)), groups.slice(Math.ceil(groups.length / 3), Math.ceil(groups.length * 2 / 3)), groups.slice(Math.ceil(groups.length * 2 / 3))].map((g) => g.join(" ")).filter(Boolean).join("\n");
 }
 
+/** Where the answers keep the state a customer picked in a city question ("cidade:uf") while the city itself is not picked yet. Only the preview reads it. */
+export const stateKey = (field: string) => `${field}:uf`;
+/**
+ * The answers' view of a city question's state for the preview: the picked state, else the one of the picked city, else none ("").
+ * Returns the `stateKey` entry of each city question of `fields`, to add to the answers `fieldEdits` reads.
+ */
+export const stateAnswers = (fields: readonly Pick<ArtworkField, "id" | "input">[], answers: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(fields.filter((f) => f.input === "city").map((f) => [stateKey(f.id), answers[stateKey(f.id)] || parseCityValue(normalizeValue(answers[f.id] ?? ""))?.uf || ""]));
+/**
+ * What a map layer is answered with: the city ("Nome/UF") when it is picked, "/UF" when only the state is, "" when neither. A browser sends the state
+ * key always (empty: nothing picked, even if the preview would fill in an example city); a saved request has only the city.
+ */
+function mapAnswer(field: string, values: Record<string, string>): string {
+  const city = normalizeValue(values[field] ?? "");
+  const picked = parseCityValue(city);
+  const state = values[stateKey(field)];
+  if (state === undefined) return picked ? city : "";
+  if (picked?.uf === state) return city;
+  return BRAZIL_UFS.includes(state) ? `/${state}` : "";
+}
+
 /** The slot layers' texts for these answers, as edits on the base's own font and colour. */
 export function fieldEdits(base: PrintProject, values: Record<string, string>): ArtworkEdit[] {
   return slotLayers(base).map(({ id, fontId, color, slot, map }) => {
-    // A map takes the city as the customer's answer ("Nome/UF"), not the way a print writes it ("UF - NOME").
-    if (map) { const city = normalizeValue(values[slot.field] ?? ""); return { id, fontId, color, text: parseCityValue(city) ? city : "" }; }
+    // A map takes the city as the customer's answer ("Nome/UF"), not the way a print writes it ("UF - NOME"), or just the state ("/UF") once that is picked.
+    if (map) return { id, fontId, color, text: mapAnswer(slot.field, values) };
     // A silent question (the city of a "Seu bairro" shirt) is answered and kept with the request, and prints nothing.
     if (slot.silent) return { id, fontId, color, text: "" };
     const value = breakLines(applyCase(slotValue(slot, values[slot.field] ?? ""), slot.textCase), slot.maxLines ?? 1);

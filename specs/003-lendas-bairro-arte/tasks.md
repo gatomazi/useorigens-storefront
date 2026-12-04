@@ -43,7 +43,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
   - How: `SlotChoice.target` aceita `"text"`; o `template` usa `{artigo}` (ex.: "LÁ {artigo} {bairro}"); `fieldEdits` troca `{artigo}` pelo valor escolhido; `default` = "DE".
   - Verify: testes de `parseProject` e de `fieldEdits` ("LÁ DE SCHARLAU", "LÁ DA SCHARLAU", "LÁ DO CENTRO"); recusa `{artigo}` sem escolha ligada.
 - [x] **T12. Dados dos mapas de RS, SC e PR** (R7)
-  - How: `scripts/malha-sul.mjs` baixa a malha municipal do IBGE (`api/v3/malhas/estados/{43,42,41}?intrarregiao=municipio`), simplifica os traços (limite de tamanho, ≤ 400 KB juntos) e grava `src/lib/print-studio/maps/sul.json` com o contorno do estado e o desenho de cada município por código IBGE.
+  - How: `scripts/malha-sul.mjs` (hoje `scripts/build-malhas.mts`, dos 27 estados em arquivos separados: T17) baixa a malha municipal do IBGE (`api/v3/malhas/estados/{43,42,41}?intrarregiao=municipio`), simplifica os traços (limite de tamanho, ≤ 400 KB juntos) e grava `src/lib/print-studio/maps/sul.json` com o contorno do estado e o desenho de cada município por código IBGE.
   - Verify: os 1.191 códigos de `data/geo/municipios-brasil.json` (RS, SC, PR) têm desenho; o arquivo pesa no máximo o limite; o script roda do zero.
 - [x] **T13. Camada de mapa no estúdio** (R7, R10)
   - How: o mapa é uma camada de imagem com `map` (`slot` de cidade, cores de traço e de destaque; a imagem só dá a proporção da caixa), o que deixa o estúdio e a lista de camadas como estão, em vez de um terceiro tipo de camada; `parseProject` valida; `renderer.ts` desenha com `Path2D` o estado da cidade escolhida e pinta o município (o mesmo `paintProject` serve ao navegador e ao servidor); sem cidade, mostra o exemplo; os dados do mapa carregam sob demanda, só na página do modelo.
@@ -63,5 +63,8 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T16. Prévia do Seu bairro só com texto e sublinhado, uma base por região** (R7, R8, R10)
   - How: `TextLayer.underline` (traço, ponto na ponta, `skip` de palavras: o traço começa no nome, depois de "LÁ DE") desenhado pelo mesmo `paintProject`; `TextSlot.silent` faz a pergunta da cidade valer para o pedido sem imprimir; `scripts/bairro-base.py` gera as 6 bases (3 regiões × escura/clara) com a cor do sublinhado de cada região do `UF_CONFIG` do gerador.
   - Verify: testes do sublinhado (começo, fim, ponto, sem palavra, redimensionar), do `silent` e do aviso; prévias das 6 bases conferidas contra uma arte da Origem (traço 35 px abaixo da linha de base); ida e volta das bases pelo modelo com diferença zero.
-- [ ] **T15 (refeito). Passos de painel do Seu bairro com as bases novas** (importar `seu-bairro-sul-escura` e `-clara`, trocar a arte no modelo, rascunho, publicar só com OK, pedido de teste).
+- [x] **T17. Mapa limpo do estado e quebra de linha da Origem no Seu bairro** (R7)
+  - How: os dados passam a um arquivo por estado (27, 1,1 MB; só o escolhido é baixado); `MapSpec` perde o destaque; `TextLayer.lead` quebra a linha pela largura, como `calcular_linhas`; o estado escolhido chega à prévia pela chave `cidade:uf` antes de a cidade ser escolhida.
+  - Verify: `print-studio-map`, `print-studio-lead` (os mesmos casos do `calcular_linhas`, com a fonte real) e `seu-bairro-arte`; prints em `docs/screenshots/bairro-arte/`.
+- [ ] **T15 (refeito de novo). Passos de painel do Seu bairro com as bases novas (texto, sublinhado e mapa)** (reimportar `seu-bairro-sul-escura` e `-clara`, trocar a arte no modelo, rascunho, publicar só com OK, pedido de teste).
 

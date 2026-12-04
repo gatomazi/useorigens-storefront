@@ -5,7 +5,7 @@ import { artworkAnswerLines, fieldAnswerText, initialValues, lineLabelOf, normal
 import { CONTACT_CONFIRM_TEXT, CONTACT_KEYS, CONTACT_NOTICE, validateContact } from "@/lib/customization/contact";
 import type { Customizer } from "@/lib/site-config/schema";
 import type { StartProductsResult, SubmitResult } from "@/app/[region]/personalizar/actions";
-import { artworkFields, composeArtwork, fieldEdits, fieldsCopy, fieldsSummary, initialArtworkEdits, previewNotice, validateArtworkInput, type ArtworkEdit } from "@/lib/customization/artwork";
+import { artworkFields, composeArtwork, fieldEdits, fieldsCopy, fieldsSummary, initialArtworkEdits, previewNotice, stateAnswers, validateArtworkInput, type ArtworkEdit } from "@/lib/customization/artwork";
 import { takePrefill } from "@/lib/customization/live-banner";
 import { choiceLabel, choiceOf, MAX_FAMILY_ARTS, offersChoice, type ArtChoice } from "@/lib/customization/studio-arts";
 import { SHIRT_COLORS, shirtColor, shirtColorsFor } from "@/lib/customization/shirts";
@@ -116,7 +116,8 @@ export function CustomizerForm({
   const showingExample = slots.some((f) => f.input !== "choice" && !f.optional && !fieldValues[f.id]?.trim());
   // An optional line keeps its example only while nothing has been typed: once the customer writes, a line left empty draws nothing.
   const typedAny = slots.some((f) => f.input !== "choice" && fieldValues[f.id]?.trim());
-  const previewValues = useMemo(() => Object.fromEntries(slots.map((f) => [f.id, fieldValues[f.id]?.trim() ? fieldValues[f.id] : f.optional && typedAny ? "" : f.example])), [slots, fieldValues, typedAny]);
+  // The state picked in a city question reaches the preview before the city does (a map shows it); no state, no map, whatever the example says.
+  const previewValues = useMemo(() => ({ ...Object.fromEntries(slots.map((f) => [f.id, fieldValues[f.id]?.trim() ? fieldValues[f.id] : f.optional && typedAny ? "" : f.example])), ...stateAnswers(slots, fieldValues) }), [slots, fieldValues, typedAny]);
   const [artworkReady, setArtworkReady] = useState(false);
   const fieldMode = slots.length > 0;
   const artworkInput = fieldMode ? { fields: fieldValues } : { layers: artworkEdits };

@@ -1,6 +1,6 @@
 // Prévia exata das bases do "Seu bairro", pelo mesmo desenho do servidor: cada exemplo vira um PNG sobre camiseta escura (a base escura) e clara (a
-// base clara), uma por região. Serve para conferir a composição, o sublinhado, a cor de cada região e o encolhimento de um nome comprido antes de
-// importar as bases.
+// base clara), uma por região. Serve para conferir a composição, o sublinhado, a cor de cada região, o mapa do estado e a quebra de linha de um
+// bairro comprido antes de importar as bases.
 //
 //   NODE_OPTIONS=--conditions=react-server npx tsx scripts/bairro-previa.mts output/bairro-base
 import { readFileSync, writeFileSync } from "node:fs";
@@ -16,6 +16,8 @@ const SAMPLES: Record<string, Record<string, string>> = {
   centro: { cidade: "Florianópolis/SC", artigo: "DO", bairro: "Centro" },
   foz: { cidade: "Foz do Iguaçu/PR", artigo: "DE", bairro: "Vila Portes" },
   longo: { cidade: "Santa Terezinha de Itaipu/PR", artigo: "DA", bairro: "Jardim Botânico Alto" },
+  quebra: { cidade: "Manaus/AM", artigo: "DO", bairro: "Conjunto Cidade Nova Norte" },
+  mg: { cidade: "Belo Horizonte/MG", artigo: "DE", bairro: "Savassi" },
 };
 const SHIRTS = [["escura", "#151515"], ["clara", "#ffffff"]] as const;
 for (const [region, shirt] of ["sul", "norte", "centro-oeste"].flatMap((r) => SHIRTS.map(([s, c]) => [r, c, s] as const).map(([r2, c2, s2]) => [`${r2}-${s2}`, c2] as const))) {

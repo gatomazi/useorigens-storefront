@@ -37,6 +37,12 @@ export type TextLayer = BaseLayer & {
    * is centred in the box by its widest line, so a stack of words sits in the middle of the print whatever its longest word.
    */
   blockCenter?: boolean;
+  /**
+   * The first `lead` words are an opener ("LÁ DE"), not the name, and the text is set as the Origem sets a place name in its `boxWidth`: on one line
+   * when it fits; else the opener on one line and the name on the next; else the opener with the first words of the name and the rest below, split
+   * where the two lines come out most even. The text is one run of words: its own line breaks are not used.
+   */
+  lead?: number;
   underline?: Underline;
   /** Filled by the customer in the storefront; the rest of a base with slots stays locked. */
   slot?: TextSlot;
@@ -64,10 +70,11 @@ export type TextSlot = { field: string; label: string; template: string; textCas
 export type SlotChoice = { field: string; label: string; target: "color" | "text"; options: { value: string; label: string }[]; default: string };
 /**
  * An image layer that is drawn as the map of a customer's state instead of its picture (the asset only gives the box its proportions): every
- * municipality of the state in `ink`, thin lines of `stroke` px, and the customer's own municipality filled with `highlight`. `slot` is the city
- * question (`input: "city"`); `city` is the answer, "Nome/UF", put in by `composeArtwork`.
+ * municipality of the state outlined in `ink`, thin lines of `stroke` px, none of them marked. `slot` is the city question (`input: "city"`);
+ * `city` is the answer put in by `composeArtwork`: "Nome/UF", or "/UF" while the customer has only picked the state, or "" for no state yet
+ * (nothing is drawn). Left out (the studio, a saved template's thumbnail), the map shows the state of the slot's example city.
  */
-export type MapSpec = { slot: TextSlot; city?: string; ink: string; highlight: string; stroke: number };
+export type MapSpec = { slot: TextSlot; city?: string; ink: string; stroke: number };
 /** `pushedBy`: id of a text layer above the image; the image moves down by the height of that text's extra lines. */
 export type ImageLayer = BaseLayer & { kind: "image"; asset: ImageAsset; width: number; pushedBy?: string; map?: MapSpec };
 export type PrintLayer = TextLayer | ImageLayer;
@@ -171,8 +178,8 @@ function mapSpec(value: unknown): MapSpec {
   const m = object(value);
   const answer = m.city === undefined ? undefined : string(m.city, 70);
   const asked = slot(m.slot);
-  if (asked.input !== "city" || (answer !== undefined && !/^[^/]{1,60}\/[A-Z]{2}$/.test(answer))) throw new Error("O mapa do projeto precisa de uma pergunta de cidade.");
-  return { slot: asked, ...(answer === undefined ? {} : { city: answer }), ink: color(m.ink), highlight: color(m.highlight), stroke: number(m.stroke, 1, 60) };
+  if (asked.input !== "city" || (answer !== undefined && answer !== "" && !/^(?:[^/]{1,60})?\/[A-Z]{2}$/.test(answer))) throw new Error("O mapa do projeto precisa de uma pergunta de cidade.");
+  return { slot: asked, ...(answer === undefined ? {} : { city: answer }), ink: color(m.ink), stroke: number(m.stroke, 1, 60) };
 }
 function underline(value: unknown): Underline {
   const u = object(value);
@@ -205,7 +212,7 @@ export function parseProject(input: unknown): PrintProject {
     const base = { id: string(l.id, 100), name: string(l.name, 100), x: number(l.x, -10000, 10000), y: number(l.y, -10000, 10000), visible: l.visible, ...(l.groupId === undefined ? {} : { groupId: string(l.groupId, 100) }) };
     if (l.kind === "image") return { ...base, kind: "image", asset: imageAsset(l.asset), width: number(l.width, 1, 10000), ...(l.pushedBy === undefined ? {} : { pushedBy: string(l.pushedBy, 100) }), ...(l.map === undefined ? {} : { map: mapSpec(l.map) }) };
     if (l.kind !== "text" || !fontIds.has(String(l.fontId)) || !["left", "center", "right"].includes(String(l.align))) throw new Error("O projeto contém uma camada ou fonte desconhecida.");
-    return { ...base, kind: "text", text: string(l.text, 3000), fontId: String(l.fontId), fontSize: number(l.fontSize, 8, 2000), weight: number(l.weight, 100, 900), color: color(l.color), letterSpacing: number(l.letterSpacing, -100, 300), lineHeight: number(l.lineHeight, 0.7, 3), align: l.align as TextLayer["align"], ...(l.maxWidth === undefined ? {} : { maxWidth: number(l.maxWidth, 1, 8000) }), ...(l.boxWidth === undefined ? {} : { boxWidth: number(l.boxWidth, 1, 8000) }), ...(l.arc === undefined ? {} : { arc: number(l.arc, 100, 50000) }), ...(l.stroke === undefined ? {} : { stroke: number(l.stroke, 0, 200) }), ...(l.blockCenter === true ? { blockCenter: true } : {}), ...(l.underline === undefined ? {} : { underline: underline(l.underline) }), ...(l.slot === undefined ? {} : { slot: slot(l.slot) }) };
+    return { ...base, kind: "text", text: string(l.text, 3000), fontId: String(l.fontId), fontSize: number(l.fontSize, 8, 2000), weight: number(l.weight, 100, 900), color: color(l.color), letterSpacing: number(l.letterSpacing, -100, 300), lineHeight: number(l.lineHeight, 0.7, 3), align: l.align as TextLayer["align"], ...(l.maxWidth === undefined ? {} : { maxWidth: number(l.maxWidth, 1, 8000) }), ...(l.boxWidth === undefined ? {} : { boxWidth: number(l.boxWidth, 1, 8000) }), ...(l.arc === undefined ? {} : { arc: number(l.arc, 100, 50000) }), ...(l.stroke === undefined ? {} : { stroke: number(l.stroke, 0, 200) }), ...(l.blockCenter === true ? { blockCenter: true } : {}), ...(l.lead === undefined ? {} : { lead: number(l.lead, 1, 10) }), ...(l.underline === undefined ? {} : { underline: underline(l.underline) }), ...(l.slot === undefined ? {} : { slot: slot(l.slot) }) };
   });
   if (new Set(layers.map((l) => l.id)).size !== layers.length) throw new Error("Existem camadas duplicadas no projeto.");
   // A pick-one field is asked once: it may not reuse a text field's name nor another pick-one's.

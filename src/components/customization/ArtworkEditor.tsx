@@ -1,6 +1,6 @@
 "use client";
 
-import { artworkFields, artworkFonts, editableTexts, fieldHint, fieldNote, fieldsCopy, typedPlate, type ArtworkEdit, type ArtworkField } from "@/lib/customization/artwork";
+import { artworkFields, artworkFonts, editableTexts, fieldHint, fieldNote, fieldsCopy, stateKey, typedPlate, type ArtworkEdit, type ArtworkField } from "@/lib/customization/artwork";
 import type { PrintProject } from "@/lib/print-studio/model";
 import { fontFamilyId, groupFontOptions, preferredFontVariant } from "@/lib/print-studio/font-options";
 import { useState, type ReactNode } from "react";
@@ -152,7 +152,7 @@ export function ArtworkFields({ base, values, onChange, errors, uid, legend, com
         }
         if (field.input === "city") return (
           <div key={field.id} className={styles.textGroup}>
-            <CityField id={id} label={field.label} tip={single ? compact && tip : tipFor(field)} value={value} onChange={set} error={error} describedBy={`${id}-help`} />
+            <CityField id={id} label={field.label} tip={single ? compact && tip : tipFor(field)} value={value} onChange={(next, uf) => onChange({ ...values, [field.id]: next, [stateKey(field.id)]: uf })} error={error} describedBy={`${id}-help`} />
             {help}
           </div>
         );

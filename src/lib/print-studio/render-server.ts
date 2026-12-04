@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { createCanvas, GlobalFonts, loadImage } from "@napi-rs/canvas";
 import type { ImageLayer, PrintProject } from "./model";
-import { hasMap, paintProject, type RenderResources } from "./renderer";
+import { mapStates, paintProject, type RenderResources } from "./renderer";
 import { loadMaps } from "./maps";
 
 /** Fonts already registered in this process, by content. `GlobalFonts` is process-wide, so each font file is registered once and then reused. */
@@ -37,7 +37,8 @@ export async function loadServerResources(project: PrintProject): Promise<Render
     if (image.width !== layer.asset.width || image.height !== layer.asset.height) throw new Error(`As dimensões de “${layer.asset.name}” não correspondem à imagem.`);
     images.set(layer.id, image);
   }));
-  return { families, images, ...(hasMap(project) ? { maps: await loadMaps() } : {}) } as unknown as RenderResources;
+  const states = mapStates(project);
+  return { families, images, ...(states.length ? { maps: await loadMaps(states) } : {}) } as unknown as RenderResources;
 }
 
 /** The art as a PNG, drawn by the same painter as the preview and the studio (`paintProject`); full size unless `width` is given. */
