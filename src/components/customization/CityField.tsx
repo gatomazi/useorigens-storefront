@@ -70,9 +70,10 @@ function Combobox({ id, label, tip, query, onType, options, onPick, onLeave, lis
 /**
  * A city of Brazil for a print ("PR - SANTA TEREZINHA DE ITAIPU"): the state, then the city, both typed with suggestions. The answer is "Nome/UF"
  * and exists only once a city of the list is picked; a full state or city name typed without picking counts when its field is left. The city
- * list (IBGE, ~50 KB) loads only where this field is shown.
+ * list (IBGE, ~50 KB) loads only where this field is shown. `onChange` also gets the state picked at that moment ("" for none), so a preview can
+ * show the state before the city is chosen.
  */
-export function CityField({ id, label, tip, value, onChange, error, describedBy }: { id: string; label: ReactNode; tip?: ReactNode; value: string; onChange: (value: string) => void; error?: string; describedBy: string }) {
+export function CityField({ id, label, tip, value, onChange, error, describedBy }: { id: string; label: ReactNode; tip?: ReactNode; value: string; onChange: (value: string, uf: string) => void; error?: string; describedBy: string }) {
   const picked = parseCityValue(value);
   const [uf, setUf] = useState(picked?.uf ?? "");
   const [ufQuery, setUfQuery] = useState(picked ? ufLabel(picked.uf) : "");
@@ -106,21 +107,21 @@ export function CityField({ id, label, tip, value, onChange, error, describedBy 
     setUf(next);
     setUfQuery(ufLabel(next));
     setQuery("");
-    if (value) onChange("");
+    onChange("", next);
     requestAnimationFrame(() => document.getElementById(id)?.focus());
   };
   const typeUf = (text: string) => {
     setUfQuery(text);
     if (uf) { setUf(""); setQuery(""); }
-    if (value) onChange("");
+    if (uf || value) onChange("", "");
   };
   const pickCity = (city: BrazilCity) => {
     setQuery(city.name);
-    onChange(cityValue(city));
+    onChange(cityValue(city), city.uf);
   };
   const typeCity = (text: string) => {
     setQuery(text);
-    if (value) onChange("");
+    if (value) onChange("", uf);
   };
 
   return (

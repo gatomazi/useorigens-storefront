@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { artworkFields, composeArtwork, fieldEdits, initialFieldValues } from "@/lib/customization/artwork";
+import { artworkFields, composeArtwork, fieldEdits, initialFieldValues, stateAnswers } from "@/lib/customization/artwork";
 import { liveExamples, savePrefill } from "@/lib/customization/live-banner";
 import type { PrintProject } from "@/lib/print-studio/model";
 import { ArtworkFields } from "./ArtworkEditor";
@@ -94,8 +94,9 @@ export function PersonalizationLive({ slug, href, baseUrl, title, subtitle, butt
   const preview = useMemo(() => {
     if (!base) return null;
     // An optional line the visitor leaves empty stays empty: it is not an invitation to show the base's example.
-    const shown = Object.fromEntries(artworkFields(base).map((f) => [f.id, current[f.id]?.trim() ? current[f.id] : touched && !f.optional ? f.example : ""]));
-    return composeArtwork(base, fieldEdits(base, shown));
+    const fields = artworkFields(base);
+    const shown = Object.fromEntries(fields.map((f) => [f.id, current[f.id]?.trim() ? current[f.id] : touched && !f.optional ? f.example : ""]));
+    return composeArtwork(base, fieldEdits(base, { ...shown, ...stateAnswers(fields, { ...current, ...shown }) }));
   }, [base, current, touched]);
 
   const stop = () => { if (!touched) setTouched(true); };

@@ -125,23 +125,25 @@ A segunda linha desenha amostras (4 linhas, 6 linhas, palavra comprida, uma linh
 
 Para publicar em produção: `/admin/estampas` → **Importar modelo** (`lendas.origens.json`) → conferir → **Salvar como modelo**. Depois, em `/admin/personalizacao`, no modelo Lendas, ligar a arte "Lendas" (uma versão, a base salva) e salvar; olhar o rascunho; publicar o modelo.
 
-### Seu bairro: mapa do estado e "LÁ DE / DA / DO"
+### Seu bairro: "LÁ DE / DA / DO {BAIRRO}", o sublinhado e o mapa limpo do estado
 
-A estampa do bairro é a composição da Origem (`arte-lojas/gerar_arte_completa.py`: "LÁ DE {NOME}" em Kesong no alto, o mapa do estado abaixo) com o **município do cliente pintado no mapa**. As bases saem de `scripts/bairro-base.py`:
+A prévia segue a arte da Origem (`arte-lojas/gerar_arte_completa.py`): "LÁ DE {NOME}" em Kesong no alto com o sublinhado do nome, e **embaixo o mapa do estado que o cliente escolheu**, com todos os municípios em traço fino e **nenhum marcado**. O mapa aparece assim que o **estado** é escolhido (antes da cidade) e muda quando ele troca de estado; sem estado, não há mapa. É só para dar noção: a arte final, com o município marcado, é feita pela equipe depois do pedido. As bases saem de `scripts/bairro-base.py`:
 
 ```zsh
-../arte-lojas/.venv/bin/python scripts/bairro-base.py output/bairro-base      # só pillow: gera a base escura e a clara
-NODE_OPTIONS=--conditions=react-server npx tsx scripts/bairro-previa.mts output/bairro-base   # amostras de RS, SC e PR com o mesmo desenho do site
+../arte-lojas/.venv/bin/python scripts/bairro-base.py output/bairro-base [sul] [norte] [centro-oeste]   # só pillow; sem região, gera as três
+NODE_OPTIONS=--conditions=react-server npx tsx scripts/bairro-previa.mts output/bairro-base               # amostras com o mesmo desenho do site
+npx tsx scripts/build-malhas.mts                                                                          # refaz os mapas dos 27 estados (malha do IBGE)
 ```
 
-- **Três perguntas**, nesta ordem: a **Cidade** (a própria camada do mapa pergunta; lista do IBGE), o **Artigo** (DE, DA ou DO, antes do bairro: é o que combina com o nome) e o **Bairro** (uma linha, até 30 letras). Sem cidade escolhida, a prévia mostra o exemplo (São Leopoldo, Scharlau).
-- **O mapa** é uma camada de imagem com `map`: o estúdio a trata como uma imagem (a figura só dá a proporção da caixa). Todos os municípios do estado em linha fina e o do cliente em destaque. **Uma base só para RS, SC e PR**: o mapa acompanha o estado da cidade. Uma cidade de outro estado fica sem mapa (a prévia é só uma ilustração).
-- **Os dados do mapa** (`src/lib/print-studio/maps/sul.json`, 194 KB) vêm da malha municipal do IBGE: `npx tsx scripts/build-malha-sul.mts` baixa, projeta, simplifica e confere que os **1.191 municípios** das listas de cidades têm desenho. Carregam sob demanda, só na página que tem a camada de mapa. Para outro estado, acrescente-o à lista `STATES` do script.
-- **O aviso** "Esta é só uma prévia para você visualizar. A arte final é criada pela nossa equipe depois do pedido." aparece logo abaixo da prévia, só em base com mapa. O fio que a Origem liga do nome ao município **não** entra: a equipe faz a arte final.
+- **Três perguntas**, nesta ordem: a **Cidade** (Estado e depois a cidade, lista do IBGE; é a pergunta da camada de mapa: vai com o pedido para a equipe), o **Artigo** (DE, DA ou DO, antes do bairro: é o que combina com o nome) e o **Bairro** (uma linha, até 30 letras). Sem resposta, a prévia mostra o exemplo (Scharlau) e nenhum mapa.
+- **Quebra de linha como a da Origem** (`TextLayer.lead`: as 2 primeiras palavras, "LÁ DE", abrem o texto; o desenho decide pela largura, `boxWidth` 3600 px a 230 px de fonte): cabendo, uma linha só ("LÁ DE SÃO LEOPOLDO"); senão "LÁ DE" numa linha e o nome na de baixo ("LÁ DE" / "SÃO SEBASTIÃO DO PARAÍSO"); se nem o nome cabe sozinho, o nome é dividido no ponto em que as duas linhas ficam mais parecidas ("LÁ DE SANTA" / "TEREZINHA DE ITAIPU"). As linhas ficam a 230 px uma da outra, como na Origem. Uma palavra só mais larga que a caixa encolhe. O mesmo desenho vale no navegador e no servidor.
+- **O sublinhado** é `TextLayer.underline`: traço de 11 px 35 px abaixo da linha de base (medido numa arte pronta da Origem), que vai até o fim da última linha mais 50 px e termina num ponto de 20 px de raio. Numa linha só ele começa no nome (`skip: 2` palavras: "LÁ DE" fica de fora); com o nome na linha de baixo, ele cobre a linha inteira (as palavras puladas já ficaram na linha de cima). O fio que a Origem liga do nome ao município **não** entra.
+- **O mapa** é `ImageLayer.map`: os dados de cada estado ficam em `src/lib/print-studio/maps/estados/<UF>.json` (27 arquivos de 9 a 155 KB, 1,1 MB no total; a página baixa só o do estado escolhido), gerados por `scripts/build-malhas.mts` a partir da malha municipal do IBGE (Fernando de Noronha fica de fora, para não encolher Pernambuco). O desenho é centrado na caixa da camada e encostado no topo dela. O estado escolhido chega à prévia antes da cidade pela chave `cidade:uf` das respostas (`stateKey` em `artwork.ts`); o servidor só lê a cidade, e a chave nunca vai para o pedido.
+- **Uma base por região**, porque a cor do sublinhado é a da região na Origem (`UF_CONFIG`): Sul bege (`#d6ba8d`) na camiseta escura e oliva (`#4d543d`) na clara; Centro-Oeste laranja (`#e39a2d`) e marrom (`#5a2e1b`); Norte verde (`#a8c686`) e azul (`#2f5d73`). Cada região tem a escura (letra e mapa claros) e a clara (letra e mapa pretos): `seu-bairro-{regiao}-escura` e `-clara`. O mapa mostra o estado que o cliente escolher, de qualquer região.
+- **O aviso** "Esta é só uma prévia para você visualizar. A arte final é criada pela nossa equipe depois do pedido." aparece logo abaixo da prévia, em base com camada de mapa (ou com pergunta `silent`, que as primeiras bases do bairro usavam).
 - **Fonte**: Xiangcui Kesong (OFL 1.1), recorte só com maiúsculas, números e pontuação (23 KB; o original tem 20 MB). Detalhes e o comando em `FONTES-GOOGLE.md`.
-- **Duas bases**: `seu-bairro-escura` (letra clara, para camiseta escura) e `seu-bairro-clara` (letra preta, para camiseta clara).
 
-Para publicar em produção: `/admin/estampas` → **Importar modelo** nas duas bases → conferir → **Salvar como modelo**. Depois, em `/admin/personalizacao`, no modelo "Seu bairro", ligar a arte "Seu bairro" com **uma versão** (base escura e, em "camiseta clara", a clara) e salvar; **manter os campos Cidade e Bairro do modelo** (a volta ao formulário de hoje se a base não abrir); olhar o rascunho e publicar.
+Para publicar em produção: `/admin/estampas` → **Importar modelo** na escura e na clara da região → conferir → **Salvar como modelo** (uma de cada vez). Depois, em `/admin/personalizacao`, no modelo "Seu bairro" da região, ligar a arte "Seu bairro" com **uma versão** (a escura em "camisetas escuras e coloridas" e a clara em "branca, cinza e amarela") e salvar; **manter os campos Cidade e Bairro do modelo** (a volta ao formulário de hoje se a base não abrir); olhar o rascunho e publicar.
 
 ## Pedido de estampa para bairro (só solicitação)
 
