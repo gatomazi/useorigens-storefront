@@ -73,8 +73,11 @@ describe("camada de mapa do estúdio", () => {
     expect(Math.min(...calls.moves.map(([, y]) => y))).toBeGreaterThanOrEqual(top - 1);
   });
 
-  test("sem cidade, ou com um estado que o mapa não tem, nada é desenhado", () => {
-    expect(draw(base()).moves).toHaveLength(0);
+  test("a base ainda sem resposta desenha a cidade de exemplo; uma resposta que não é cidade, ou um estado que o mapa não tem, não desenha nada", () => {
+    const example = draw(base());
+    expect(example.moves.length).toBeGreaterThan(0); // o estúdio e a miniatura do modelo mostram o mapa da cidade de exemplo
+    expect(example.fills).toEqual(["#c9a33a"]);
+    expect(draw(withCity("lixo")).moves).toHaveLength(0);
     expect(draw(withCity("São Paulo/SP")).moves).toHaveLength(0);
     expect(draw(withCity("Foz do Iguaçu/PR")).moves.length).toBeGreaterThan(0);
   });

@@ -120,11 +120,12 @@ function blockWidths(context: CanvasRenderingContext2D, project: PrintProject, r
 }
 
 /**
- * The customer's state with every municipality outlined and their own filled. The state is fitted into the layer's box and centred in it; with no
- * city yet, or a state the map data does not have, nothing is drawn (the page says the preview is only an illustration).
+ * The customer's state with every municipality outlined and their own filled. The state is fitted into the layer's box and centred in it. A base
+ * nobody has answered yet (the studio, a saved template's thumbnail) draws the slot's example city; an answer that is no city, or a state the map
+ * data does not have, draws nothing (the page says the preview is only an illustration).
  */
 function paintMap(context: CanvasRenderingContext2D, map: MapSpec, box: LayerBounds, maps: MapData | undefined) {
-  const city = parseCityValue(map.city ?? "");
+  const city = parseCityValue(map.city ?? map.slot.example);
   const state = city ? maps?.[city.uf] : undefined;
   if (!city || !state) return;
   const fit = Math.min(box.width / state.w, box.height / state.h);
