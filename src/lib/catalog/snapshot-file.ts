@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { catalogSnapshotDir } from "../config/env";
+import { processSlot } from "../process-slot";
 import type { CatalogSnapshot } from "./types";
 
 /**
@@ -93,6 +94,8 @@ export type SnapshotStatus = {
   path: string;
 };
 
+const statusSlot = processSlot<{ file: string; mtimeMs: number; size: number; stores: SnapshotStatus["stores"] }>("snapshot-status");
+
 /**
  * Cheap, local-only status for health checks and startup logging (§5/§8 of the infra command): never touches
  * INK or IBGE, just the already-read snapshot file. `present: false` is the exact "never synced yet" case
@@ -101,17 +104,30 @@ export type SnapshotStatus = {
  */
 export function snapshotStatus(filePath: string = snapshotPath()): SnapshotStatus {
   let mtimeMs: number;
+  let size: number;
   try {
-    mtimeMs = statSync(filePath).mtimeMs;
+    const stat = statSync(filePath);
+    mtimeMs = stat.mtimeMs;
+    size = stat.size;
   } catch {
     return { present: false, ageMs: null, stores: [], totalProducts: 0, path: filePath };
   }
-  const { snapshot } = readSnapshotSync(filePath);
-  const stores = Object.entries(snapshot.stores).map(([storeKey, index]) => ({
-    storeKey,
-    productCount: index?.productCount ?? 0,
-    syncedAt: index?.syncedAt ?? "",
-  }));
+  // The proxy asks for this on EVERY page request (catalogReadiness). Parsing the whole snapshot each time (106 MB today) cost ~0.5 s of CPU and ~130 MB
+  // of garbage per visit, which queued every other request behind it; the summary is read once per change of the file (mtime and size), like the catalog.
+  const known = statusSlot.value;
+  let stores: SnapshotStatus["stores"];
+  if (known && known.file === filePath && known.mtimeMs === mtimeMs && known.size === size) {
+    stores = known.stores;
+  } else {
+    const { snapshot } = readSnapshotSync(filePath);
+    stores = Object.entries(snapshot.stores).map(([storeKey, index]) => ({
+      storeKey,
+      productCount: index?.productCount ?? 0,
+      syncedAt: index?.syncedAt ?? "",
+    }));
+    statusSlot.value = { file: filePath, mtimeMs, size, stores };
+  }
+  stores = stores.map((s) => ({ ...s }));
   return {
     present: true,
     // Clamp to 0: filesystem mtime rounding can put it a fraction of a ms ahead of Date.now() right after a write.
