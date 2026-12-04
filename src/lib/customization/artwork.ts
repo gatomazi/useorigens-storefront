@@ -21,7 +21,14 @@ export type RequestArtwork = {
 export type ArtworkField = { id: string; label: string; maxLength: number; example: string; input?: TextSlot["input"] | "choice"; optional?: boolean; options?: { value: string; label: string }[]; for?: string; /** What a pick-one answer does: a colour of the line, or a word of the text. */ pick?: SlotChoice["target"] };
 export type ArtworkInput = { layers?: unknown; fields?: unknown };
 
-const slotLayers = (project: PrintProject) => project.layers.filter((l): l is TextLayer & { slot: TextSlot } => l.visible && l.kind === "text" && Boolean(l.slot));
+/** A layer the customer answers a question for: a text with a slot, or a map (its slot is the city; it has no font or colour). */
+type SlotLayer = { id: string; name: string; fontId: string; color: string; slot: TextSlot; map: boolean };
+const slotLayers = (project: PrintProject): SlotLayer[] => project.layers.flatMap((l): SlotLayer[] => {
+  if (!l.visible) return [];
+  if (l.kind === "text" && l.slot) return [{ id: l.id, name: l.name, fontId: l.fontId, color: l.color, slot: l.slot, map: false }];
+  if (l.kind === "image" && l.map) return [{ id: l.id, name: l.name, fontId: "", color: "", slot: l.map.slot, map: true }];
+  return [];
+});
 /**
  * One question per slot field, in layer order, each followed by its pick-one field when the slot has one (`linha1, cor1, linha2, cor2`). A base
  * with slots locks every other text, font and colour: the customer's only colour is the one a slot offers.
@@ -188,7 +195,9 @@ function breakLines(text: string, maxLines: number) {
 
 /** The slot layers' texts for these answers, as edits on the base's own font and colour. */
 export function fieldEdits(base: PrintProject, values: Record<string, string>): ArtworkEdit[] {
-  return slotLayers(base).map(({ id, fontId, color, slot }) => {
+  return slotLayers(base).map(({ id, fontId, color, slot, map }) => {
+    // A map takes the city as the customer's answer ("Nome/UF"), not the way a print writes it ("UF - NOME").
+    if (map) { const city = normalizeValue(values[slot.field] ?? ""); return { id, fontId, color, text: parseCityValue(city) ? city : "" }; }
     const value = breakLines(applyCase(slotValue(slot, values[slot.field] ?? ""), slot.textCase), slot.maxLines ?? 1);
     const choice = slot.choice;
     const picked = choice ? pickedOption(choice, values[choice.field]) : undefined;
@@ -274,6 +283,7 @@ export function composeArtwork(base: PrintProject, edits: readonly ArtworkEdit[]
       return font.weight === undefined && edit ? { ...font, weight: edit.weight } : font;
     }),
     layers: base.layers.filter((l) => l.visible).map((layer) => {
+      if (layer.kind === "image") { const edit = layer.map ? byId.get(layer.id) : undefined; return edit && layer.map ? { ...layer, map: { ...layer.map, city: edit.text } } : layer; }
       if (layer.kind !== "text") return layer;
       const edit = byId.get(layer.id);
       const font = base.fonts.find((f) => f.id === edit?.fontId);
