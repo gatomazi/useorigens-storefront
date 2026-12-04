@@ -20,14 +20,16 @@ export async function CustomizerPageView({ region, model, bundle, preview = fals
   // Only the first art ships with the page; the customer's other picks are fetched on demand (each base carries the full-size art).
   const firstId = model.studioArts?.[0]?.versions[0]?.templateId;
   const firstBase = firstId ? await loadArtworkBase(firstId).catch(() => null) : null;
-  if (firstId && !firstBase) return <div className="wrap py-14"><p className="t-body">Esta base de personalização está indisponível no momento. Tente novamente mais tarde.</p></div>;
+  // The art editor sits on top of the model's plain form (fields, lines): when the art does not open the page shows that form, as before the editor.
+  const plainForm = Boolean(firstId && !firstBase && (model.lineGroup || model.fields.length > 0));
+  if (firstId && !firstBase && !plainForm) return <div className="wrap py-14"><p className="t-body">Esta base de personalização está indisponível no momento. Tente novamente mais tarde.</p></div>;
   const ref = model.pageMockup;
   const info = ref ? bundle.media[ref.assetId] : undefined;
   if (!ref || !info) {
     return <div className="wrap py-14"><p className="t-body">Este modelo ainda não tem a imagem da página.</p></div>;
   }
   const mockup: PublicMockup = { src: info.src, width: info.width, height: info.height, ...(info.variants ? { variants: info.variants } : {}), alt: ref.decorative ? "" : ref.alt || `${customizerProductLabel(model.source)} ${model.name}` };
-  const direct = Boolean(effectiveDirectPurchase(model) && productStoreOrNull() && inkProductClientFor(region));
+  const direct = Boolean(!plainForm && effectiveDirectPurchase(model) && productStoreOrNull() && inkProductClientFor(region));
   const shown = shownPrice(model, new Date());
   const priceLine = shown ? <ModelPrice product={customizerProductLabel(model.source)} shown={shown} /> : undefined;
   // Back to every personalized print, once there are others to see.

@@ -3,7 +3,7 @@
 import { artworkFields, artworkFonts, editableTexts, fieldHint, fieldNote, fieldsCopy, typedPlate, type ArtworkEdit, type ArtworkField } from "@/lib/customization/artwork";
 import type { PrintProject } from "@/lib/print-studio/model";
 import { fontFamilyId, groupFontOptions, preferredFontVariant } from "@/lib/print-studio/font-options";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { CityField } from "./CityField";
 import { InfoTip } from "./InfoTip";
 import styles from "./ArtworkEditor.module.css";
@@ -54,9 +54,49 @@ export function ArtworkEditor({ base, edits, onChange, errors, uid }: { base: Pr
  * screen readers only and the legend carries the "i". `compact`: the full-screen view, where the legend is hidden and the labels show.
  * `children` follow the fields (e.g. the button that opens that view).
  */
+/** The lines of a stacked text start as this many on screen; the customer adds up to the base's last line and takes the extra ones away. */
+const INITIAL_LINES = 4;
+
+/** One round swatch per option of a pick-one field (the colour of a line); the name of the picked one is written beside them. */
+function Swatches({ id, field, value, onChange, error }: { id: string; field: ArtworkField; value: string; onChange: (value: string) => void; error?: string }) {
+  const current = (value || field.example).toLowerCase();
+  return (
+    <div className={styles.swatchRow}>
+      <div className={styles.swatches} role="radiogroup" aria-label={field.label} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-help` : undefined}>
+        {field.options?.map((option) => (
+          <label key={option.value} className={styles.swatch} title={option.label}>
+            <input type="radio" name={id} value={option.value} checked={option.value === current} onChange={() => onChange(option.value)} className={styles.swatchInput} />
+            <span className={styles.swatchDot} style={{ background: option.value }} aria-hidden="true" />
+            <span className="sr-only">{option.label}</span>
+          </label>
+        ))}
+        <span className={styles.swatchName} aria-hidden="true">{field.options?.find((o) => o.value === current)?.label}</span>
+      </div>
+      {error && <span id={`${id}-help`} className={styles.error} role="alert">{error}</span>}
+    </div>
+  );
+}
+
 export function ArtworkFields({ base, values, onChange, errors, uid, legend, compact = false, children }: { base: PrintProject; values: Record<string, string>; onChange: (values: Record<string, string>) => void; errors: Record<string, string>; uid: string; legend?: ReactNode; compact?: boolean; children?: ReactNode }) {
-  const fields = artworkFields(base);
+  const allFields = artworkFields(base);
+  // The lines of a stacked text: the first always, the optional ones as far as the customer has opened them (or filled them).
+  const lines = allFields.filter((f) => f.input === "line");
+  const [opened, setOpened] = useState(INITIAL_LINES);
+  const lastFilled = lines.reduce((last, f, i) => (values[f.id]?.trim() ? i : last), -1);
+  const shown = Math.min(lines.length, Math.max(opened, lastFilled + 1));
+  const hidden = new Set(lines.slice(shown).flatMap((f) => [f.id, allFields.find((o) => o.for === f.id)?.id]));
+  const fields = allFields.filter((f) => f.input !== "choice" && !hidden.has(f.id));
   const single = fields.length === 1;
+  const addLine = () => {
+    setOpened(shown + 1);
+    const next = lines[shown];
+    if (next) requestAnimationFrame(() => document.getElementById(`${uid}-artwork-${next.id}`)?.focus());
+  };
+  const removeLine = () => {
+    const last = lines[shown - 1];
+    setOpened(shown - 1);
+    onChange({ ...values, [last.id]: "" });
+  };
   const tipFor = (field: ArtworkField) => <InfoTip label={field.input === "city" ? "Como escolher" : "Como escrever"}>{fieldHint(field)}</InfoTip>;
   const tip = single ? tipFor(fields[0]) : null;
   legend ??= fieldsCopy(base).legend;
@@ -74,9 +114,21 @@ export function ArtworkFields({ base, values, onChange, errors, uid, legend, com
         const help = (
           <div className={styles.help} id={`${id}-help`}>
             {error ? <span className={styles.error} role="alert">{error}</span> : note ? <span>{note}</span> : <span className="sr-only">{fieldHint(field)}</span>}
-            {!field.input && count >= field.maxLength - 5 && <span className={`ml-auto ${count > field.maxLength ? styles.error : ""}`}>{count}/{field.maxLength}</span>}
+            {(!field.input || field.input === "line") && count >= field.maxLength - 5 && <span className={`ml-auto ${count > field.maxLength ? styles.error : ""}`}>{count}/{field.maxLength}</span>}
           </div>
         );
+        if (field.input === "line") {
+          const pick = allFields.find((o) => o.for === field.id);
+          const first = field.id === lines[0].id;
+          return (
+            <div key={field.id} className={`${styles.textGroup} ${styles.lineGroup}`}>
+              <div className="flex items-center"><label className="t-label" htmlFor={id}>{field.label}{field.optional && <span className="text-ink-mute"> (opcional)</span>}</label>{first && tipFor(field)}</div>
+              <input id={id} value={value} onChange={(e) => set(e.target.value)} maxLength={field.maxLength} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder={field.example ? `Ex.: ${field.example}` : undefined} className={styles.textarea} aria-invalid={Boolean(error)} aria-describedby={`${id}-help`} />
+              {help}
+              {pick && <Swatches id={`${id}-cor`} field={pick} value={values[pick.id] ?? ""} onChange={(next) => onChange({ ...values, [pick.id]: next })} error={errors[`artwork.${pick.id}`]} />}
+            </div>
+          );
+        }
         if (field.input === "city") return (
           <div key={field.id} className={styles.textGroup}>
             <CityField id={id} label={field.label} tip={single ? compact && tip : tipFor(field)} value={value} onChange={set} error={error} describedBy={`${id}-help`} />
@@ -94,6 +146,12 @@ export function ArtworkFields({ base, values, onChange, errors, uid, legend, com
           </div>
         );
       })}
+      {lines.length > INITIAL_LINES - 1 && (
+        <div className={styles.lineActions}>
+          {shown < lines.length && <button type="button" className="btn btn-ghost" onClick={addLine}>+ Adicionar linha</button>}
+          {shown > 1 && <button type="button" className="btn btn-ghost" onClick={removeLine}>Tirar a linha {shown}</button>}
+        </div>
+      )}
       {children}
     </fieldset>
   );

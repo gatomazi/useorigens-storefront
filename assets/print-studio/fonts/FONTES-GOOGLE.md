@@ -14,3 +14,14 @@ Os arquivos são o recorte "latin" do Fontsource (ASCII + Latin-1, com todos os 
 ## Fonte própria
 
 `OrigensPlaca-Regular.ttf` (Origens Placa) é da Use Origens: desenhada para a estampa da placa (pacote `OrigensPlaca-Pacote.zip`, 29/10/2026), com A–Z, 0–9, os acentos do português e números de largura igual. Sem restrição de incorporação. Cobre o nome de todos os 5.571 municípios do IBGE.
+
+## Fonte comprada: Handelson Six
+
+`HandelsonSix-Maiusculas.otf` (Handelson Six, © 2016 Mika Melvas) é a fonte da estampa "Lendas" (a mesma do `arte-lojas/gerar_estampa_escrita.py`, com a textura desgastada no próprio desenho das letras). Não é livre: o dono confirmou em 03/12/2026 que pode ser usada na web (a base a entrega ao navegador do cliente para a prévia ao vivo).
+
+O arquivo do repositório é um **recorte** do original (`arte-lojas/font/handelson/handelson-six.otf`, 660 KB): só maiúsculas, números, pontuação e os acentos do Latin-1 (323 KB), porque a estampa sempre escreve em maiúsculas. O original continua só no `arte-lojas`. Para refazer o recorte:
+
+```
+python -m fontTools.subset handelson-six.otf --layout-features=kern --output-file=HandelsonSix-Maiusculas.otf \
+  --unicodes=U+0020-0040,U+0041-005A,U+005B-0060,U+00A0-00BF,U+00C0-00DE,U+0178,U+2018-2019
+```

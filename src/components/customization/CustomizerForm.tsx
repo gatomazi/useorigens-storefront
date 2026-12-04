@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { fieldAnswerText, initialValues, lineLabelOf, normalizeValue, orderedFields, validateSubmission, type FieldError, type SummaryLine, type Values } from "@/lib/customization/validate";
+import { artworkAnswerLines, fieldAnswerText, initialValues, lineLabelOf, normalizeValue, orderedFields, validateSubmission, type FieldError, type SummaryLine, type Values } from "@/lib/customization/validate";
 import { CONTACT_CONFIRM_TEXT, CONTACT_KEYS, CONTACT_NOTICE, validateContact } from "@/lib/customization/contact";
 import type { Customizer } from "@/lib/site-config/schema";
 import type { StartProductsResult, SubmitResult } from "@/app/[region]/personalizar/actions";
@@ -112,8 +112,11 @@ export function CustomizerForm({
     const carried = takePrefill(model.slug, firstBase);
     if (Object.keys(carried).length) queueMicrotask(() => setFieldValues((v) => ({ ...v, ...carried })));
   }, [firstBase, studio, model.slug]);
-  const showingExample = slots.some((f) => !fieldValues[f.id]?.trim());
-  const previewValues = useMemo(() => Object.fromEntries(slots.map((f) => [f.id, fieldValues[f.id]?.trim() ? fieldValues[f.id] : f.example])), [slots, fieldValues]);
+  // The example shows until the required answers are in; a pick-one answer (a colour) and an optional line never hold it back.
+  const showingExample = slots.some((f) => f.input !== "choice" && !f.optional && !fieldValues[f.id]?.trim());
+  // An optional line keeps its example only while nothing has been typed: once the customer writes, a line left empty draws nothing.
+  const typedAny = slots.some((f) => f.input !== "choice" && fieldValues[f.id]?.trim());
+  const previewValues = useMemo(() => Object.fromEntries(slots.map((f) => [f.id, fieldValues[f.id]?.trim() ? fieldValues[f.id] : f.optional && typedAny ? "" : f.example])), [slots, fieldValues, typedAny]);
   const [artworkReady, setArtworkReady] = useState(false);
   const fieldMode = slots.length > 0;
   const artworkInput = fieldMode ? { fields: fieldValues } : { layers: artworkEdits };
@@ -195,7 +198,7 @@ export function CustomizerForm({
     if (!artworkBase) return picked;
     if (itemChoices.length > 1) return [...picked, ...slots.filter((f) => fieldValues[f.id]?.trim()).map((f) => ({ label: f.label, value: normalizeValue(fieldValues[f.id]) }))];
     const checked = validateArtworkInput(artworkBase, choice.templateId, fieldMode ? { fields: fieldValues } : { layers: artworkEdits });
-    if (checked.ok && checked.artwork.fields) return [...picked, ...checked.artwork.fields.map((f) => ({ label: f.label, value: f.value })), ...checked.artwork.layers.map((l) => ({ label: "Texto na arte", value: l.text }))];
+    if (checked.ok && checked.artwork.fields) return [...picked, ...artworkAnswerLines(checked.artwork)];
     return checked.ok ? [...picked, ...checked.artwork.layers.flatMap((l, i) => [{ label: `${i + 1}. ${l.name}`, value: l.text }, { label: `${i + 1}. Fonte e cor`, value: `${l.fontName} · ${l.color.toUpperCase()}` }])] : picked;
   }, [model, values, studio, choice, itemChoices, slots, artworkBase, fieldMode, fieldValues, artworkEdits]);
   const referenceUrl = done ? `/${region}/personalizar/solicitacao/${done.reference}` : null;

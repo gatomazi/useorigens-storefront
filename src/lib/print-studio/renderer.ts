@@ -103,6 +103,18 @@ function extraLinesHeight(context: CanvasRenderingContext2D, layer: TextLayer, r
   return lines > 1 ? (lines - 1) * setTextStyle(context, layer, resources) * layer.lineHeight : 0;
 }
 
+/** The widest drawn line of each group of block-centred layers (`TextLayer.blockCenter`), at the size each layer is drawn. */
+function blockWidths(context: CanvasRenderingContext2D, project: PrintProject, resources: RenderResources) {
+  const widths = new Map<string, number>();
+  for (const layer of project.layers) {
+    if (layer.kind !== "text" || !layer.visible || !layer.blockCenter || !layer.groupId) continue;
+    setTextStyle(context, layer, resources);
+    const width = Math.max(0, ...layer.text.split("\n").map((line) => context.measureText(line).width));
+    widths.set(layer.groupId, Math.max(widths.get(layer.groupId) ?? 0, width));
+  }
+  return widths;
+}
+
 function drawText(context: CanvasRenderingContext2D, text: string, x: number, y: number, stroke: number) {
   if (stroke > 0) { context.lineWidth = stroke; context.strokeText(text, x, y); }
   context.fillText(text, x, y);
@@ -139,6 +151,7 @@ export function paintProject(canvas: HTMLCanvasElement, project: PrintProject, r
   context.scale(canvas.width / project.width, canvas.height / project.height);
   if (project.background) { context.fillStyle = project.background; context.fillRect(0, 0, project.width, project.height); }
   const bounds: LayerBounds[] = [];
+  const blocks = blockWidths(context, project, resources);
   for (const entry of project.layers) {
     if (!entry.visible) continue;
     const pusher = entry.kind === "image" && entry.pushedBy ? project.layers.find((l) => l.id === entry.pushedBy && l.kind === "text" && l.visible) : undefined;
@@ -163,9 +176,11 @@ export function paintProject(canvas: HTMLCanvasElement, project: PrintProject, r
         });
         continue;
       }
+      // A block-centred stack: every line starts where the widest line of the group starts when that line is centred in the box.
+      const blockShift = layer.blockCenter && layer.groupId && layer.boxWidth && layer.align === "left" ? Math.max(0, (layer.boxWidth - (blocks.get(layer.groupId) ?? 0)) / 2) : 0;
       lines.forEach((line, index) => {
         const lineWidth = context.measureText(line).width;
-        const offset = layer.align === "center" ? (box.width - lineWidth) / 2 : layer.align === "right" ? box.width - lineWidth : 0;
+        const offset = layer.align === "center" ? (box.width - lineWidth) / 2 : layer.align === "right" ? box.width - lineWidth : blockShift;
         drawText(context, line, layer.x + offset, layer.y + ascent + index * fontSize * layer.lineHeight, stroke);
       });
     }

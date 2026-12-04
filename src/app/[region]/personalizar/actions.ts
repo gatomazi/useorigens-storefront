@@ -41,11 +41,13 @@ export async function submitCustomizationAction(input: { region: string; slug: s
   const store = requestStoreOrNull();
   const secret = requestSecret();
   if (!store || !secret) return fail("O envio de solicitações não está disponível neste ambiente.");
-  const checked = validateSubmission(model.studioArts?.length ? { ...model, fields: [], lineGroup: undefined } : model, { fields: input.fields, lines: input.lines }, { cityExists: brazilCityExists });
+  // A model keeps its plain form behind the art editor. A send that carries no art is that form (the page falls back to it when the art does not open).
+  const studio = Boolean(model.studioArts?.length) && !(input.artwork === undefined && (model.lineGroup || model.fields.length > 0));
+  const checked = validateSubmission(studio ? { ...model, fields: [], lineGroup: undefined } : model, { fields: input.fields, lines: input.lines }, { cityExists: brazilCityExists });
   const contact = validateContact(input.contact && typeof input.contact === "object" ? input.contact : {});
   const errors = [...(checked.ok ? [] : checked.errors), ...(contact.ok ? [] : contact.errors)];
   if (!checked.ok || !contact.ok) return fail("Confira os campos destacados.", errors);
-  if (model.studioArts?.length) {
+  if (studio) {
     const choice = typeof input.artwork?.templateId === "string" ? choiceOfTemplate(model, input.artwork.templateId) : null;
     if (!input.artwork || !choice) return fail("A arte deste modelo mudou. Recarregue a página antes de enviar.");
     const base = await loadArtworkBase(choice.templateId).catch(() => null);
