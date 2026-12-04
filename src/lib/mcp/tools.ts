@@ -9,7 +9,9 @@ import type { CatalogContext } from "./classify";
 import { classifyProduct } from "./classify";
 import { decodeCursor, page } from "./cursor";
 import { McpToolError } from "./errors";
-import type { Budget, InkLiveProduct, OrderQuery, StoreOrders } from "./ink-live";
+import type { Budget, InkLiveProduct, OrderQuery, StoreInkPromotions, StoreOrders } from "./ink-live";
+import { inkByCode, inkPromotionRow, inkPromotionStatus, panelInkCrossCheck, sortInkPromotions } from "./ink-promotions";
+import type { McpInkPromotion } from "./ink-promotions-model";
 import { money } from "./money";
 import { KNOWN_ORDER_STATUSES, netUnits, type McpOrder } from "./orders-model";
 import { describePeriod, inPeriod, resolvePeriod, TIME_ZONE, type Period } from "./period";
@@ -40,6 +42,8 @@ export type ToolDeps = {
   storeOrders: (store: CommerceStoreKey, q: OrderQuery, budget: Budget) => Promise<StoreOrders>;
   storeOrder: (store: CommerceStoreKey, orderId: string, budget: Budget) => Promise<{ order: McpOrder; fetchedAt: Date }>;
   storeProduct: (store: CommerceStoreKey, productId: string, budget: Budget) => Promise<{ product: InkLiveProduct; fetchedAt: Date }>;
+  /** INK's own promotions of a store (GET /v1/stores/promotions). Absent: origens_promotions shows only the panel and the orders. */
+  inkPromotions?: (store: CommerceStoreKey, budget: Budget) => Promise<StoreInkPromotions>;
   /** Google Analytics 4 (src/lib/mcp/analytics): null/absent when this server has no GA4 credentials. */
   analytics?: Ga4Client | null;
 };
@@ -212,7 +216,9 @@ export async function capabilities(deps: ToolDeps, write: WriteAccess = { allowe
         catalog: "Índice da Use Origens (snapshot do catálogo INK + índice de peças por cluster), atualizado pelos syncs do site; preços atuais da INK no momento do sync.",
         orders_and_sales: "API INK ao vivo a cada pergunta (sem base própria de pedidos), cache de 5 minutos por consulta.",
         categories: "Categorias (coleções) da INK por loja, do snapshot sincronizado pelo site: nome, visibilidade na INK e os produtos do catálogo que pertencem a cada uma.",
-        promotions: "Cupons e promoções como publicados no painel da Use Origens (por região) + promotion_code e promotion_value dos pedidos da INK. A configuração das promoções dentro da INK (regra, valor) não é lida.",
+        promotions: deps.inkPromotions
+          ? "Cupons e promoções como publicados no painel da Use Origens (por região) + as promoções configuradas na INK, lidas agora (cupom, progressiva, leve N, order bump: regra, desconto, janela, disponibilidade) + promotion_code e promotion_value dos pedidos da INK."
+          : "Cupons e promoções como publicados no painel da Use Origens (por região) + promotion_code e promotion_value dos pedidos da INK. A configuração das promoções dentro da INK (regra, valor) não é lida.",
       },
       catalog,
       categories,
@@ -230,7 +236,7 @@ export async function capabilities(deps: ToolDeps, write: WriteAccess = { allowe
         categories:
           "Categoria = coleção da INK (public = aparece na loja INK; internal = segmentação oculta). Um produto pode estar em várias, então os totais por categoria se sobrepõem. A pertença só é conhecida para estampas clássicas e merch do catálogo; outros modelos (Oversized, Body…) ficam como 'categoria desconhecida', nunca como 'sem categoria'.",
         promotions:
-          "O painel descreve o cupom; a INK aplica. Status do painel (live, scheduled, ended, disabled) é o de agora. Uso = pedidos pagos do período com aquele promotion_code (sem diferenciar maiúsculas); promotion_discount = promotion_value informado pela INK. Pedido com cupom não prova que o cupom causou a venda.",
+          "O painel descreve o cupom; a INK aplica. Status do painel (live, scheduled, ended, disabled) é o de agora; o da INK (live, scheduled, ended, unavailable = a INK diz que não vale agora com a janela aberta, em geral limite de usos) vem da disponibilidade que a própria INK calcula. Uso = pedidos pagos do período com aquele promotion_code (sem diferenciar maiúsculas); promotion_discount = promotion_value informado pela INK. Pedido com cupom não prova que o cupom causou a venda.",
         on_sale: "Produto em promoção = preço promocional da INK abaixo do preço normal no último sync (list_price = preço normal; discount_percent truncado como na INK).",
       },
       tools: ["origens_capabilities", "origens_search_products", "origens_get_product", "origens_list_categories", "origens_promotions", "origens_sales_summary", "origens_sales_ranking", "origens_list_orders", "origens_get_order", "origens_list_exchanges", "origens_get_exchange", "origens_catalog_status", ...(deps.analytics ? ["analytics_capabilities", "analytics_run_report"] : [])],
@@ -431,31 +437,126 @@ export async function listCategoriesTool(deps: ToolDeps, input: CategoryFilters 
   };
 }
 
+type InkRead = {
+  read: Map<CommerceStoreKey, McpInkPromotion[]>;
+  stores: { store: CommerceStoreKey; total: number; fetched_at: string; from_cache: boolean }[];
+  failures: { store: CommerceStoreKey; reason: string }[];
+  fetched: Date[];
+  unreadable: number;
+};
+
+/** INK's own promotions of each store, read now. A store INK cannot answer for (no scope, down) is a failure to report, never a throw: the panel and the orders still answer. */
+async function readInkPromotions(deps: ToolDeps, stores: readonly CommerceStoreKey[]): Promise<InkRead> {
+  const out: InkRead = { read: new Map(), stores: [], failures: [], fetched: [], unreadable: 0 };
+  const budget = deps.newBudget();
+  await Promise.all(
+    stores.map(async (store) => {
+      try {
+        const r = await deps.inkPromotions!(store, budget);
+        out.read.set(store, r.promotions);
+        out.stores.push({ store, total: r.promotions.length, fetched_at: iso(r.fetchedAt), from_cache: r.fromCache });
+        out.fetched.push(r.fetchedAt);
+        out.unreadable += r.unreadable;
+      } catch (err) {
+        if (!(err instanceof McpToolError)) throw err;
+        out.failures.push({ store, reason: err.message });
+      }
+    }),
+  );
+  out.stores.sort((a, b) => a.store.localeCompare(b.store));
+  out.failures.sort((a, b) => a.store.localeCompare(b.store));
+  return out;
+}
+
+const withReasons = (base: Coverage, extra: readonly string[]): Coverage => {
+  const reasons = [...(base.reason ? [base.reason] : []), ...extra];
+  return { status: reasons.length ? "partial" : "complete", reason: reasons.length ? reasons.join("; ") : null };
+};
+
 export async function promotionsTool(deps: ToolDeps, input: PeriodInput & { region?: RegionSlug; stores?: CommerceStoreKey[] }): Promise<ToolResult> {
   const now = deps.now();
+  const nowMs = now.getTime();
   const config = deps.promotions();
-  const configured = configuredRows(config, now.getTime(), input.region);
+  const configured = configuredRows(config, nowMs, input.region);
+  const wantsUsage = input.start_date !== undefined || input.end_date !== undefined || input.last_days !== undefined;
+  const period = wantsUsage ? resolvePeriod(input, now, SALES_MAX_DAYS) : null;
+  const requested = input.stores ?? (input.region ? [storeOfRegion(deps, input.region)] : undefined);
+
+  // The stores to read. Without a period the tool needs no credential unless INK's promotions are to be read; then a missing credential is only a gap.
+  let selection: ReturnType<typeof pickStores> | null = null;
+  let noCredential: string | null = null;
+  if (wantsUsage) selection = pickStores(deps, requested);
+  else if (deps.inkPromotions) {
+    try {
+      selection = pickStores(deps, requested);
+    } catch (err) {
+      if (!(err instanceof McpToolError) || err.code !== "MISSING_CREDENTIAL") throw err;
+      noCredential = err.message;
+    }
+  }
+  const ink = deps.inkPromotions && selection ? await readInkPromotions(deps, selection.stores) : null;
+  const inkComplete = ink !== null && ink.failures.length === 0 && ink.read.size > 0;
+  const inkReasons = [
+    ...(noCredential ? [`promoções da INK não lidas: ${noCredential}`] : []),
+    ...(ink?.failures.map((f) => `promoções da INK não lidas (loja ${f.store}): ${f.reason}`) ?? []),
+    ...(ink && ink.unreadable ? [`${ink.unreadable} promoção(ões) que a INK devolveu ilegíveis ficaram fora`] : []),
+  ];
+
+  const crossCheck = ink && inkComplete
+    ? panelInkCrossCheck({
+        panel: config.source === "published" ? configured : [],
+        ink: ink.read,
+        storeOfRegion: (r) => storeOfRegion(deps, r),
+        regionsOfStore: (s) => regionsOfStores(deps, [s]),
+        now: nowMs,
+      })
+    : null;
+  const inkBlock = ink
+    ? {
+        stores: ink.stores,
+        promotions: [...ink.read.values()].flatMap((list) => sortInkPromotions(list, nowMs)).map((p) => inkPromotionRow(p, nowMs)),
+        ...(crossCheck && config.source === "published" ? { cross_check: crossCheck } : {}),
+        ...(ink.failures.length || noCredential ? { not_read: [...ink.failures, ...(noCredential ? [{ store: null, reason: noCredential }] : [])] } : {}),
+      }
+    : null;
+
   const notes = [
-    "O painel descreve o cupom ou a promoção; quem aplica é a INK. A configuração dentro da INK (regra, valor, limite) não é lida por este conector.",
-    "status é o de agora (live, scheduled, ended, disabled): o painel não guarda quando um item esteve ligado.",
+    ink
+      ? "O painel descreve o cupom ou a promoção que o comprador vê; quem aplica é a INK. `ink` traz o que está configurado na INK agora (regra, desconto, janela, onde aparece); `configured` é só o texto do painel."
+      : "O painel descreve o cupom ou a promoção; quem aplica é a INK. A configuração dentro da INK (regra, valor, limite) não é lida por este conector.",
+    "status do painel é o de agora (live, scheduled, ended, disabled): o painel não guarda quando um item esteve ligado. O status da INK vem da disponibilidade que a própria INK calcula (unavailable = janela aberta mas a INK diz que não vale, em geral limite de usos atingido).",
+    ...(ink ? ["Order bump: `title` é só o nome (não há código a digitar); a INK mantém um ativo por vez. Desconto em % ou em R$ conforme discount_unit."] : []),
     ...(config.source === "seed" ? ["Nada publicado no painel ainda: sem cupons configurados."] : []),
   ];
-  const wantsUsage = input.start_date !== undefined || input.end_date !== undefined || input.last_days !== undefined;
-  if (!wantsUsage) {
+  const baseMeta = { generated_at: iso(now), period: period ? describePeriod(period) : null, date_basis: period ? SALES_DATE_BASIS : null, unclassified_count: null, next_cursor: null };
+
+  if (!period) {
+    const asOf = ink ? oldest([...(config.asOf ? [new Date(config.asOf)] : []), ...ink.fetched]) : config.asOf;
     return {
-      meta: { source: "use_origens_panel", generated_at: iso(now), data_as_of: config.asOf, period: null, date_basis: null, filters_applied: clean({ region: input.region }), coverage: { status: "complete", reason: null }, unclassified_count: null, next_cursor: null },
-      data: { configured, usage: null, notes: [...notes, "Para ver o uso dos códigos nos pedidos, passe last_days ou start_date/end_date."] },
+      meta: { ...baseMeta, source: ink ? "ink_api+use_origens_panel" : "use_origens_panel", data_as_of: asOf, filters_applied: clean({ region: input.region }), coverage: withReasons({ status: "complete", reason: null }, inkReasons) },
+      data: { configured, ...(inkBlock ? { ink: inkBlock } : {}), usage: null, notes: [...notes, "Para ver o uso dos códigos nos pedidos, passe last_days ou start_date/end_date."] },
     };
   }
-  const period = resolvePeriod(input, now, SALES_MAX_DAYS);
-  const { stores, skipped } = pickStores(deps, input.stores ?? (input.region ? [storeOfRegion(deps, input.region)] : undefined));
+  const { stores, skipped } = selection!;
   const fetched = await ordersOfPeriod(deps, stores, period, { paymentStatus: "paid" });
-  const usage = promotionUsage(fetched.orders, period, config, input.region ? [input.region] : regionsOfStores(deps, stores), now.getTime());
+  const usage = promotionUsage(fetched.orders, period, config, input.region ? [input.region] : regionsOfStores(deps, stores), nowMs, ink && inkComplete ? inkByCode(ink.read, nowMs) : undefined);
+  const usedCodes = new Set(usage.by_code.map((r) => r.code));
+  const inkCouponsWithoutOrders =
+    ink && inkComplete
+      ? [...ink.read.entries()].flatMap(([store, list]) => list.filter((p) => !p.orderBump && p.applyAutomatically === false && inkPromotionStatus(p, nowMs) === "live" && !usedCodes.has(p.code.trim().toUpperCase())).map((p) => ({ code: p.code, store, id: p.id, type: p.type })))
+      : null;
   return {
-    meta: { source: "ink_api+use_origens_panel", generated_at: iso(now), data_as_of: fetched.dataAsOf, period: describePeriod(period), date_basis: SALES_DATE_BASIS, filters_applied: clean({ region: input.region, stores }), coverage: ordersCoverage(skipped, fetched.unreadable), unclassified_count: null, next_cursor: null },
+    meta: {
+      ...baseMeta,
+      source: "ink_api+use_origens_panel",
+      data_as_of: ink ? oldest([...(fetched.dataAsOf ? [new Date(fetched.dataAsOf)] : []), ...ink.fetched]) : fetched.dataAsOf,
+      filters_applied: clean({ region: input.region, stores }),
+      coverage: withReasons(ordersCoverage(skipped, fetched.unreadable), inkReasons),
+    },
     data: {
       configured,
-      usage,
+      ...(inkBlock ? { ink: inkBlock } : {}),
+      usage: inkCouponsWithoutOrders ? { ...usage, ink_coupons_without_orders: inkCouponsWithoutOrders } : usage,
       notes: [
         ...notes,
         "Pedido com cupom não prova que o cupom causou a venda: o ticket com e sem código é uma comparação, não um efeito.",

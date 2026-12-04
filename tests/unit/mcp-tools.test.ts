@@ -13,6 +13,7 @@ import { buildCatalogContext, classifyProduct } from "@/lib/mcp/classify";
 import { decodeCursor, encodeCursor } from "@/lib/mcp/cursor";
 import { McpToolError } from "@/lib/mcp/errors";
 import type { Budget, OrderQuery } from "@/lib/mcp/ink-live";
+import { parseInkPromotion, type McpInkPromotion } from "@/lib/mcp/ink-promotions-model";
 import { toCents } from "@/lib/mcp/money";
 import { parseMcpOrder, type McpOrder } from "@/lib/mcp/orders-model";
 import { inPeriod, resolvePeriod } from "@/lib/mcp/period";
@@ -476,5 +477,98 @@ describe("promotions", () => {
     const bySize = (await tools.salesRankingTool(fakeDeps(), { ...PERIOD, dimension: "size" })).data as { rows: Rows; not_placed: unknown };
     expect(bySize.rows.map((x) => [x.key, x.label, x.units_net])).toEqual([["m", "M", 5]]);
     expect(bySize.not_placed).toMatchObject({ reason: "unknown_variant", units_net: 0 });
+  });
+});
+
+// ── INK's own promotions (GET /v1/stores/promotions) next to the panel's coupons ──
+const inkRaw = (over: Record<string, unknown>) => ({ apply_automatically: false, list_type: "all", progress_kind: null, usage_limit: null, first_purchase: false, show_on_product_page: true, show_in_cart: true, show_in_checkout: false, starts_at: null, expires_at: null, available: true, discount_tiers: [], product_ids: [], product_type_ids: [], collection_ids: [], ...over });
+const INK_SUL: McpInkPromotion[] = [
+  inkRaw({ id: 1, type: "standard", code: "levemais", kind: "value", discount_tiers: [{ min_cart_value: null, min_cart_items: 3, discount: "25.0" }] }),
+  inkRaw({ id: 2, type: "standard", code: "BLACK10", kind: "percentage", discount_tiers: [{ min_cart_value: "200.0", min_cart_items: null, discount: "10.0" }] }),
+  inkRaw({ id: 3, type: "order_bump", code: "LEVE O BONE", kind: "percentage", apply_automatically: true, discount: "30.0", offer_mode: "fixed", offer_product_id: 8812, show_in_cart: true, show_in_checkout: true, min_cart_value: "150.0" }),
+  inkRaw({ id: 4, type: "standard", code: "PRIMEIRACOMPRA", kind: "percentage", expires_at: "2026-10-01T03:00:00Z", available: false, discount_tiers: [{ min_cart_value: null, min_cart_items: null, discount: "10.0" }] }),
+].map((r) => parseInkPromotion(r, "use-sul")!);
+const inkDeps = (bySul: McpInkPromotion[] = INK_SUL, over: Partial<AllDeps> = {}) =>
+  fakeDeps({
+    inkPromotions: async (store) => ({ store, promotions: store === "use-sul" ? bySul : [], unreadable: 0, fetchedAt: new Date("2026-10-14T14:58:00Z"), fromCache: false }),
+    ...over,
+  });
+type InkOut = { stores: { store: string; total: number }[]; promotions: Rows; cross_check?: { panel_coupons_not_in_ink: Rows; ink_coupons_not_in_panel: Rows }; not_read?: { store: string | null; reason: string }[] };
+
+describe("promotions: INK's own configuration", () => {
+  test("without a period: INK's promotions, live first, an order bump by title, and the panel apart", async () => {
+    const r = await tools.promotionsTool(inkDeps(), { region: "sul" });
+    expect(r.meta).toMatchObject({ source: "ink_api+use_origens_panel", data_as_of: "2026-10-14T10:00:00.000Z", coverage: { status: "complete" } });
+    const ink = r.data.ink as InkOut;
+    expect(ink.stores).toEqual([{ store: "use-sul", total: 4, fetched_at: "2026-10-14T14:58:00.000Z", from_cache: false }]);
+    // live first, then by type (order_bump before standard) and code; the ended one last
+    expect(ink.promotions.map((p) => [p.id, p.status])).toEqual([["3", "live"], ["2", "live"], ["1", "live"], ["4", "ended"]]);
+    const bump = ink.promotions.find((p) => p.id === "3")!;
+    expect(bump).toMatchObject({ type: "order_bump", title: "LEVE O BONE", order_bump: { discount: 30, discount_unit: "%", offer_mode: "fixed", offer_product_id: "8812", min_cart_value: { cents: 15000 } }, shown_on: { cart: true, checkout: true } });
+    expect(bump).not.toHaveProperty("code");
+    const coupon = ink.promotions.find((p) => p.id === "1")!;
+    expect(coupon).toMatchObject({ code: "levemais", apply_automatically: false, discount_tiers: [{ discount: 25, discount_unit: "R$", min_cart_items: 3 }] });
+    expect((r.data.configured as Rows).map((i) => i.id)).toEqual(["primeira", "leve-mais", "frete"]);
+    expect(r.data.usage).toBeNull();
+  });
+
+  test("the cross-check names a live panel coupon INK does not have, and a typed INK code the panel never mentions", async () => {
+    const withoutLevemais = INK_SUL.filter((p) => p.id !== "1");
+    const ink = (await tools.promotionsTool(inkDeps(withoutLevemais), { region: "sul" })).data.ink as InkOut;
+    expect(ink.cross_check?.panel_coupons_not_in_ink).toEqual([{ code: "LEVEMAIS", region: "sul", id: "leve-mais", title: "LEVE MAIS", status: "live", store: "use-sul" }]);
+    // BLACK10 needs typing and is live in INK, but the panel has no coupon with that code; the order bump has no code and PRIMEIRACOMPRA is ended.
+    expect(ink.cross_check?.ink_coupons_not_in_panel).toEqual([{ code: "BLACK10", store: "use-sul", id: "2", type: "standard", status: "live" }]);
+    const matching = (await tools.promotionsTool(inkDeps(), { region: "sul" })).data.ink as InkOut;
+    expect(matching.cross_check?.panel_coupons_not_in_ink).toEqual([]);
+  });
+
+  test("with a period: each code on the orders is tied to its INK promotion (case ignored), and live INK coupons nobody used are listed", async () => {
+    const r = await tools.promotionsTool(inkDeps(), { ...PERIOD, region: "sul" });
+    const u = r.data.usage as { by_code: Rows; ink_coupons_without_orders: Rows };
+    expect(u.by_code[0]).toMatchObject({ code: "LEVEMAIS", configured_in_ink: [{ store: "use-sul", id: "1", type: "standard", status: "live" }] });
+    expect(u.ink_coupons_without_orders).toEqual([{ code: "BLACK10", store: "use-sul", id: "2", type: "standard" }]);
+    expect(r.meta).toMatchObject({ source: "ink_api+use_origens_panel", coverage: { status: "complete" } });
+  });
+
+  test("when INK cannot be read (no scope, down) the panel and the orders still answer, the gap is said and nothing is cross-checked", async () => {
+    const deps = inkDeps(INK_SUL, {
+      inkPromotions: async () => {
+        throw new McpToolError("INK_REJECTED", "A INK recusou (403, loja use-sul): sem o escopo store.promotions.read", 403);
+      },
+    });
+    const r = await tools.promotionsTool(deps, { ...PERIOD, region: "sul" });
+    expect(r.meta.coverage.status).toBe("partial");
+    expect(r.meta.coverage.reason).toContain("promoções da INK não lidas (loja use-sul)");
+    expect(r.meta.coverage.reason).toContain("store.promotions.read");
+    const ink = r.data.ink as InkOut;
+    expect(ink.promotions).toEqual([]);
+    expect(ink.cross_check).toBeUndefined();
+    expect(ink.not_read).toEqual([{ store: "use-sul", reason: expect.stringContaining("403") }]);
+    expect((r.data.usage as { by_code: Rows }).by_code[0]).not.toHaveProperty("configured_in_ink");
+    expect(r.data.usage).not.toHaveProperty("ink_coupons_without_orders");
+    expect((r.data.usage as { orders_with_code: number }).orders_with_code).toBe(1);
+  });
+
+  test("one store read and another not: the cross-check is withheld, since a half-read INK would call every coupon missing", async () => {
+    const deps = inkDeps(INK_SUL, {
+      inkPromotions: async (store) => {
+        if (store === "use-centro") throw new McpToolError("UPSTREAM_UNAVAILABLE", "A INK respondeu 500 (loja use-centro).");
+        return { store, promotions: INK_SUL, unreadable: 0, fetchedAt: new Date("2026-10-14T14:58:00Z"), fromCache: true };
+      },
+    });
+    const r = await tools.promotionsTool(deps, {});
+    const ink = r.data.ink as InkOut;
+    expect(ink.stores.map((s) => s.store)).toEqual(["use-sul"]);
+    expect(ink.cross_check).toBeUndefined();
+    expect(ink.not_read?.[0]).toMatchObject({ store: "use-centro" });
+    expect(r.meta.coverage.status).toBe("partial");
+  });
+
+  test("an unknown subtype is shown, not dropped, and a promotion with no code or id is counted as unreadable", async () => {
+    expect(parseInkPromotion(inkRaw({ id: 9, type: "bundle_x", code: "NOVO" }), "use-sul")).toMatchObject({ type: "bundle_x", orderBump: null });
+    expect(parseInkPromotion(inkRaw({ id: 9, type: "standard", code: "" }), "use-sul")).toBeNull();
+    expect(parseInkPromotion(inkRaw({ id: "x", type: "standard", code: "A" }), "use-sul")).toBeNull();
+    const bump = parseInkPromotion(inkRaw({ id: 5, type: "order_bump", code: "T", discount: "5.00", kind: "value", offer_mode: "dynamic", offer_criterion: "collection", offer_collection_id: 7 }), "use-sul")!;
+    expect(bump.orderBump).toMatchObject({ discount: 5, offerCriterion: "collection", offerCollectionIds: [7] });
   });
 });

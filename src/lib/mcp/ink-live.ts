@@ -2,6 +2,7 @@ import "server-only";
 import type { CommerceStoreKey } from "../geo/regions";
 import { INK_API_BASE_URL, INK_STORES, storeSlugMatches, tokenFor, writeTokenFor } from "../ink/config";
 import { McpToolError } from "./errors";
+import { parseInkPromotion, type McpInkPromotion } from "./ink-promotions-model";
 import { toCents } from "./money";
 import { parseMcpOrder, type McpOrder } from "./orders-model";
 
@@ -215,6 +216,42 @@ export async function storeOrder(store: CommerceStoreKey, orderId: string, budge
   }
   const { value, fetchedAt } = await cached(`order|${store}|${orderId}`, load);
   return { order: value, fetchedAt };
+}
+
+export type StoreInkPromotions = { store: CommerceStoreKey; promotions: McpInkPromotion[]; unreadable: number; fetchedAt: Date; fromCache: boolean };
+const MAX_PROMOTION_PAGES = 5;
+
+/**
+ * Every promotion INK has configured for the store (standard, progressive, unit_free, order_bump), all pages. Needs the scope
+ * `store.promotions.read`, which the read token may lack: the write token is used when the store has one (as for exchanges). A short read
+ * (fewer promotions than INK's `total_count`) is INCOMPLETE_COVERAGE, never a smaller list: a missing coupon would look like "not in INK".
+ */
+export async function storeInkPromotions(store: CommerceStoreKey, budget: Budget): Promise<StoreInkPromotions> {
+  const { value, fetchedAt, fromCache } = await cached(`promotions|${store}`, async () => {
+    const byId = new Map<string, McpInkPromotion>();
+    let unreadable = 0;
+    let expected = 0;
+    let totalPages = 1;
+    for (let page = 1; page <= totalPages; page++) {
+      if (page > MAX_PROMOTION_PAGES) throw new McpToolError("INCOMPLETE_COVERAGE", `A loja ${store} tem promoções demais para ler numa pergunta.`);
+      const body = (await inkCall(store, `/v1/stores/promotions?per_page=${PER_PAGE}&page=${page}`, budget, { credential: "write-or-read" })) as { promotions?: unknown; total_pages?: unknown; total_count?: unknown };
+      if (!Array.isArray(body.promotions) || typeof body.total_pages !== "number" || typeof body.total_count !== "number") {
+        throw new McpToolError("UPSTREAM_UNAVAILABLE", `Resposta de promoções inesperada da INK (loja ${store}).`);
+      }
+      if (page === 1) {
+        totalPages = body.total_pages;
+        expected = body.total_count;
+      }
+      for (const raw of body.promotions) {
+        const promotion = parseInkPromotion(raw, store);
+        if (promotion) byId.set(promotion.id, promotion);
+        else unreadable++;
+      }
+    }
+    if (byId.size + unreadable < expected) throw new McpToolError("INCOMPLETE_COVERAGE", `Leitura incompleta das promoções da loja ${store}: ${byId.size} de ${expected}. Tente de novo.`);
+    return { promotions: [...byId.values()], unreadable };
+  });
+  return { store, ...value, fetchedAt, fromCache };
 }
 
 export type InkLiveProduct = {
