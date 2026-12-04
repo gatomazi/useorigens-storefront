@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { applyOp } from "@/lib/admin/draft-ops";
 import { diffDocs } from "@/lib/admin/diff";
 import { postAddKitFromForm, type PostAddKitFormInput } from "@/lib/admin/post-add-kit-form";
 import { kitDiscountLabel, kitPromotionLive, kitTierPrices, kitTiersSummary, kitUnsupportedReason, normalizeProgressivePromotion, shownKitTiers, type InkProgressivePromotion } from "@/lib/ink/progressive-promotions";
-import { cachedProgressivePromotion, clearKitPromotionCache, KIT_PROMOTION_FRESH_MS, KIT_PROMOTION_RETRY_MS, KIT_PROMOTION_STALE_MS } from "@/lib/ink/promotions-client";
+import { cachedPagePromotion, cachedProgressivePromotion, clearKitPromotionCache, fetchProgressivePromotion, KIT_PROMOTION_FRESH_MS, KIT_PROMOTION_RETRY_MS, KIT_PROMOTION_STALE_MS, PAGE_PROMOTION_REVALIDATE_S } from "@/lib/ink/promotions-client";
 import { postAddKitPayload, POST_ADD_KIT_DEFAULTS, validatePostAddKit, type PostAddKitConfig } from "@/lib/site-config/post-add-kit";
 import { sanitizeBundle } from "@/lib/site-config/sanitize";
 import { validateScopeDoc, type ScopeDoc } from "@/lib/site-config/schema";
@@ -200,5 +200,39 @@ describe("Monte seu kit: the INK read behind the public route", () => {
     expect(await cachedProgressivePromotion("use-sul", 501, NOW + KIT_PROMOTION_FRESH_MS, async () => null)).toBeNull();
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+
+  test("an ISR page's read keeps its own entries: the route never gets an hour-old answer from it, nor the page a live one", async () => {
+    const live = vi.fn(async () => kitValue);
+    const page = vi.fn(async () => kitPercent);
+    expect(await cachedProgressivePromotion("use-sul", 501, NOW, live)).toBe(kitValue);
+    expect(await cachedPagePromotion("use-sul", 501, NOW, page)).toBe(kitPercent);
+    expect(await cachedProgressivePromotion("use-sul", 501, NOW + 1000, live)).toBe(kitValue);
+    expect(await cachedPagePromotion("use-sul", 501, NOW + 1000, page)).toBe(kitPercent);
+    expect(live).toHaveBeenCalledTimes(1);
+    expect(page).toHaveBeenCalledTimes(1);
+  });
+
+  describe("the INK request itself", () => {
+    const asks: RequestInit[] = [];
+    beforeEach(() => {
+      asks.length = 0;
+      vi.stubEnv("INK_TOKEN_SUL", "token-de-teste");
+      vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => { asks.push(init); return new Response(JSON.stringify({ promotion: rawValue }), { status: 200 }); }));
+    });
+    afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+    test("live (the route, the panel): never from a cache; inside an ISR page render: through Next's data cache, never 'no-store'", async () => {
+      await fetchProgressivePromotion("use-sul", 501);
+      expect(asks[0]).toMatchObject({ cache: "no-store" });
+      expect(asks[0]).not.toHaveProperty("next");
+
+      await cachedPagePromotion("use-sul", 501, NOW);
+      // `no-store` inside an ISR render makes Next throw "Page changed from static to dynamic at runtime": a 500 for the first visitor after every start.
+      expect(asks[1]).toMatchObject({ next: { revalidate: PAGE_PROMOTION_REVALIDATE_S } });
+      expect(asks[1]).not.toHaveProperty("cache");
+      // Never below the page's own `revalidate` (3600): a lower one would pull the whole page's revalidation down to it.
+      expect(PAGE_PROMOTION_REVALIDATE_S).toBeGreaterThanOrEqual(3600);
+    });
   });
 });
