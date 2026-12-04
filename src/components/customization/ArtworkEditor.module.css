@@ -63,3 +63,16 @@ button.seeShirt { border-color: var(--region-primary); background: var(--region-
 /* Fields on a dark panel (the live banner): the notes under them stay readable. */
 .onDark .help { color: rgb(255 255 255 / .78); }
 .onDark .help .error { color: #ffb4ab; }
+
+/* Lines of a stacked text (the Lendas shirt): a little air between lines, a round swatch per colour, the picked colour's name beside them. */
+.fields .lineGroup { padding-top: .5rem; }
+.swatchRow { display: grid; gap: .15rem; }
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem; margin-top: .2rem; }
+.swatch { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; cursor: pointer; }
+.swatchInput { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.swatchDot { width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 2px solid rgb(255 255 255 / .85); box-shadow: 0 0 0 1px rgb(0 0 0 / .35); }
+.swatchInput:checked + .swatchDot { box-shadow: 0 0 0 3px var(--color-ink, #171717); }
+.swatchInput:focus-visible + .swatchDot { outline: 3px solid var(--color-region-primary, #316444); outline-offset: 4px; }
+.swatchName { margin-left: .4rem; color: var(--color-ink-mute, #565656); font-size: .8125rem; }
+.lineActions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.onDark .swatchName { color: rgb(255 255 255 / .78); }

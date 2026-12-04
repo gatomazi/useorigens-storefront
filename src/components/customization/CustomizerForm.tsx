@@ -112,8 +112,11 @@ export function CustomizerForm({
     const carried = takePrefill(model.slug, firstBase);
     if (Object.keys(carried).length) queueMicrotask(() => setFieldValues((v) => ({ ...v, ...carried })));
   }, [firstBase, studio, model.slug]);
-  const showingExample = slots.some((f) => !fieldValues[f.id]?.trim());
-  const previewValues = useMemo(() => Object.fromEntries(slots.map((f) => [f.id, fieldValues[f.id]?.trim() ? fieldValues[f.id] : f.example])), [slots, fieldValues]);
+  // The example shows until the required answers are in; a pick-one answer (a colour) and an optional line never hold it back.
+  const showingExample = slots.some((f) => f.input !== "choice" && !f.optional && !fieldValues[f.id]?.trim());
+  // An optional line keeps its example only while nothing has been typed: once the customer writes, a line left empty draws nothing.
+  const typedAny = slots.some((f) => f.input !== "choice" && fieldValues[f.id]?.trim());
+  const previewValues = useMemo(() => Object.fromEntries(slots.map((f) => [f.id, fieldValues[f.id]?.trim() ? fieldValues[f.id] : f.optional && typedAny ? "" : f.example])), [slots, fieldValues, typedAny]);
   const [artworkReady, setArtworkReady] = useState(false);
   const fieldMode = slots.length > 0;
   const artworkInput = fieldMode ? { fields: fieldValues } : { layers: artworkEdits };
