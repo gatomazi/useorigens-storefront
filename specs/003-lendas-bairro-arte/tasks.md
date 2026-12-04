@@ -33,7 +33,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T9. Verificação ponta a ponta local, documentação e PR 1** (R1–R5, entrega)
   - How: servidor local com pacote de teste que traga o Lendas com a base; digitar, trocar cores, adicionar e remover linha, enviar a solicitação (a chave `PERSONALIZACAO_SO_SOLICITACAO` ligada) e abrir a solicitação no painel de teste; `docs/personalizacao-editor.md` ganha a seção "Lendas: linhas e cores" (como trocar a base, a paleta e o limite de linhas); `gh pr create` em português.
   - Verify: capturas 1440×900 e 390×844; `npm run typecheck`, `npm run lint` e `npx vitest run` sem falha nova (as 2 falhas antigas de `pg-stores.test.ts` e o erro antigo de lint do `CityJourney.tsx` não contam); PR aberto.
-- [ ] **T10. Passos de painel do Lendas** (dados, com o login do dono, depois do PR 1 no ar)
+- [x] **T10. Passos de painel do Lendas** (dados, com o login do dono, depois do PR 1 no ar)
   - How: importar `lendas.origens.json` em `/admin/estampas`, conferir a prévia, "Salvar como modelo"; no modelo Lendas ligar a arte (`studioArts`), **manter** `lineGroup` e `fields`; olhar o rascunho antes de publicar (publicar leva mudanças de terceiros); publicar o modelo; pedido de teste e cancelar no mesmo dia.
   - Verify: `/sul/personalizar/lendas` no ar com prévia ao vivo, cor por linha e preço, no desktop e no celular; pedido de teste chega na fila com o texto e a cor de cada linha, e a arte abre no estúdio.
 
@@ -51,13 +51,14 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T14. Base do "Seu bairro" e aviso na página** (R6, R7, R8, R9)
   - How: `scripts/bairro-base.py` grava `bairro.origens.json` com a camada de mapa, "LÁ {artigo} {bairro}" na Kesong (`font/xiangcui-kesong`, fonte registrada como no T5), campo de cidade, campo de bairro e a escolha DE/DA/DO; `fieldsCopy` e o formulário mostram, abaixo da prévia, "Esta é só uma prévia para você visualizar. A arte final é criada pela nossa equipe depois do pedido." quando a base tem camada de mapa; a solicitação guarda cidade, estado e bairro como hoje.
   - Verify: testes do aviso (aparece só em base com mapa), do envio e do pedido; prévia local de Scharlau (referência) e de outra cidade de cada estado; capturas 1440×900 e 390×844; PR 2 aberto.
-- [ ] **T15. Passos de painel do "Seu bairro"** (dados, com o login do dono, depois do PR 2 no ar)
+- [x] **T15. Passos de painel do "Seu bairro"** (superado pelo T15 refeito, abaixo) (dados, com o login do dono, depois do PR 2 no ar)
   - How: importar `bairro.origens.json`, salvar como modelo, ligar a arte ao modelo "Seu bairro" (`cz-ded831b5`) mantendo os campos de hoje como volta; publicar; pedido de teste e cancelar.
   - Verify: `/sul/personalizar/seu-bairro` no ar com prévia ao vivo (mapa do estado, município pintado, DE/DA/DO), aviso e preço; pedido de teste na fila.
 
 ## Fora das tarefas (continua com o dono)
 - Publicar o "Preço mostrado" 129,90 nos 4 modelos (pedido separado, não é desta spec).
 - Tags de município nas artes da INK.
+- A chamada do bairro na home vive no tema Natal da Sul: ao voltar para Original, Editorial ou Black Friday ela não vem junto (copiar a seção para o tema).
 
 ## Revisão de 04/12 (R7: só a escrita, sem mapa)
 - [x] **T16. Prévia do Seu bairro só com texto e sublinhado, uma base por região** (R7, R8, R10)
@@ -66,5 +67,9 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 - [x] **T17. Mapa limpo do estado e quebra de linha da Origem no Seu bairro** (R7)
   - How: os dados passam a um arquivo por estado (27, 1,1 MB; só o escolhido é baixado); `MapSpec` perde o destaque; `TextLayer.lead` quebra a linha pela largura, como `calcular_linhas`; o estado escolhido chega à prévia pela chave `cidade:uf` antes de a cidade ser escolhida.
   - Verify: `print-studio-map`, `print-studio-lead` (os mesmos casos do `calcular_linhas`, com a fonte real) e `seu-bairro-arte`; prints em `docs/screenshots/bairro-arte/`.
-- [ ] **T15 (refeito de novo). Passos de painel do Seu bairro com as bases novas (texto, sublinhado e mapa)** (reimportar `seu-bairro-sul-escura` e `-clara`, trocar a arte no modelo, rascunho, publicar só com OK, pedido de teste).
+- [x] **T15 (refeito de novo). Passos de painel do Seu bairro com as bases novas (texto, sublinhado e mapa)** (04/12/2026)
+  - Feito: bases `seu-bairro-sul-escura` e `-clara` importadas e ligadas ao modelo da Sul; publicado pelo dono (releases 276 e 278). Pedido de teste da Sul enviado e cancelado (HPN7VKFA).
+- [x] **T18. Seu bairro e Lendas nas três regiões** (04/12/2026, pedido do dono: "demais lojas também precisam")
+  - How: "Copiar de outra região" (Sul → Norte e Centro-Oeste) cria cada modelo como rascunho desativado; no Seu bairro, ligar as bases da própria região (`seu-bairro-norte-*` e `seu-bairro-centro-oeste-*`, que só mudam a cor do sublinhado) e um criativo por região como "Mockup da página" (Belém/Nazaré e Goiânia/Setor Bueno, com o mapa a cerca de 40% da largura da camiseta); no Lendas, as mesmas bases da Sul. Chamada da home: "Aparece em" da seção "Peça a estampa do seu bairro" com as três regiões (a home de Norte e Centro-Oeste segue a da Sul).
+  - Verify: releases 280 e 281 (Seu bairro Norte e Centro-Oeste) e a publicação do Lendas e da home conferidas no ar, no desktop e no celular; um pedido de teste por modelo e região (Seu bairro: Sul, Norte e Centro-Oeste; Lendas: Sul, Norte e Centro-Oeste), todos cancelados.
 
