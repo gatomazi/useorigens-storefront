@@ -39,7 +39,7 @@ Regra de todas: ao fim de cada tarefa, rodar `npm run typecheck`, o vitest da á
 
 ## PR 2 · Seu bairro (`feat/arte-bairro`, worktree novo a partir da `main` depois do PR 1)
 
-- [ ] **T11. Escolha que preenche o texto (DE, DA, DO)** (R6)
+- [x] **T11. Escolha que preenche o texto (DE, DA, DO)** (R6)
   - How: `SlotChoice.target` aceita `"text"`; o `template` usa `{artigo}` (ex.: "LÁ {artigo} {bairro}"); `fieldEdits` troca `{artigo}` pelo valor escolhido; `default` = "DE".
   - Verify: testes de `parseProject` e de `fieldEdits` ("LÁ DE SCHARLAU", "LÁ DA SCHARLAU", "LÁ DO CENTRO"); recusa `{artigo}` sem escolha ligada.
 - [ ] **T12. Dados dos mapas de RS, SC e PR** (R7)
