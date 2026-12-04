@@ -287,6 +287,32 @@ test.describe("global search: Perto de você", () => {
     await expect(dialog.getByTestId("near-you-city")).toHaveCount(0);
   });
 
+  test("given the store leaves the cities' designs out of the search, then the card's photo still is the city's shirt (from its own data), and with none there is no empty frame", async ({ page, context }) => {
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation(FLORIANOPOLIS);
+    const INK = "https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/main_image/487aa410dc92075fdca26d349ecc7eb0.jpg";
+    const asked: string[] = [];
+    // What production answers for "Florianópolis" with the switch off: only a caneca (a photo from another host). The card must not look at it.
+    await page.route("**/api/busca?**", (route) => {
+      asked.push(route.request().url());
+      return route.fulfill({ json: { query: "Florianópolis", region: "sul", total: 1, others: [], groups: [{ group: "designs", total: 1, items: [{ key: "x", kind: "design", region: "sul", title: "Florianópolis · Caneca", subtitle: "", href: "/sul/canecas", tag: "Estampa", city: "Florianópolis", uf: "SC", image: "https://umapenca.imgix.net/430103/a.jpg" }] }] } });
+    });
+    await page.route("**/api/busca/perto/foto?**", (route) => route.fulfill({ json: { image: INK } }));
+    await page.goto("/sul");
+    let dialog = await openSearch(page);
+    const card = dialog.getByTestId("near-you-city");
+    await expect(card).toContainText("Florianópolis · SC");
+    await expect(card.locator("img")).toHaveCount(1);
+    expect(asked.filter((u) => u.includes("Florian"))).toEqual([]); // the search was never asked for the city's name
+    // No photo for the city: the card is just the text, with no empty frame.
+    await page.unroute("**/api/busca/perto/foto?**");
+    await page.route("**/api/busca/perto/foto?**", (route) => route.fulfill({ json: { image: null } }));
+    await page.goto("/sul");
+    dialog = await openSearch(page);
+    await expect(dialog.getByTestId("near-you-city")).toContainText("Florianópolis · SC");
+    await expect(dialog.getByTestId("near-you-city").locator("img, span.aspect-square, span.w-20")).toHaveCount(0);
+  });
+
   test("given a visitor far from the region, then the sheet says so and points to the field; and the suggestions below stay", async ({ page, context }) => {
     await context.grantPermissions(["geolocation"]);
     await context.setGeolocation(SAO_PAULO);
