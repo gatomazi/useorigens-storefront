@@ -1,5 +1,6 @@
 import type { RegionSlug } from "@/lib/geo/regions";
 import type { GlobalSearchResponse } from "./global";
+import type { NearPayload } from "./near-you";
 import type { SearchSuggestions } from "./suggestions";
 
 /** Every search reads the current published settings, including after reopening the dialog or repeating a query. */
@@ -14,4 +15,11 @@ export async function fetchSuggestions(region: RegionSlug, signal: AbortSignal):
   const res = await fetch(`/api/busca/sugestoes?${new URLSearchParams({ region })}`, { signal });
   if (!res.ok) throw new Error(`suggestions ${res.status}`);
   return res.json() as Promise<SearchSuggestions>;
+}
+
+/** The region's centroid table for "Perto de você": asked only after the visitor allowed the location; nothing about the visitor is sent. */
+export async function fetchNearPayload(region: RegionSlug, signal: AbortSignal): Promise<NearPayload> {
+  const res = await fetch(`/api/busca/perto?${new URLSearchParams({ region })}`, { signal });
+  if (!res.ok) throw new Error(`near ${res.status}`);
+  return res.json() as Promise<NearPayload>;
 }

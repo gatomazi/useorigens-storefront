@@ -67,6 +67,8 @@ export const SOURCES = {
   search: "search_results",
   /** A best seller of the search sheet's suggestions (shown before anything is typed). */
   searchSuggestions: "search_suggestions",
+  /** A place offered by the search sheet's "Perto de você" (the visitor allowed the location). */
+  searchNearYou: "search_near_you",
   stateShowcase: "state_showcase",
   /** A state page's row of one collection cut down to the state ("Fala Daqui · Pará", collection-source.ts `stateCollectionRows`). */
   stateCollection: "state_colecao",

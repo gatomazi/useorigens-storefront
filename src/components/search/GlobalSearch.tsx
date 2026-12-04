@@ -9,6 +9,8 @@ import { placeSearchCopy } from "@/lib/search/copy";
 import { fetchResults, fetchSuggestions } from "@/lib/search/fetch-results";
 import type { GlobalGroup, GlobalResult, GlobalSearchResponse } from "@/lib/search/global";
 import type { SearchSuggestions } from "@/lib/search/suggestions";
+import { NearYou } from "./NearYou";
+import { SuggestionPhoto } from "./SuggestionPhoto";
 import { SOURCES } from "@/lib/analytics/sources";
 import { carryCampaign } from "@/lib/analytics/campaign";
 import { trackGoToInk, trackGoToUmaPenca, trackSearch, trackSelectCity } from "@/lib/analytics/track";
@@ -308,7 +310,12 @@ export function GlobalSearch({ region, autoFocus = false, onNavigate, source, st
         ))}
       </div>
 
-      {suggest && !placesOnly && trimmed.length === 0 && suggestions && <Suggestions data={suggestions} onNavigate={onNavigate} />}
+      {suggest && !placesOnly && trimmed.length === 0 && (
+        <>
+          <NearYou region={region} onNavigate={onNavigate} />
+          {suggestions && <Suggestions data={suggestions} onNavigate={onNavigate} />}
+        </>
+      )}
 
       {loading && !current && <p className={`mt-4 text-[0.9375rem] ${muted}`}>{copy.loading}</p>}
       {failed && (
@@ -386,31 +393,19 @@ export function GlobalSearch({ region, autoFocus = false, onNavigate, source, st
 
 const CHIP = "inline-flex min-h-11 items-center border-2 border-ink px-4 text-[0.9375rem] font-semibold transition-colors hover:bg-ink hover:text-white";
 
-/** A product's photo on the page ground; a failing image leaves an empty tile of the same size, never a broken-image icon. */
-function SuggestionPhoto({ src, alt }: { src: string; alt: string }) {
-  const [broken, setBroken] = useState(false);
-  return (
-    <span className="relative block aspect-square w-full overflow-hidden bg-ground" aria-hidden="true">
-      {broken ? null : src.startsWith(INK_IMAGES) ? (
-        <Image src={src} alt={alt} fill sizes="(min-width: 640px) 200px, 144px" quality={70} className="object-contain" onError={() => setBroken(true)} />
-      ) : null}
-    </span>
-  );
-}
-
 /**
  * What the sheet offers before anything is typed (src/lib/search/suggestions.ts): the best-selling arts as pictures (a row to swipe on a phone, four
  * across on a wide sheet, so the collections stay in view), then the collections and the states as chips. A best seller opens its INK product like any other INK product link
  * of the storefront (GoToInk); a chip opens a page of the storefront.
  */
 function Suggestions({ data, onNavigate }: { data: SearchSuggestions; onNavigate?: () => void }) {
-  const label = "t-label mt-6 mb-2 px-3 text-ink-mute";
+  const label = "t-label mt-6 mb-2 text-ink-mute";
   return (
     <div className="mt-2" data-testid="search-suggestions">
       {data.bestSellers.length > 0 && (
         <section aria-label="Mais vendidos">
           <p className={label} aria-hidden="true">Mais vendidos</p>
-          <ul className="-mx-5 flex snap-x scroll-pl-5 gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-3">
+          <ul className="-mx-5 flex snap-x scroll-pl-5 gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0">
             {data.bestSellers.map((p, i) => (
               <li key={p.id} className={`w-36 shrink-0 snap-start sm:w-auto ${i >= 4 ? "sm:hidden" : ""}`}>
                 <a
@@ -432,7 +427,7 @@ function Suggestions({ data, onNavigate }: { data: SearchSuggestions; onNavigate
       {data.collections.length > 0 && (
         <section aria-label="Coleções">
           <p className={label} aria-hidden="true">Coleções</p>
-          <ul className="flex flex-wrap gap-2 px-3">
+          <ul className="flex flex-wrap gap-2">
             {data.collections.map((c) => (
               <li key={c.href}>
                 <Link href={c.href} onClick={() => onNavigate?.()} className={CHIP}>{c.label}</Link>
@@ -444,7 +439,7 @@ function Suggestions({ data, onNavigate }: { data: SearchSuggestions; onNavigate
       {data.states.length > 0 && (
         <section aria-label="Estados">
           <p className={label} aria-hidden="true">Estados</p>
-          <ul className="flex flex-wrap gap-2 px-3">
+          <ul className="flex flex-wrap gap-2">
             {data.states.map((s) => (
               <li key={s.href}>
                 <Link href={s.href} onClick={() => onNavigate?.()} className={CHIP}>{s.label}</Link>

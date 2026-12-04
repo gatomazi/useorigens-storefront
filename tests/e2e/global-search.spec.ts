@@ -250,3 +250,63 @@ test.describe("global search: suggestions before typing", () => {
     expect(new Set(xs).size).toBe(1); // one row, side by side
   });
 });
+
+// "Perto de você": the shirt of the city where the visitor is. The location is asked only on a tap, worked out ON THE DEVICE and never sent.
+test.describe("global search: Perto de você", () => {
+  const FLORIANOPOLIS = { latitude: -27.5954, longitude: -48.548 };
+  const SAO_PAULO = { latitude: -23.5505, longitude: -46.6333 };
+
+  test("given the browser already remembers a yes, then the closest place appears without a tap, with the next two as 'Não é?'; the coordinate is in no request", async ({ page, context }) => {
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation(FLORIANOPOLIS);
+    const requests: string[] = [];
+    page.on("request", (r) => requests.push(decodeURIComponent(r.url()) + (r.postData() ?? "")));
+    await page.goto("/sul");
+    const dialog = await openSearch(page);
+    const card = dialog.getByTestId("near-you-city");
+    await expect(card).toContainText("Florianópolis · SC");
+    await expect(card).toHaveAttribute("href", "/sul/sc/florianopolis");
+    await expect(dialog.getByTestId("near-you").getByRole("link")).toHaveCount(3); // the closest and two more
+    await expect(dialog.getByTestId("near-you-ask")).toHaveCount(0);
+    // Privacy: the table is asked for the region only; no request carries the coordinate, whatever its rounding.
+    expect(requests.some((u) => u.includes("/api/busca/perto?region=sul"))).toBe(true);
+    expect(requests.filter((u) => /27\.59|48\.54|-27\.5|-48\.5/.test(u))).toEqual([]);
+  });
+
+  test("given no answer yet, then nothing is asked until the tap; a no leaves a clear way out; no table is downloaded", async ({ page }) => {
+    const requests: string[] = [];
+    page.on("request", (r) => requests.push(r.url()));
+    await page.goto("/sul");
+    const dialog = await openSearch(page);
+    const ask = dialog.getByTestId("near-you-ask");
+    await expect(ask).toBeVisible();
+    await expect(dialog.getByTestId("near-you")).toContainText("Ela não sai do seu celular");
+    expect(requests.some((u) => u.includes("/api/busca/perto"))).toBe(false);
+    await ask.click(); // headless browsers refuse a permission nobody granted
+    await expect(dialog.getByTestId("near-you")).toContainText("Sem a localização não dá para achar a sua cidade");
+    await expect(dialog.getByTestId("near-you-city")).toHaveCount(0);
+  });
+
+  test("given a visitor far from the region, then the sheet says so and points to the field; and the suggestions below stay", async ({ page, context }) => {
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation(SAO_PAULO);
+    await page.route("**/api/busca/sugestoes?**", (route) => route.fulfill({ json: { v: 1, region: "sul", bestSellers: [], collections: [{ label: "Natal", href: "/sul/colecoes/natal" }], states: [] } }));
+    await page.goto("/sul");
+    const dialog = await openSearch(page);
+    await expect(dialog.getByTestId("near-you")).toContainText("longe das cidades do Sul");
+    await expect(dialog.getByTestId("search-suggestions")).toBeVisible();
+  });
+
+  test("given the visitor starts typing, then 'Perto de você' steps aside like the other suggestions, and the card opens the city page", async ({ page, context }) => {
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation(FLORIANOPOLIS);
+    await page.goto("/sul");
+    const dialog = await openSearch(page);
+    await expect(dialog.getByTestId("near-you-city")).toBeVisible();
+    await dialog.getByRole("combobox").fill("tiju");
+    await expect(dialog.getByTestId("near-you")).toHaveCount(0);
+    await dialog.getByRole("combobox").fill("");
+    await dialog.getByTestId("near-you-city").click();
+    await expect(page).toHaveURL(/\/sul\/sc\/florianopolis$/);
+  });
+});
