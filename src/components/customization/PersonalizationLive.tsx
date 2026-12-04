@@ -81,6 +81,8 @@ export function PersonalizationLive({ slug, href, baseUrl, title, subtitle, butt
     for (const field of fields) {
       const answer = example[field.id] ?? "";
       if (field.input === "city") { later(CITY_MS, () => setValues((v) => ({ ...v, [field.id]: answer }))); continue; }
+      // A pick-one answer (a colour) is chosen, not typed: it lands whole.
+      if (field.input === "choice") { later(0, () => setValues((v) => ({ ...v, [field.id]: answer }))); continue; }
       for (let i = 1; i <= answer.length; i++) later(TYPE_MS, () => setValues((v) => ({ ...v, [field.id]: answer.slice(0, i) })));
     }
     later(HOLD_MS, () => { step.current.example++; setCycle((n) => n + 1); });
@@ -91,7 +93,8 @@ export function PersonalizationLive({ slug, href, baseUrl, title, subtitle, butt
   const current = useMemo(() => (reduced && !touched ? plays[0] ?? {} : values), [reduced, touched, plays, values]);
   const preview = useMemo(() => {
     if (!base) return null;
-    const shown = Object.fromEntries(artworkFields(base).map((f) => [f.id, current[f.id]?.trim() ? current[f.id] : touched ? f.example : ""]));
+    // An optional line the visitor leaves empty stays empty: it is not an invitation to show the base's example.
+    const shown = Object.fromEntries(artworkFields(base).map((f) => [f.id, current[f.id]?.trim() ? current[f.id] : touched && !f.optional ? f.example : ""]));
     return composeArtwork(base, fieldEdits(base, shown));
   }, [base, current, touched]);
 

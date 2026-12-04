@@ -122,6 +122,17 @@ export type ModelSnapshot = {
 };
 export const snapshotOf = (m: Customizer): ModelSnapshot => ({ id: m.id, slug: m.slug, name: m.name, version: m.version, fields: structuredClone(m.fields), ...(m.lineGroup ? { lineGroup: structuredClone(m.lineGroup) } : {}), ...(isUmaPencaSource(m.source) ? { store: "umapenca" as const } : {}) });
 
+/**
+ * What a request's art says in words: each answer of a base with fields (a pick-one answer by its name, an empty optional line left out), then the
+ * text each layer prints. `suffix` numbers the art on a family order.
+ */
+export function artworkAnswerLines(artwork: RequestArtwork, suffix = ""): SummaryLine[] {
+  return [
+    ...(artwork.fields ?? []).filter((f) => f.value).map((f) => ({ label: f.label, value: f.display ?? f.value })),
+    ...artwork.layers.filter((l) => l.text).map((l) => ({ label: `Texto na arte${suffix}`, value: l.text })),
+  ];
+}
+
 /** The summary of stored values against the frozen snapshot (labels come from the snapshot, never from the current model). */
 export function summaryOf(snapshot: ModelSnapshot, values: Values): SummaryLine[] {
   const out: SummaryLine[] = [];
@@ -136,8 +147,8 @@ export function summaryOf(snapshot: ModelSnapshot, values: Values): SummaryLine[
       out.push({ label: `Base da arte${n(i)}`, value: a.templateName });
     });
     if (values.artwork.fields) {
-      for (const f of values.artwork.fields) out.push({ label: f.label, value: f.value });
-      all.forEach((a, i) => { for (const l of a.layers) out.push({ label: `Texto na arte${n(i)}`, value: l.text }); });
+      for (const f of values.artwork.fields) if (f.value) out.push({ label: f.label, value: f.display ?? f.value });
+      all.forEach((a, i) => { for (const l of a.layers) if (l.text) out.push({ label: `Texto na arte${n(i)}`, value: l.text }); });
     }
     else values.artwork.layers.forEach((l, i) => {
       const label = `${i + 1}. ${l.name}`;
