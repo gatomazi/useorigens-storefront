@@ -448,6 +448,13 @@ export function CityJourney({ region, picks = [], finishIn }: {
     track("origens_sua_cidade_open");
   };
   const close = () => dialog.current?.close();
+  // Leaving for a page of the site: the journey closes AND so does the dialog it was opened from (the phone menu's search field). The menu closes by
+  // itself when the route changes, but not when it does not ("Ver a página de" the city the visitor is already on): it stayed open over the page.
+  const leave = () => {
+    const host = opener.current?.closest("dialog");
+    close();
+    host?.close();
+  };
 
   // Any trigger of the page opens this one dialog (the listener always reaches the latest render's state).
   const latestOpen = useRef(openJourney);
@@ -629,7 +636,7 @@ export function CityJourney({ region, picks = [], finishIn }: {
   const placeLink = (className: string) =>
     data && (
       <p className={className}>
-        <Link href={data.place.page} onClick={close} className="action-link">
+        <Link href={data.place.page} onClick={leave} className="action-link">
           Ver a página de {data.place.name}
           <ArrowIcon className="h-4 w-4" />
         </Link>
@@ -729,7 +736,7 @@ export function CityJourney({ region, picks = [], finishIn }: {
             source={SOURCES.suaCidade}
             onPick={pickResult}
             onState={openState}
-            onNavigate={close}
+            onNavigate={leave}
             onQueryChange={(q) => setTyping(q.trim().length > 0)}
           />
         </div>
@@ -804,7 +811,7 @@ export function CityJourney({ region, picks = [], finishIn }: {
               <button type="button" onClick={retry} className="btn btn-ghost">
                 Tentar de novo
               </button>
-              <Link href={placePage} onClick={close} className="action-link">
+              <Link href={placePage} onClick={leave} className="action-link">
                 Abrir a página de {place.name}
                 <ArrowIcon className="h-4 w-4" />
               </Link>
@@ -919,7 +926,7 @@ export function CityJourney({ region, picks = [], finishIn }: {
         <p className="t-small mt-4 text-ink-soft lg:hidden">{model.description}</p>
         <div className="mt-4 flex flex-col items-start gap-2 lg:mt-6">
           {model.versions > 0 && (
-            <Link href={model.page} onClick={close} className="action-link">
+            <Link href={model.page} onClick={leave} className="action-link">
               {model.versions === 1 ? "Ver mais 1 versão deste modelo" : `Ver mais ${model.versions} versões deste modelo`}
               <ArrowIcon className="h-4 w-4" />
             </Link>
