@@ -10,7 +10,7 @@ import type { StoreProducts } from "@/lib/catalog/repository";
 import type { MerchProduct } from "@/lib/catalog/types";
 import type { NavItemData } from "@/lib/site-config/navigation";
 import { coveredByProducts, MEGA_ARTICLES_ID } from "@/lib/site-config/navigation";
-import { megaForWorker } from "@/lib/site-config/navbar";
+import { megaForWorker, NAVBAR_BUDGET, withinBudget, type NavbarConfig } from "@/lib/site-config/navbar";
 import { formatPrice } from "@/lib/format";
 import type { MegaMenuData } from "@/lib/catalog/mega-menu";
 import { sanitizeBundle } from "@/lib/site-config/sanitize";
@@ -405,6 +405,20 @@ describe("the Artigos group of the big menu (Canecas, Ecobags, and what comes ne
     expect(withArticles(once, { label: "Artigos", items: kinds })).toBe(once);
   });
 
+  test("given pictures of the articles, then the group carries them (each to its kind's page) and the Worker's copy turns them into small images of the site's optimizer", () => {
+    const pictures = [{ name: "Caneca Lá de Bagé | RS", href: "/sul/canecas", imageUrl: "https://umapenca.imgix.net/426949/29a74b83-76b8-42a4-a873-f1d3bcab0255.jpg?auto=compress,format&cs=origin&q=65" }];
+    const out = withArticles(base, { label: "Artigos", items: kinds, thumbs: pictures })!;
+    const group = out.categories.find((c) => c.id === MEGA_ARTICLES_ID)!;
+    expect(group.thumbs).toEqual(pictures);
+    const worker = megaForWorker(out, [], "https://www.useorigens.com.br").categories.find((c) => c.id === MEGA_ARTICLES_ID)!;
+    expect(worker.thumbs).toEqual([{
+      name: "Caneca Lá de Bagé | RS",
+      url: "https://www.useorigens.com.br/sul/canecas",
+      image: "https://www.useorigens.com.br/_next/image?url=https%3A%2F%2Fumapenca.imgix.net%2F426949%2F29a74b83-76b8-42a4-a873-f1d3bcab0255.jpg%3Fauto%3Dcompress%2Cformat%26cs%3Dorigin%26q%3D65&w=256&q=70",
+    }]);
+    expect(withArticles(base, { label: "Artigos", items: kinds })!.categories.find((c) => c.id === MEGA_ARTICLES_ID)!.thumbs).toEqual([]); // no pictures given: none
+  });
+
   test("given the group, then the Worker's copy carries it as an ordinary group (no new kind, no page of its own, no pictures) with the pages as absolute addresses, and the phone's extra rows no longer carry the articles", () => {
     const out = megaForWorker(withArticles(base, { label: "Artigos", items: kinds })!, [], "https://www.useorigens.com.br");
     const group = out.categories.find((c) => c.id === MEGA_ARTICLES_ID)!;
@@ -412,6 +426,49 @@ describe("the Artigos group of the big menu (Canecas, Ecobags, and what comes ne
     expect(group.subcategories.map((s) => s.url)).toEqual(["https://www.useorigens.com.br/sul/canecas", "https://www.useorigens.com.br/sul/ecobags"]);
     expect(out.extra).toEqual([]);
     expect(MEGA_ARTICLES_ID).toMatch(/^[a-z0-9][a-z0-9-]{0,80}$/); // the id rule of the Worker's gateway
+  });
+});
+
+describe("the best sellers in the Worker's copy, and the size the Worker can read", () => {
+  const product = (n: number, extra: Record<string, unknown> = {}) => ({ id: `${n}`, name: `Produto ${n} ${"x".repeat(100)}`, href: `https://loja.useorigens.com.br/useorigens/product/p-${n}`, imageUrl: `https://gcp-images.majestic.ink.rsvcloud.com/cache/${"a".repeat(31)}${n}.jpg`, price: "R$ 109,90", ...extra });
+  const menu = (best: ReturnType<typeof product>[], ranked: boolean): MegaMenuData => ({
+    label: "Produtos",
+    categories: [{ kind: "collection", id: "do-nosso-jeito", label: "Do Nosso Jeito", href: "/sul/colecoes/do-nosso-jeito", subcategories: [], thumbs: [], best, bestRanked: ranked }],
+    strip: [],
+  });
+
+  test("given a category with nothing inside, then the Worker gets up to six cards (name cut, INK page, small photo, the price and the old price only on sale) and whether they are ranked", () => {
+    const out = megaForWorker(menu(Array.from({ length: 8 }, (_, i) => product(i + 1, i === 0 ? { listPrice: "R$ 129,90", price: "R$ 89,90" } : {})), true), [], "https://www.useorigens.com.br").categories[0];
+    expect(out.best).toHaveLength(6);
+    expect(out.bestRanked).toBe(true);
+    expect(out.best![0]).toEqual({ id: "1", name: `Produto 1 ${"x".repeat(70)}`, url: "https://loja.useorigens.com.br/useorigens/product/p-1", image: `https://www.useorigens.com.br/_next/image?url=${encodeURIComponent(`https://gcp-images.majestic.ink.rsvcloud.com/cache/${"a".repeat(31)}1.jpg`)}&w=256&q=70`, price: "R$ 89,90", listPrice: "R$ 129,90" });
+    expect(out.best![1]).not.toHaveProperty("listPrice");
+  });
+
+  test("given a category with no cards (it has a collection inside, or nothing sells), then the Worker's category has no `best` at all, never an empty list for the loader to read", () => {
+    const category = megaForWorker(menu([], false), [], "https://www.useorigens.com.br").categories[0];
+    expect(category).not.toHaveProperty("best");
+    expect(category).not.toHaveProperty("bestRanked");
+  });
+
+  const config = (cards: number, pictures: number): NavbarConfig => {
+    const category = (i: number) => ({ id: `c${i}`, kind: "collection" as const, label: `C${i}`, url: null, subcategories: [], places: [], thumbs: Array.from({ length: pictures }, (_, n) => ({ name: "x".repeat(80), url: `https://www.useorigens.com.br/p/${n}`, image: `https://www.useorigens.com.br/_next/image?url=${"a".repeat(240)}&w=256&q=70` })), best: Array.from({ length: cards }, (_, n) => ({ id: `${n}`, name: "x".repeat(80), url: `https://loja.useorigens.com.br/useorigens/product/${"p".repeat(60)}${n}`, image: `https://www.useorigens.com.br/_next/image?url=${"a".repeat(240)}&w=256&q=70`, price: "R$ 109,90" })), bestRanked: true });
+    return { v: 2, region: "sul", states: [], top: [], more: [], site: { mega: { label: "Produtos", categories: Array.from({ length: 8 }, (_, i) => category(i)), strip: [], extra: [] } } } as unknown as NavbarConfig;
+  };
+
+  test("given a payload past the Worker's 64 KiB, then the cards go first, then the pictures; one within the budget is returned as it is", () => {
+    const small = config(0, 2);
+    expect(withinBudget(small)).toBe(small);
+    const heavy = config(6, 8);
+    expect(JSON.stringify(heavy).length).toBeGreaterThan(NAVBAR_BUDGET);
+    const noCards = withinBudget(heavy);
+    expect(JSON.stringify(noCards).length).toBeLessThanOrEqual(NAVBAR_BUDGET);
+    expect(noCards.site!.mega!.categories.every((c) => !("best" in c) && c.thumbs.length === 8)).toBe(true); // the cards were enough
+    const huge = config(6, 8);
+    const sizes: number[] = [];
+    const out = withinBudget(huge, (value) => { const n = JSON.stringify(value).length; sizes.push(n); return n + 40_000; }); // pretend each step is still too big
+    expect(out.site!.mega!.categories.every((c) => !("best" in c) && c.thumbs.length === 0)).toBe(true); // then the pictures too
+    expect(NAVBAR_BUDGET).toBeLessThan(65_536); // always under the Worker's own cap
   });
 });
 

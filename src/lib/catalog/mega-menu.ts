@@ -228,11 +228,11 @@ const ARTICLES_DETAIL = "Compra à parte, pela Uma Penca";
 /**
  * The "Artigos" group inside the big menu: one entry per kind of Uma Penca article the region has (Canecas, Ecobags, and what comes next), each leading to
  * its own page. `items` is `navigation.articles` and `label` is `navigation.articlesLabel`: so the owner's title, his "show/hide" switch of the Artigos block
- * (hidden = empty = no group) and a new kind appearing in the sync all reach the menu without anything listing the kinds here. No pictures on purpose: the
- * articles' photos live on another host than INK's. Placed right before "Mais coleções" (the catch-all stays last), or last. Pure, and applied AFTER the
+ * (hidden = empty = no group) and a new kind appearing in the sync all reach the menu without anything listing the kinds here. `thumbs` are the articles' photos
+ * (`articleThumbs`), each leading to its kind's page. Placed right before "Mais coleções" (the catch-all stays last), or last. Pure, and applied AFTER the
  * memoised `megaMenu()`: the menu is remembered per published document, and the articles change with the Uma Penca sync, not with the document.
  */
-export function withArticles(menu: MegaMenuData | null, articles: { label: string; items: readonly NavItemData[] }): MegaMenuData | null {
+export function withArticles(menu: MegaMenuData | null, articles: { label: string; items: readonly NavItemData[]; thumbs?: readonly MegaThumb[] }): MegaMenuData | null {
   if (!menu || articles.items.length === 0 || menu.categories.some((c) => c.id === MEGA_ARTICLES_ID)) return menu;
   const group: MegaCategory = {
     kind: "collection",
@@ -241,7 +241,7 @@ export function withArticles(menu: MegaMenuData | null, articles: { label: strin
     href: null,
     detail: ARTICLES_DETAIL,
     subcategories: articles.items.map((item): MegaLink => ({ label: item.label, href: item.href, detail: `${item.label} com as nossas estampas` })),
-    thumbs: [],
+    thumbs: [...(articles.thumbs ?? [])],
     best: [],
     bestRanked: false,
   };
