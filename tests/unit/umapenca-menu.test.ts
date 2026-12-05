@@ -5,7 +5,7 @@ import { REGION_SLUGS } from "@/lib/geo/regions";
 import { assembleNavigation, navData, validateNavigation, type NavBlockData, type NavigationConfig } from "@/lib/site-config/navigation";
 import { workerBlocks } from "@/lib/site-config/navbar";
 import { seedForEnv } from "@/lib/admin/publishing";
-import { articleNavItems } from "@/lib/umapenca/nav";
+import { articleNavItems, articleThumbs } from "@/lib/umapenca/nav";
 import { articlePagePath, type UmaPencaArticle, type UmaPencaSnapshot } from "@/lib/umapenca/types";
 
 const article = (id: string, kind: UmaPencaArticle["kind"], title: string, extra: Partial<UmaPencaArticle> = {}): UmaPencaArticle => ({
@@ -43,6 +43,33 @@ describe("the \"Artigos\" menu: one entry per kind the region has, each on its o
   test("the page of a kind is /<region>/<plural>", () => {
     expect(articlePagePath("centro-oeste", "caneca")).toBe("/centro-oeste/canecas");
     expect(articlePagePath("norte", "ecobag")).toBe("/norte/ecobags");
+  });
+});
+
+describe("the pictures of the \"Artigos\" group of the big menu", () => {
+  const caneca = (n: number, extra: Partial<UmaPencaArticle> = {}) => article(`c${n}`, "caneca", `Caneca Lá de Bagé ${n} | RS`, { ...SUL, ...extra });
+  const ecobag = (n: number, extra: Partial<UmaPencaArticle> = {}) => article(`e${n}`, "ecobag", `Ecobag Lá de Bagé ${n} | RS`, { ...SUL, ...extra });
+
+  test("given canecas and ecobags, then the pictures alternate by kind (never all mugs) and each leads to its KIND's page, not to the Uma Penca store", () => {
+    const snap = snapshot(caneca(1), caneca(2), caneca(3), ecobag(1), ecobag(2));
+    const out = articleThumbs("sul", 14, () => snap);
+    expect(out.map((t) => t.href)).toEqual(["/sul/canecas", "/sul/ecobags", "/sul/canecas", "/sul/ecobags", "/sul/canecas"]);
+    expect(out[0]).toEqual({ name: "Caneca Lá de Bagé 1 | RS", href: "/sul/canecas", imageUrl: "https://umapenca.imgix.net/c1/x.jpg" });
+    expect(out.some((t) => /artigos\.useorigens|umapenca\.com/.test(t.href))).toBe(false);
+  });
+
+  test("given a limit, a region, an article with no photo or no article at all, then only the region's photographed articles count, up to the limit", () => {
+    const snap = snapshot(caneca(1), caneca(2, { region: "norte", uf: "TO" }), caneca(3, { imageUrl: "" }), ecobag(1), ecobag(2), ecobag(3));
+    expect(articleThumbs("sul", 3, () => snap).map((t) => t.name)).toEqual(["Caneca Lá de Bagé 1 | RS", "Ecobag Lá de Bagé 1 | RS", "Ecobag Lá de Bagé 2 | RS"]);
+    expect(articleThumbs("sul", 14, () => null)).toEqual([]);
+    expect(articleThumbs("sul", 14, () => snapshot())).toEqual([]);
+  });
+
+  test("given the same snapshot twice, then the answer is the memoised one; a new snapshot is read again", () => {
+    const first = snapshot(caneca(1));
+    const a = articleThumbs("sul", 14, () => first);
+    expect(articleThumbs("sul", 14, () => first)).toBe(a);
+    expect(articleThumbs("sul", 14, () => snapshot(caneca(1), ecobag(1)))).toHaveLength(2);
   });
 });
 

@@ -61,13 +61,17 @@ export type NavbarSite = {
 
 /** A picture of the phone's "Em destaque" row: where it leads (a product on INK or a page of the site) and the small image from the site's optimizer. */
 export type NavbarMegaThumb = { name: string; url: string; image: string };
+/** A best seller of a category with nothing inside it, as the desktop of the INK draws it: its INK page, the small photo, the price (the old one only on sale). */
+export type NavbarMegaProduct = { id: string; name: string; url: string; image: string; price?: string; listPrice?: string };
 export type NavbarMegaPlace = { uf: string; label: string; url: string; detail?: string; cities: NavbarSiteLink[] };
 /** `kind` "places": the states with some cities (`places`); "collection": what is inside the category (`subcategories`). `url` null: a group with no page of its own. */
-export type NavbarMegaCategory = { id: string; kind: "places" | "collection"; label: string; url: string | null; detail?: string; subcategories: NavbarSiteLink[]; places: NavbarMegaPlace[]; thumbs: NavbarMegaThumb[] };
+export type NavbarMegaCategory = { id: string; kind: "places" | "collection"; label: string; url: string | null; detail?: string; subcategories: NavbarSiteLink[]; places: NavbarMegaPlace[]; thumbs: NavbarMegaThumb[]; /** Optional for the Worker: absent or broken = the panel without cards. */ best?: NavbarMegaProduct[]; bestRanked?: boolean };
 export type NavbarMega = { label: string; categories: NavbarMegaCategory[]; strip: NavbarSiteLink[]; extra: NavbarSiteLink[] };
 
 /** Pictures per category sent to the Worker: a phone row to swipe needs a handful, and the whole payload is read on every page of the INK. */
 const MEGA_THUMBS = 8;
+/** Best-seller cards per category sent to the Worker (the desktop of the INK draws up to six). */
+const MEGA_BEST = 6;
 /** The small image of a product, from the site's own image optimizer (INK's photos are 800 px wide): 256 px is a 112 px picture on a 2x screen. */
 const thumbImage = (imageUrl: string, origin: string): string => `${origin}/_next/image?url=${encodeURIComponent(imageUrl)}&w=256&q=70`;
 
@@ -86,6 +90,12 @@ export function megaForWorker(menu: MegaMenuData, extra: readonly NavItemData[],
       subcategories: c.kind === "collection" ? c.subcategories.map(link) : [],
       places: c.kind === "places" ? c.places.map((p) => ({ uf: p.uf, label: p.label, url: address(p.href), ...(p.detail ? { detail: p.detail } : {}), cities: p.cities.map(link) })) : [],
       thumbs: c.thumbs.slice(0, MEGA_THUMBS).map((t) => ({ name: t.name.slice(0, 80), url: address(t.href), image: thumbImage(t.imageUrl, origin) })),
+      ...(c.kind === "collection" && c.best.length > 0
+        ? {
+            best: c.best.slice(0, MEGA_BEST).map((p) => ({ id: p.id, name: p.name.slice(0, 80), url: p.href, image: thumbImage(p.imageUrl, origin), ...(p.price ? { price: p.price } : {}), ...(p.listPrice ? { listPrice: p.listPrice } : {}) })),
+            bestRanked: c.bestRanked,
+          }
+        : {}),
     })),
     strip: menu.strip.map(link),
     extra: extra.map(siteLink),
@@ -108,11 +118,33 @@ export function workerBlocks(blocks: readonly NavBlockData[], dropdown: boolean)
   return blocks.filter((b) => b !== articles).map((b) => (b === primary ? { ...b, items: sameHref([...b.items, ...articles.items]) } : b));
 }
 
+/**
+ * The Worker refuses a body over 64 KiB (`MAX_CHARS` of its gateway) and then draws NOTHING from the site: the whole navbar is lost, not one field. The big
+ * menu's pictures and cards are the only things that can grow, so past this size they go, the cards first, then the pictures: a leaner menu beats no menu.
+ */
+export const NAVBAR_BUDGET = 52_000;
+export function withinBudget(config: NavbarConfig, size: (value: unknown) => number = (value) => JSON.stringify(value).length): NavbarConfig {
+  const site = config.site;
+  const mega = site?.mega;
+  if (!site || !mega || size(config) <= NAVBAR_BUDGET) return config;
+  const leaner = (dropPictures: boolean): NavbarConfig => {
+    const categories = mega.categories.map((category) => {
+      const copy: NavbarMegaCategory = { ...category, ...(dropPictures ? { thumbs: [] } : {}) };
+      delete copy.best;
+      delete copy.bestRanked;
+      return copy;
+    });
+    return { ...config, site: { ...site, mega: { ...mega, categories } } };
+  };
+  const noCards = leaner(false);
+  return size(noCards) <= NAVBAR_BUDGET ? noCards : leaner(true);
+}
+
 export function publicNavbar(region: RegionSlug): NavbarConfig {
   const doc = readPublished().bundle.docs[region];
   const states = REGIONS[region].ufs.map((uf) => ({ uf, name: STATE_NAMES[uf], path: `/${region}/${uf.toLowerCase()}` }));
   const base = doc?.collections?.menu ? menuNavbar(region, doc, states) : legacyNavbar(region, doc, states);
-  return { ...base, site: siteNavbar(region) };
+  return withinBudget({ ...base, site: siteNavbar(region) });
 }
 
 const siteOrigin = () => SITE_URL.replace(/\/$/, "");

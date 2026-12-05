@@ -7,7 +7,7 @@ import { localitiesOfRegion, stateLocalityCounts, stateLocalityLabel } from "../
 import type { RegionSlug } from "../geo/regions";
 import { personalizeLinkOf } from "../customization/hub";
 import { launchedRegions } from "../regions/launched";
-import { articleNavItems } from "../umapenca/nav";
+import { articleNavItems, articleThumbs } from "../umapenca/nav";
 import { siteConfigHomeEnabled } from "./flag";
 import { readPublished } from "./published";
 import { homeThemeCssVars, resolveNavigation, resolveTheme, themeCssVars, type NavItemData, type ResolvedNavigation, type ResolvedTheme } from "./navigation";
@@ -66,7 +66,7 @@ export function regionChrome(region: RegionSlug): RegionChrome {
  * suggestions pass none.
  */
 export function regionMegaMenu(region: RegionSlug, states: readonly NavItemData[], articles: { label: string; items: readonly NavItemData[] } = { label: "", items: [] }): MegaMenuData | null {
-  return withArticles(megaMenu(region, publishedDocs(region).doc, states), articles);
+  return withArticles(megaMenu(region, publishedDocs(region).doc, states), { ...articles, thumbs: articles.items.length > 0 ? articleThumbs(region) : [] });
 }
 
 /** The region's resolved palette alone (published configuration, same rules as the chrome): what the promotions button wears on both surfaces. */
