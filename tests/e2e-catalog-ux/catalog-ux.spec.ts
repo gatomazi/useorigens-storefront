@@ -249,6 +249,30 @@ test.describe("home, menu and overlays", () => {
       expect(await overflow(page)).toBe(0);
     });
 
+    test("given the city journey opened from the phone menu, when 'Ver a página de' the city already on screen is touched, then the journey AND the menu close (the address does not change, so the route cannot do it)", async ({ page }) => {
+      await page.goto("/sul/sc/florianopolis");
+      await page.getByRole("button", { name: "Abrir menu" }).click();
+      const menu = page.getByRole("dialog", { name: "Menu" });
+      await expect(menu).toBeVisible();
+      await menu.locator("[data-block=search]").getByRole("button").first().click();
+      const field = page.getByRole("combobox").last();
+      await field.fill("Florianópolis");
+      const options = page.getByRole("option");
+      const found = await options.first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+      test.skip(!found, "this data has no city called Florianópolis");
+      await options.first().click();
+      const link = page.getByRole("link", { name: /Ver a página de/ });
+      await expect(link).toBeVisible();
+      // Closing the journey from its own button goes back to the menu: leaving for a page is the only thing that closes both.
+      await page.getByRole("button", { name: "Fechar", exact: true }).click();
+      await expect(menu).toBeVisible();
+      await menu.locator("[data-block=search]").getByRole("button").first().click();
+      await expect(link).toBeVisible(); // the city chosen is still there
+      await link.click();
+      await expect(page.locator("dialog[open]")).toHaveCount(0);
+      expect(new URL(page.url()).pathname).toBe("/sul/sc/florianopolis");
+    });
+
     test("given the phone's Produtos menu, when a category is touched, then it opens its own screen with a way back to the list where it was, and a link closes the menu", async ({ page }) => {
       await page.goto("/sul");
       await page.getByRole("button", { name: "Abrir menu" }).click();
