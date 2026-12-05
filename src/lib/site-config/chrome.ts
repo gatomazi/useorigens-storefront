@@ -1,6 +1,6 @@
 import "server-only";
 import { siteCollectionMenu } from "../catalog/collection-menu";
-import { megaMenu, type MegaMenuData } from "../catalog/mega-menu";
+import { megaMenu, withArticles, type MegaMenuData } from "../catalog/mega-menu";
 import { getCatalog } from "../catalog/repository";
 import { citiesOfRegion } from "../geo/cities";
 import { localitiesOfRegion, stateLocalityCounts, stateLocalityLabel } from "../geo/localities";
@@ -62,10 +62,11 @@ export function regionChrome(region: RegionSlug): RegionChrome {
 /**
  * The desktop header's "Estampas" menu (catalog/mega-menu.ts), from the region's published document. Apart from `regionChrome` on purpose: the navigation the
  * INK Worker also reads (`/api/navbar`) does not carry it. Null = nothing to draw (no published document, no category with a page): the header keeps its
- * "Estados" and "Categorias" menus.
+ * "Estados" and "Categorias" menus. `articles` (the navigation's own, title and visibility included) adds the "Artigos" group (`withArticles`); the search
+ * suggestions pass none.
  */
-export function regionMegaMenu(region: RegionSlug, states: readonly NavItemData[]): MegaMenuData | null {
-  return megaMenu(region, publishedDocs(region).doc, states);
+export function regionMegaMenu(region: RegionSlug, states: readonly NavItemData[], articles: { label: string; items: readonly NavItemData[] } = { label: "", items: [] }): MegaMenuData | null {
+  return withArticles(megaMenu(region, publishedDocs(region).doc, states), articles);
 }
 
 /** The region's resolved palette alone (published configuration, same rules as the chrome): what the promotions button wears on both surfaces. */

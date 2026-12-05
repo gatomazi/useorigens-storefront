@@ -27,7 +27,7 @@ type State = { blocks: Record<"primaryBlock" | "categoriesBlock" | "articlesBloc
 const BLOCKS: { key: keyof State["blocks"]; title: string; hint: string }[] = [
   { key: "primaryBlock", title: "Comprar", hint: "Agrupa os links principais abaixo." },
   { key: "categoriesBlock", title: "Categorias", hint: "Automático: as coleções do menu (acima, em Topo e Categorias), as do topo primeiro. É também o nome do menu “Categorias ▾” do desktop. Aqui você muda o título, a posição e se aparece." },
-  { key: "articlesBlock", title: "Artigos", hint: "Automático: um item por tipo de artigo que a região tem (Canecas, Ecobags), cada um com a sua página. É também o nome do menu “Artigos ▾” do desktop. Aqui você muda o título, a posição e se aparece." },
+  { key: "articlesBlock", title: "Artigos", hint: "Automático: um item por tipo de artigo que a região tem (Canecas, Ecobags), cada um com a sua página. Aparece dentro do menu grande “Produtos” (antes de “Mais coleções”), no desktop e no celular, com este título. Aqui você muda o título e se aparece." },
   { key: "statesBlock", title: "Estados da região", hint: "Automático: mostra só os estados que já têm produtos. Aqui você muda o título, a posição e se aparece." },
   { key: "regionsBlock", title: "Outras regiões", hint: "Automático: mostra só as outras regiões já lançadas (nunca a atual). Aqui você muda o título, a posição e se aparece." },
 ];

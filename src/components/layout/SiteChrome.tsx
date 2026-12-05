@@ -8,7 +8,7 @@ import { INSTAGRAM_URLS, LEGACY_STORE_URLS } from "@/lib/site";
 import { homeBundle, siteConfigHomeEnabled } from "@/lib/site-config/flag";
 import { regionChrome, regionMegaMenu } from "@/lib/site-config/chrome";
 import { hasStatesSection } from "@/lib/site-config/nav";
-import { coveredByProducts, headerBarItems, regionPath } from "@/lib/site-config/navigation";
+import { coveredByProducts, headerBarItems, MEGA_ARTICLES_ID, regionPath } from "@/lib/site-config/navigation";
 import { headerActionsOf, type HeaderAction, type HeaderActionStyle } from "@/lib/site-config/navigation-schema";
 
 /** Another region: this site's own page once that region is publicly launched, otherwise the legacy INK store it has always linked to. */
@@ -79,7 +79,9 @@ export function Header({ region, headerActions }: { region: RegionSlug; headerAc
   const others = navigation.regions;
   // "Estampas": one big menu (states, categories and what is inside them) in place of the two dropdowns below. Only while the owner shows "Categorias" and there is
   // something to draw; otherwise the two dropdowns are drawn as before.
-  const mega = categories.length > 0 ? regionMegaMenu(region, states) : null;
+  const mega = categories.length > 0 ? regionMegaMenu(region, states, { label: navigation.articlesLabel, items: articles }) : null;
+  // "Artigos" is a group of that big menu: its own dropdown (or plain link) on the bar would say it twice.
+  const articlesInMega = Boolean(mega?.categories.some((c) => c.id === MEGA_ARTICLES_ID));
   // On a phone "Produtos" takes over the "Comprar" block: the home's shortcuts it covers go, the rest (a page such as "Personalize", a section the owner chose) are rows of it.
   const phoneLinks = mega ? navigation.primary.filter((item) => !coveredByProducts(item.href)) : [];
   // Long lists read down the columns, never one endless column. Collections with descriptions take more room: two columns from five entries.
@@ -174,7 +176,7 @@ export function Header({ region, headerActions }: { region: RegionSlug; headerAc
           )}
           {/* "Artigos": a dropdown over the Uma Penca kinds the region has, one page each (Canecas, Ecobags). A region with a single kind has nothing to
               choose from: it is a plain link, as the bar's own links are. */}
-          {articles.length > 1 && (
+          {!articlesInMega && articles.length > 1 && (
             <HeaderDropdown className="relative">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 whitespace-nowrap py-1 text-[0.9375rem] font-semibold [&::-webkit-details-marker]:hidden" data-testid="header-articles">
                 {navigation.articlesLabel}
@@ -193,7 +195,7 @@ export function Header({ region, headerActions }: { region: RegionSlug; headerAc
               </ul>
             </HeaderDropdown>
           )}
-          {articles.length === 1 && (
+          {!articlesInMega && articles.length === 1 && (
             <Link href={articles[0].href} className="link-line whitespace-nowrap py-1 text-[0.9375rem] font-semibold" data-testid="header-articles">
               {articles[0].label}
             </Link>

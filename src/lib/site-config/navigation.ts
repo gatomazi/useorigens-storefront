@@ -45,6 +45,9 @@ export const DEFAULT_ARTICLES_BLOCK_LABEL = "Artigos";
 export const DEFAULT_REGIONS_BLOCK_LABEL = "Explorar outras regiões";
 export const defaultStatesBlockLabel = (region: RegionSlug): string => `Estados do ${REGIONS[region].name}`;
 
+/** The id of the "Artigos" group of the big Produtos menu (Canecas, Ecobags…). Reserved: no collection slug is called this. Shared with the phone menu and the INK Worker's payload. */
+export const MEGA_ARTICLES_ID = "artigos-uma-penca";
+
 export const DEFAULT_ORDER = { primary: 10, categories: 15, articles: 17, states: 20, regions: 30 } as const;
 
 /** The colours the storefront uses today, per region: the fallback of every colour the CMS does not set. */

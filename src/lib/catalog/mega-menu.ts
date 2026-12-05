@@ -1,7 +1,7 @@
 import "server-only";
 import { STATE_NAMES, type CommerceStoreKey, type RegionSlug } from "../geo/regions";
 import { normalizeText } from "../geo/text";
-import type { NavItemData } from "../site-config/navigation";
+import { MEGA_ARTICLES_ID, type NavItemData } from "../site-config/navigation";
 import { arrangementOf, enabledInternalIds } from "../site-config/collections-enabled";
 import type { CollectionRef, ProductsMenuPlace, ScopeDoc } from "../site-config/schema";
 import { collectionPagePath } from "../site-config/sources";
@@ -220,6 +220,35 @@ export function megaMenu(region: RegionSlug, doc: ScopeDoc | undefined, states: 
   const value = build(region, doc, states, filePath);
   if (!filePath) menuMemo.set(doc, { records, products, signature, value });
   return value;
+}
+
+/** What the articles' group says under its name (the article pages lead with the same fact: another store, another cart). */
+const ARTICLES_DETAIL = "Compra à parte, pela Uma Penca";
+
+/**
+ * The "Artigos" group inside the big menu: one entry per kind of Uma Penca article the region has (Canecas, Ecobags, and what comes next), each leading to
+ * its own page. `items` is `navigation.articles` and `label` is `navigation.articlesLabel`: so the owner's title, his "show/hide" switch of the Artigos block
+ * (hidden = empty = no group) and a new kind appearing in the sync all reach the menu without anything listing the kinds here. No pictures on purpose: the
+ * articles' photos live on another host than INK's. Placed right before "Mais coleções" (the catch-all stays last), or last. Pure, and applied AFTER the
+ * memoised `megaMenu()`: the menu is remembered per published document, and the articles change with the Uma Penca sync, not with the document.
+ */
+export function withArticles(menu: MegaMenuData | null, articles: { label: string; items: readonly NavItemData[] }): MegaMenuData | null {
+  if (!menu || articles.items.length === 0 || menu.categories.some((c) => c.id === MEGA_ARTICLES_ID)) return menu;
+  const group: MegaCategory = {
+    kind: "collection",
+    id: MEGA_ARTICLES_ID,
+    label: articles.label,
+    href: null,
+    detail: ARTICLES_DETAIL,
+    subcategories: articles.items.map((item): MegaLink => ({ label: item.label, href: item.href, detail: `${item.label} com as nossas estampas` })),
+    thumbs: [],
+    best: [],
+    bestRanked: false,
+  };
+  const others = menu.categories.findIndex((c) => c.id === OTHERS_ID);
+  const categories = [...menu.categories];
+  categories.splice(others < 0 ? categories.length : others, 0, group);
+  return { ...menu, categories };
 }
 
 function build(region: RegionSlug, doc: ScopeDoc, states: readonly NavItemData[], filePath?: string): MegaMenuData | null {

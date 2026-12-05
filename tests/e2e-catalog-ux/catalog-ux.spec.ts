@@ -233,6 +233,22 @@ test.describe("home, menu and overlays", () => {
       expect(await overflow(page)).toBe(0);
     });
 
+    test("given a region with articles, when the phone menu opens, then Artigos is a row of Produtos with its kinds inside, and it is no block of its own", async ({ page }) => {
+      await page.goto("/sul");
+      await page.getByRole("button", { name: "Abrir menu" }).click();
+      const dialog = page.getByRole("dialog", { name: "Menu" });
+      const row = dialog.locator('[data-block=products] [data-category="artigos-uma-penca"]');
+      test.skip((await row.count()) === 0, "this data has no Uma Penca articles for the region (or no big Produtos menu)");
+      await expect(dialog.locator("[data-block=articles]")).toHaveCount(0);
+      await row.click();
+      const screen = dialog.getByTestId("mobile-products-category");
+      await expect(screen.getByRole("heading", { level: 2 })).toHaveText(/artigos/i);
+      const hrefs = await screen.getByRole("link").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+      expect(hrefs.length).toBeGreaterThanOrEqual(1);
+      for (const href of hrefs) expect(href).toMatch(/^\/sul\/(canecas|ecobags)$/);
+      expect(await overflow(page)).toBe(0);
+    });
+
     test("given the city journey opened from the phone menu, when 'Ver a página de' the city already on screen is touched, then the journey AND the menu close (the address does not change, so the route cannot do it)", async ({ page }) => {
       await page.goto("/sul/sc/florianopolis");
       await page.getByRole("button", { name: "Abrir menu" }).click();
@@ -307,6 +323,25 @@ test.describe("home, menu and overlays", () => {
     }
     // Panels that are not open draw no photo (every panel is in the page, so the menu keeps one height).
     expect(await best.locator("img").count()).toBe(await open.locator("img").count());
+  });
+
+  test("given a region with articles, when the Produtos menu opens, then Artigos is one of its groups (a card per kind, each on its own page) and no Artigos dropdown or link is left on the bar", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/sul");
+    const nav = page.getByRole("navigation", { name: "Principal" });
+    test.skip((await nav.locator("summary", { hasText: "Produtos" }).count()) === 0, "this region has no big Produtos menu");
+    await nav.locator("summary", { hasText: "Produtos" }).click();
+    const panel = page.getByTestId("header-mega-panel");
+    const group = panel.locator("ul").first().getByText("Artigos", { exact: true });
+    test.skip((await group.count()) === 0, "this data has no Uma Penca articles for the region");
+    await expect(page.getByTestId("header-articles")).toHaveCount(0); // the bar's own dropdown / link is gone: it was said twice
+    await group.hover();
+    const cards = panel.locator('a[href$="/canecas"], a[href$="/ecobags"]');
+    await expect(cards.first()).toBeVisible();
+    for (const card of await cards.all()) expect(await card.getAttribute("href")).toMatch(/^\/sul\/(canecas|ecobags)$/);
+    // The catch-all stays last.
+    const names = await panel.locator("ul").first().locator("a, button").allInnerTexts();
+    expect(names.at(-1)?.split("\n")[0]).toBe("Mais coleções");
   });
 
   test("given the desktop header, when read, then the states and the categories are ONE menu, Produtos (or, without it, Estados and Categorias), and the home's Estados link is not repeated", async ({ page }) => {

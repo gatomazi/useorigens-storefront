@@ -4,12 +4,12 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { applyOp } from "@/lib/admin/draft-ops";
 import { diffDocs } from "@/lib/admin/diff";
-import { isNavigationOnly, megaMenu, MEGA_LABEL, OTHERS_ID, productsMenuOverview } from "@/lib/catalog/mega-menu";
+import { isNavigationOnly, megaMenu, MEGA_LABEL, OTHERS_ID, productsMenuOverview, withArticles } from "@/lib/catalog/mega-menu";
 import type { CollectionRecord } from "@/lib/catalog/collections";
 import type { StoreProducts } from "@/lib/catalog/repository";
 import type { MerchProduct } from "@/lib/catalog/types";
 import type { NavItemData } from "@/lib/site-config/navigation";
-import { coveredByProducts } from "@/lib/site-config/navigation";
+import { coveredByProducts, MEGA_ARTICLES_ID } from "@/lib/site-config/navigation";
 import { megaForWorker } from "@/lib/site-config/navbar";
 import { formatPrice } from "@/lib/format";
 import type { MegaMenuData } from "@/lib/catalog/mega-menu";
@@ -365,6 +365,53 @@ describe("the phone menu without 'Comprar'", () => {
   test("given the home's own shortcuts, then 'Produtos' covers them on a phone; a page or a section the owner chose is kept as a row", () => {
     for (const covered of ["/sul#estados", "/sul#fala", "/sul#estilos"]) expect(coveredByProducts(covered), covered).toBe(true);
     for (const kept of ["/sul/personalizar", "/sul#canecas", "/sul#black-friday", "/sul/colecoes/natal"]) expect(coveredByProducts(kept), kept).toBe(false);
+  });
+});
+
+describe("the Artigos group of the big menu (Canecas, Ecobags, and what comes next)", () => {
+  const base: MegaMenuData = {
+    label: "Produtos",
+    categories: [
+      { kind: "collection", id: "fala-daqui", label: "Fala Daqui", href: "/sul/colecoes/fala-daqui", subcategories: [], thumbs: [], best: [], bestRanked: false },
+      { kind: "collection", id: OTHERS_ID, label: "Mais coleções", href: null, subcategories: [{ label: "Pré-treino", href: "/sul/colecoes/pre-treino" }], thumbs: [], best: [], bestRanked: false },
+    ],
+    strip: [],
+  };
+  const kinds = [{ label: "Canecas", href: "/sul/canecas" }, { label: "Ecobags", href: "/sul/ecobags" }];
+
+  test("given two kinds, then Artigos is a group with one card per kind (its own page), sitting before 'Mais coleções', with the owner's title", () => {
+    const out = withArticles(base, { label: "Artigos da casa", items: kinds })!;
+    expect(out.categories.map((c) => c.id)).toEqual(["fala-daqui", MEGA_ARTICLES_ID, OTHERS_ID]);
+    const group = out.categories[1];
+    if (group.kind !== "collection") throw new Error("the group is a collection group (the only kind the INK Worker's payload knows besides places)");
+    expect(group).toMatchObject({ label: "Artigos da casa", href: null, detail: "Compra à parte, pela Uma Penca", thumbs: [], best: [] });
+    expect(group.subcategories).toEqual([
+      { label: "Canecas", href: "/sul/canecas", detail: "Canecas com as nossas estampas" },
+      { label: "Ecobags", href: "/sul/ecobags", detail: "Ecobags com as nossas estampas" },
+    ]);
+    expect(base.categories.length).toBe(2); // the memoised menu is never changed
+  });
+
+  test("given a future kind, then it shows up without anything listing the kinds here; given no 'Mais coleções', the group goes last", () => {
+    const out = withArticles({ ...base, categories: base.categories.slice(0, 1) }, { label: "Artigos", items: [...kinds, { label: "Almofadas", href: "/sul/almofadas" }] })!;
+    expect(out.categories.map((c) => c.id)).toEqual(["fala-daqui", MEGA_ARTICLES_ID]);
+    expect((out.categories[1] as { subcategories: { label: string }[] }).subcategories.map((s) => s.label)).toEqual(["Canecas", "Ecobags", "Almofadas"]);
+  });
+
+  test("given no kind (none in the region, or the owner hid the block), or no menu, then the menu is exactly what it was; and it is never added twice", () => {
+    expect(withArticles(base, { label: "Artigos", items: [] })).toBe(base);
+    expect(withArticles(null, { label: "Artigos", items: kinds })).toBeNull();
+    const once = withArticles(base, { label: "Artigos", items: kinds })!;
+    expect(withArticles(once, { label: "Artigos", items: kinds })).toBe(once);
+  });
+
+  test("given the group, then the Worker's copy carries it as an ordinary group (no new kind, no page of its own, no pictures) with the pages as absolute addresses, and the phone's extra rows no longer carry the articles", () => {
+    const out = megaForWorker(withArticles(base, { label: "Artigos", items: kinds })!, [], "https://www.useorigens.com.br");
+    const group = out.categories.find((c) => c.id === MEGA_ARTICLES_ID)!;
+    expect(group).toMatchObject({ kind: "collection", url: null, thumbs: [], places: [] });
+    expect(group.subcategories.map((s) => s.url)).toEqual(["https://www.useorigens.com.br/sul/canecas", "https://www.useorigens.com.br/sul/ecobags"]);
+    expect(out.extra).toEqual([]);
+    expect(MEGA_ARTICLES_ID).toMatch(/^[a-z0-9][a-z0-9-]{0,80}$/); // the id rule of the Worker's gateway
   });
 });
 
