@@ -66,10 +66,14 @@ test.describe("/sul critical flows", () => {
     await expect(page.getByText("R$ 109,90").first()).toBeVisible();
   });
 
-  test("given a style with more than one real variant, when read on the city page, then it keeps the internal PDP link (the variant picker is a real choice, not an extra step)", async ({ page }) => {
+  test("given a style with more than one real variant, when read on the city page, then its card still opens the INK product straight away (choosing a model never stops on a storefront page)", async ({ page }) => {
     await page.goto("/sul/pr/pato-branco");
-    const card = page.getByRole("link", { name: "Ponto de Origem" });
-    await expect(card).toHaveAttribute("href", "/sul/pr/pato-branco/ponto-de-origem");
+    const card = page.getByRole("link", { name: /^Comprar Ponto de Origem de Pato Branco na loja$/ });
+    await expect(card).toHaveAttribute("href", /^https:\/\/www\.usesul\.com\.br\/usesul\/product\//);
+    // No card of the page, in any piece, leads to a design page of ours.
+    const internal = await page.locator("section[aria-labelledby='styles-title'] a[href^='/sul/pr/pato-branco/']").count();
+    expect(internal).toBe(0);
+    await expect(page.getByText(/Mais \d+ versões?/)).toHaveCount(0);
   });
 
   test("given a city with a locality product, when opening it, then the locality is shown apart from the families", async ({ page }) => {

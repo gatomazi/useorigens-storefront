@@ -76,7 +76,9 @@ test.describe("global search", () => {
     await expect(dialog.getByRole("option").first()).toContainText("Florianópolis");
   });
 
-  test("14. a design: 'bagé traço' is ONE result (never one per piece) and opens the design's own page", async ({ page }) => {
+  test("14. a design: 'bagé traço' is ONE result (never one per piece) and opens its INK product, never a storefront design page", async ({ page }) => {
+    // The store itself is not under test: answer its host so the navigation can complete.
+    await page.route("https://www.usesul.com.br/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<title>INK</title>" }));
     await page.goto("/sul");
     const dialog = await openSearch(page);
     await dialog.getByRole("combobox").fill("bagé traço");
@@ -85,8 +87,7 @@ test.describe("global search", () => {
     await expect(dialog.getByRole("option", { name: /Bagé · Traço/ })).toHaveCount(1);
     await expect(designs.first()).toContainText(/peças? disponíve(l|is)/);
     await designs.first().click();
-    await page.waitForURL(/\/sul\/rs\/bage\/traco$/);
-    await expect(page.locator("h1")).toBeVisible();
+    await page.waitForURL(/^https:\/\/www\.usesul\.com\.br\/usesul\/product\/.+/);
   });
 
   test("a family name lists that design across places, each place once", async ({ page }) => {

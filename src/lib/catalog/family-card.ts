@@ -13,9 +13,9 @@ import type { CityFamilyEntry } from "./repository";
  * tracking params assembled) and drawn by `FamilyCardView` (a client component). The split lets the city page send the other pieces' grids
  * as a few hundred bytes of data per card instead of ten pre-rendered trees, and lets a tab mount its grid only when it is chosen.
  *
- * Rules kept exactly as the card has always had them (CLAUDE_USE_ORIGENS_META_PIXEL_INK_ESTADOS.md §2): with `directToInk` the card opens the
- * real INK product, unless the family has design variants (`entry.variants.length > 0`), where the internal family page is the real choice
- * between them; whenever `purchaseUrl` cannot verify the INK URL the card falls back to the internal page, never a broken link.
+ * Choosing a model always ends in INK (the owner's rule, Dec 2026): with `directToInk` the card opens the real INK product of the family's primary,
+ * whether or not the design has other versions (those stay reachable through the search, each one labelled, also straight to INK). The internal
+ * family page is only the fallback when `purchaseUrl` cannot verify the INK URL, never a broken link, and it forwards to INK whenever it can.
  */
 export type FamilyCardModel = {
   familyId: string;
@@ -45,10 +45,10 @@ export function familyCardModel(
   entry: CityFamilyEntry,
   { href, cityName, stateUf, sourceSection, directToInk = false, pieceLabel, garmentTypeId }: { href: string; cityName: string; stateUf?: string; sourceSection?: string; directToInk?: boolean; pieceLabel?: string; garmentTypeId?: number },
 ): FamilyCardModel {
-  const inkHref = directToInk && entry.variants.length === 0 ? purchaseUrl(entry.primary) : null;
+  const inkHref = directToInk ? purchaseUrl(entry.primary) : null;
   const displayName = pieceLabel ? `${entry.family.name} ${pieceLabel}` : entry.family.name;
-  // Same destination the card opens: the real INK product when the card goes straight there; otherwise the family page, which groups
-  // the design's versions — so it is shared as "Compartilhar estampa", never as if it were one variant.
+  // Same destination the card opens: the real INK product when the card goes straight there; otherwise the family page (the fallback), which
+  // groups the design's versions — so it is shared as "Compartilhar estampa", never as if it were one variant.
   const share = inkHref
     ? inkProductShare(entry.primary, `${displayName} – ${cityName}`, garmentTypeId)
     : entry.variants.length > 0
@@ -68,7 +68,8 @@ export function familyCardModel(
     price: formatPrice(entry.primary.price),
     listPrice: formatListPrice(entry.primary),
     discount: discountPercent(entry.primary),
-    variantsCount: entry.variants.length,
+    // A card that opens INK has nowhere to send "Mais N versões" to: the line is only for the internal fallback card.
+    variantsCount: inkHref ? 0 : entry.variants.length,
     favorite: {
       inkProductId: entry.primary.inkProductId,
       commerceStoreKey: entry.primary.commerceStoreKey,

@@ -13,7 +13,6 @@ const entry = (id: string, family: string, over: Partial<CityDesignBinding> = {}
   primary: binding(id, family as CityDesignBinding["designFamily"], over),
   variants,
 });
-const PAGE = "/sul/sc/florianopolis";
 const NO_TABS: GarmentTabsForCity = { tabs: [], entriesByGarment: {} };
 
 describe("Sua cidade journey: the designs of a place and their pieces", () => {
@@ -31,16 +30,17 @@ describe("Sua cidade journey: the designs of a place and their pieces", () => {
         2: [entry("22", "feito-em", { price: 89.9 })],
       },
     };
-    const models = journeyModels(classic, garment, PAGE);
+    const models = journeyModels(classic, garment);
     expect(models.map((m) => m.familyId)).toEqual(["ponto-de-origem", "feito-em", "coordenadas"]);
     expect(models[1].pieces.map((p) => [p.slug, p.productId, p.price])).toEqual([["classica", "2", 109.9], ["oversized", "21", 139.9], ["infantil", "22", 89.9]]);
     expect(models[2].pieces.map((p) => p.slug)).toEqual(["classica"]);
-    expect(models[0]).toMatchObject({ name: "Ponto de Origem", description: "Sua cidade marcada no mapa do estado.", versions: 0, page: `${PAGE}/ponto-de-origem` });
+    expect(models[0]).toMatchObject({ name: "Ponto de Origem", description: "Sua cidade marcada no mapa do estado." });
+    expect(models[0]).not.toHaveProperty("page");
     expect(models[0].pieces[0]).toEqual({ garmentTypeId: 1, slug: "classica", label: "Camiseta clássica", productId: "1", image: "https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/1.jpg", price: 109.9, href: "https://www.usesul.com.br/usesul/product/p-1" });
   });
 
   test("given a place without piece tabs, when built, then every design is offered as the classic tee only", () => {
-    const models = journeyModels([entry("1", "ponto-de-origem"), entry("2", "gentilico")], NO_TABS, PAGE);
+    const models = journeyModels([entry("1", "ponto-de-origem"), entry("2", "gentilico")], NO_TABS);
     expect(models.map((m) => m.pieces.map((p) => p.label))).toEqual([["Camiseta clássica"], ["Camiseta clássica"]]);
   });
 
@@ -55,18 +55,19 @@ describe("Sua cidade journey: the designs of a place and their pieces", () => {
       entriesByGarment: { 1: classic, 23: [entry("12", "legado")] },
     };
     // The classic Legado cannot be sold (a hidden, simulated product) but its cropped can: offered by that piece. Traço has nothing: absent.
-    expect(journeyModels(classic, garment, PAGE).map((m) => [m.familyId, m.pieces.map((p) => p.productId)])).toEqual([["legado", ["12"]]]);
+    expect(journeyModels(classic, garment).map((m) => [m.familyId, m.pieces.map((p) => p.productId)])).toEqual([["legado", ["12"]]]);
   });
 
   test("given a promotion, when built, then INK's current price is the price and the regular one travels as listPrice", () => {
     expect(journeyPiece(binding("1", "feito-em", { price: 89.9, listPrice: 109.9 }), 1)).toMatchObject({ price: 89.9, listPrice: 109.9 });
   });
 
-  test("given a design with versions, when built, then it is offered by its primary and says how many versions its own page has", () => {
+  test("given a design with versions, when built, then it is offered by its primary only: choosing a model never leads to an internal page", () => {
     const withVersions = entry("1", "ponto-de-origem", {}, [binding("5", "ponto-de-origem", { isPrimary: false, designVariant: "regional" }), binding("6", "ponto-de-origem", { isPrimary: false, designVariant: "personalizado" })]);
-    const [model] = journeyModels([withVersions], NO_TABS, PAGE);
+    const [model] = journeyModels([withVersions], NO_TABS);
     expect(model.pieces.map((p) => p.productId)).toEqual(["1"]);
-    expect(model.versions).toBe(2);
-    expect(model.page).toBe("/sul/sc/florianopolis/ponto-de-origem");
+    expect(model.pieces.every((p) => p.href.startsWith("https://www.usesul.com.br/"))).toBe(true);
+    expect(model).not.toHaveProperty("versions");
+    expect(model).not.toHaveProperty("page");
   });
 });

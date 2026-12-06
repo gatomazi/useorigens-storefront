@@ -925,12 +925,6 @@ export function CityJourney({ region, picks = [], finishIn }: {
         )}
         <p className="t-small mt-4 text-ink-soft lg:hidden">{model.description}</p>
         <div className="mt-4 flex flex-col items-start gap-2 lg:mt-6">
-          {model.versions > 0 && (
-            <Link href={model.page} onClick={leave} className="action-link">
-              {model.versions === 1 ? "Ver mais 1 versão deste modelo" : `Ver mais ${model.versions} versões deste modelo`}
-              <ArrowIcon className="h-4 w-4" />
-            </Link>
-          )}
           <button type="button" onClick={() => goTo("model")} className="action-link">
             <ArrowIcon className="h-4 w-4" back />
             Ver os outros modelos de {data.place.name}
