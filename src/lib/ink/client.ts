@@ -28,14 +28,25 @@ export type RequestBudget = { readonly max: number | undefined; used: number };
 
 export async function getJson(url: string, token: string, budget?: RequestBudget): Promise<unknown> {
   for (let attempt = 0; ; attempt++) {
-    // Every HTTP attempt counts, retries after a 429 included: the cap is a cap on real GETs against INK.
+    // Every HTTP attempt counts, retries included: the cap is a cap on real GETs against INK.
     if (budget && budget.max !== undefined && budget.used >= budget.max) {
       throw new InkApiError(`request cap of ${budget.max} reached before the fetch finished`, 0);
     }
     if (budget) budget.used++;
-    // Read-only integration: GET only. Credentials travel only in the Authorization header.
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-    if (res.status === 429 && attempt < BACKOFF_MS.length) {
+    let res: Response;
+    try {
+      // Read-only integration: GET only. Credentials travel only in the Authorization header.
+      res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    } catch (error) {
+      // Connection reset, DNS or timeout: transient like a 5xx. One lost page must not discard a ~70 min catalog sync.
+      if (attempt < BACKOFF_MS.length) {
+        await sleep(BACKOFF_MS[attempt]);
+        continue;
+      }
+      throw new InkApiError(`INK request failed (${error instanceof Error ? error.message : String(error)})`, 0);
+    }
+    // 429 and 5xx mean INK is busy or restarting; any other status is final.
+    if ((res.status === 429 || res.status >= 500) && attempt < BACKOFF_MS.length) {
       await sleep(BACKOFF_MS[attempt]);
       continue;
     }
