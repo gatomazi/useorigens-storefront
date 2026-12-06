@@ -339,6 +339,10 @@ test.describe("home, menu and overlays", () => {
     const cards = panel.locator('a[href$="/canecas"], a[href$="/ecobags"]');
     await expect(cards.first()).toBeVisible();
     for (const card of await cards.all()) expect(await card.getAttribute("href")).toMatch(/^\/sul\/(canecas|ecobags)$/);
+    // The strip under the panel shows the articles' photos, each leading to its kind's page (never straight to the other store).
+    const pictures = page.getByTestId("header-mega-thumbs").locator("li:not(.mega-thumbs-copy) a");
+    await expect(pictures.first()).toBeVisible();
+    for (const picture of (await pictures.all()).slice(0, 6)) expect(await picture.getAttribute("href")).toMatch(/^\/sul\/(canecas|ecobags)$/);
     // The catch-all stays last.
     const names = await panel.locator("ul").first().locator("a, button").allInnerTexts();
     expect(names.at(-1)?.split("\n")[0]).toBe("Mais coleções");
