@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PriceText } from "@/components/catalog/PriceText";
+import type { GoToInkParams } from "@/lib/analytics/track";
+import { HeroLink } from "./HeroLink";
 
 /** A product marked on the picture, ready to draw: where it sits (% of the picture) and what its card shows. */
-export type HeroPinView = { id: string; x: number; y: number; name: string; place: string | null; price: string | null; listPrice?: string; imageUrl: string; href: string };
+export type HeroPinView = { id: string; x: number; y: number; name: string; place: string | null; price: string | null; listPrice?: string; imageUrl: string; href: string; /** Set when `href` is the INK product (the design's page is closed): the click is reported as GoToInk. */ track?: GoToInkParams };
 
 /** "50% 30%" → [0.5, 0.3] (the object-position the picture is drawn with). */
 function focalOf(value: string | undefined): [number, number] {
@@ -89,7 +90,7 @@ export function HeroPins({ pins, width, height, focal, focalDesktop, call }: { p
             </button>
             {isOpen && (
               <div id={cardId} role="group" aria-label={pin.name} className={`absolute w-[15rem] ${right ? "right-6" : "left-6"} ${below ? "top-2" : "bottom-2"}`}>
-                <Link href={pin.href} className="group flex items-center gap-3 rounded-lg bg-white p-2.5 pr-3 text-ink shadow-[0_8px_28px_rgb(0_0_0/0.28)] ring-1 ring-black/5">
+                <HeroLink href={pin.href} track={pin.track} className="group flex items-center gap-3 rounded-lg bg-white p-2.5 pr-3 text-ink shadow-[0_8px_28px_rgb(0_0_0/0.28)] ring-1 ring-black/5">
                   {/* eslint-disable-next-line @next/next/no-img-element -- a small catalog thumbnail already public on the store */}
                   <img src={pin.imageUrl} alt="" className="h-16 w-14 shrink-0 rounded-md bg-[#e5e5e5] object-contain" loading="lazy" />
                   <span className="min-w-0">
@@ -107,7 +108,7 @@ export function HeroPins({ pins, width, height, focal, focalDesktop, call }: { p
                       </svg>
                     </span>
                   </span>
-                </Link>
+                </HeroLink>
               </div>
             )}
           </div>

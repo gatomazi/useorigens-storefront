@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { RegionalPhotoSection } from "@/components/banners/RegionalPhotoSection";
 import { ProductPhoto } from "@/components/catalog/ProductPhoto";
@@ -7,6 +6,7 @@ import { SearchDialog } from "@/components/search/SearchDialog";
 import { usableBannerAsset, type BannerAsset, type BannerConfig } from "@/lib/editorial/banners";
 import { BannerBackground } from "@/components/banners/BannerBackground";
 import { numberPt } from "@/lib/format";
+import type { GoToInkParams } from "@/lib/analytics/track";
 import type { HeroFamilyCard } from "@/lib/home";
 import { DEFAULT_BUY_LABEL, type CardBuy } from "@/lib/site-config/cards-schema";
 import { CardButton, CardCall, CardFab } from "@/components/catalog/CardButton";
@@ -16,6 +16,7 @@ import type { Color, FeaturedBannerOpens, FeaturedRotation, HeroColorKey, HeroCo
 import { CityJourneyBanner } from "@/components/city-journey/CityJourney";
 import { cssColor } from "@/components/banners/SectionBackdrop";
 import { HEX_COLOR, relativeLuminance } from "@/lib/site-config/color";
+import { HeroLink } from "./HeroLink";
 import { HeroSlides } from "./HeroSlides";
 import { HeroPins } from "./HeroPins";
 import type { HeroSlidePin } from "@/lib/hero-featured";
@@ -135,8 +136,9 @@ export function RegionHero({
               {trio.map((d, i) => (
                 <li key={d.familyId} className={`settle settle-${i + 1} w-[62%] max-w-[17rem] shrink-0 snap-start sm:w-[44%] md:w-auto md:max-w-none`}>
                   {/* The store's one card frame (ProductCard.tsx), on its own ground: the hero sits on a photo. */}
-                  <Link
+                  <HeroLink
                     href={d.href}
+                    track={d.track}
                     className="group flex h-full flex-col overflow-hidden rounded-lg border border-black/15 bg-ground text-ink transition-colors hover:border-black/35 focus-visible:border-region-primary"
                   >
                     <ProductPhoto src={d.imageUrl} alt={photoAlt(d)} sizes="(min-width: 1024px) 15vw, (min-width: 768px) 28vw, 62vw" priority={i < 2} className="photo-contain">
@@ -159,7 +161,7 @@ export function RegionHero({
                         {buy?.style === "button" && <CardButton label={buy.label} />}
                       </div>
                     </div>
-                  </Link>
+                  </HeroLink>
                 </li>
               ))}
             </ul>
@@ -295,7 +297,7 @@ function inkOn(color: Color): string {
 function FeaturePanel({ product, image, pins, journey = false, hideBar = false, color, call, priority }: { product: HeroFamilyCard | undefined; image: BannerAsset | null; pins?: HeroSlidePin[]; journey?: boolean; hideBar?: boolean; color?: string; call: string; priority: boolean }) {
   if (image && pins && pins.length > 0) {
     // "Compre o look": the products marked on the picture, each behind its "+"; no product bar, and the picture itself is not a link.
-    const views = pins.map(({ card, x, y }) => ({ id: card.familyId, x, y, name: card.familyName, place: placeOf(card), price: card.price, ...(card.listPrice ? { listPrice: card.listPrice } : {}), imageUrl: card.imageUrl, href: card.href }));
+    const views = pins.map(({ card, x, y }) => ({ id: card.familyId, x, y, name: card.familyName, place: placeOf(card), price: card.price, ...(card.listPrice ? { listPrice: card.listPrice } : {}), imageUrl: card.imageUrl, href: card.href, ...(card.track ? { track: card.track } : {}) }));
     return (
       <HeroPanel color={color}>
         <span className="relative block min-h-[20rem] flex-1 sm:min-h-[24rem] lg:min-h-0">
@@ -313,12 +315,12 @@ function FeaturePanel({ product, image, pins, journey = false, hideBar = false, 
         <CityJourneyBanner label={image.alt ? `${image.alt}. Encontre a sua cidade` : "Encontre a sua cidade"} className="relative block min-h-[20rem] w-full flex-1 sm:min-h-[24rem] lg:min-h-0">
           <BannerBackground asset={image} priority={priority} sizes="(min-width: 1024px) 50vw, 100vw" alt="" />
         </CityJourneyBanner>
-        {bar && <Link href={product!.href} className="group relative block">{bar}</Link>}
+        {bar && <HeroLink href={product!.href} track={product!.track} className="group relative block">{bar}</HeroLink>}
       </HeroPanel>
     );
   }
   return (
-    <HeroPanel href={product?.href} color={color} row={!image}>
+    <HeroPanel href={product?.href} track={product?.track} color={color} row={!image}>
       {image ? (
         // A banner in the product's place (the owner's picture, its own crop and framing per screen); the product's bar stays under it.
         <span className="relative block min-h-[20rem] flex-1 sm:min-h-[24rem] lg:min-h-0">
@@ -384,16 +386,16 @@ function FeatureBar({ product, image, call }: { product: HeroFamilyCard; image: 
  * The product half: ONE link to the product page when there is a product (the whole half answers the pointer), a plain block for a banner alone.
  * `row`: the product without a picture, a single row below 1024px (thumbnail beside its bar) and the column of the large photo from there.
  */
-function HeroPanel({ href, color, row = false, children }: { href?: string; color?: string; row?: boolean; children: ReactNode }) {
+function HeroPanel({ href, track, color, row = false, children }: { href?: string; track?: GoToInkParams; color?: string; row?: boolean; children: ReactNode }) {
   // `group` only on the link: a plain block holds targets of its own (the journey's banner, the product's bar), each answering its own pointer.
   const className = `${href ? "group " : ""}relative isolate flex min-h-full flex-1 ${row ? "flex-row items-center lg:flex-col lg:items-stretch" : "flex-col"} text-ink ${color ? "" : "bg-[rgb(var(--region-primary-rgb)/0.13)]"}`;
   const style = color ? { background: color } : undefined;
   if (!href) return <div className={className} style={style}>{children}</div>;
   return (
-    <Link href={href} className={className} style={style}>
+    <HeroLink href={href} track={track} className={className} style={style}>
       {/* A quiet answer to the pointer over the whole half (the colour is the owner's, so it is darkened, never replaced). */}
       <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-black/0 transition-colors group-hover:bg-black/[0.03] group-active:bg-black/[0.06]" />
       {children}
-    </Link>
+    </HeroLink>
   );
 }

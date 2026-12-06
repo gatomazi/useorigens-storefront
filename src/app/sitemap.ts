@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { designPageEnabled } from "@/lib/catalog/design-page";
 import { getCatalog } from "@/lib/catalog/repository";
 import { localityById } from "@/lib/geo/localities";
 import { STATE_NAMES } from "@/lib/geo/regions";
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 /**
  * Only URLs that answer 200 and are meant to rank: launched regions, states and places with real products (cities, and the Federal District's
  * administrative regions that have products — an RA with none answers 404, so it is never listed), the design-family pages that
- * exist for a place, and CMS pages the owner marked indexable. Left out on purpose: /busca and /personalizar (noindex), request tokens,
+ * exist for a place (only while the page is open, `DESIGN_PAGE=on`: closed, it redirects to INK and is not listed), and CMS pages the owner marked indexable. Left out on purpose: /busca and /personalizar (noindex), request tokens,
  * /admin and /api. The root is the public region chooser.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -26,6 +27,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const entries: MetadataRoute.Sitemap = [{ url: `${SITE_URL.replace(/\/$/, "")}/` }, entry("/regioes")];
   const cmsBundle = siteConfigHomeEnabled() ? homeBundle() : null;
+  const designPage = designPageEnabled();
 
   for (const region of launchedRegions()) {
     entries.push(entry(`/${region}`), entry(`/${region}/privacidade`), entry(`/${region}/seja-parceiro`));
@@ -42,7 +44,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     for (const city of cities) {
       const base = `/${region}/${city.uf.toLowerCase()}/${city.slug}`;
       entries.push(entry(base));
-      for (const { family } of catalog.cityFamilies(city.id)) entries.push(entry(`${base}/${family.id}`));
+      // A design page that redirects to INK (the default) is not a page to index.
+      if (designPage) for (const { family } of catalog.cityFamilies(city.id)) entries.push(entry(`${base}/${family.id}`));
     }
 
     // Published, not archived, and indexable: a page is noindex until the owner turns indexing on, so it never belongs here before that.

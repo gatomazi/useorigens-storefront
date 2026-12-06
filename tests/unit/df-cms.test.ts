@@ -56,11 +56,11 @@ afterAll(async () => {
 const ids = (query: string) => hero.searchFeaturedCandidates("centro-oeste", query).results.map((r) => r.productId).sort();
 
 describe("CMS product search over the Federal District", () => {
-  test("given 'Taguatinga', when searched, then its products are found, tagged as an administrative region, and link to the RA's own route", () => {
+  test("given 'Taguatinga', when searched, then its products are found, tagged as an administrative region, and link to their INK product (the design page is closed)", () => {
     const { results } = hero.searchFeaturedCandidates("centro-oeste", "taguatinga");
     expect(results.map((r) => r.productId).sort()).toEqual(["200", "201"]);
     expect(results[0]).toMatchObject({ cityName: "Taguatinga", uf: "DF", localityType: "administrative_region" });
-    expect(results.map((r) => r.href).sort()).toEqual(["/centro-oeste/df/taguatinga/coordenadas", "/centro-oeste/df/taguatinga/ponto-de-origem"]);
+    expect(results.map((r) => r.href).sort()).toEqual(["https://www.usecentro.com.br/usecentro/product/p-200", "https://www.usecentro.com.br/usecentro/product/p-201"]);
   });
 
   test("given 'Águas Claras' with and without accents, when searched, then both spellings reach the same two products", () => {
@@ -97,7 +97,13 @@ describe("CMS product search over the Federal District", () => {
   test("given an RA product chosen for the hero, when resolved, then the card is the RA's (name, route) and is eligible", () => {
     const [slot] = hero.resolveFeatured("centro-oeste", [{ store: "use-centro", productId: "400" }]);
     expect(slot.ok).toBe(true);
-    expect(slot.card).toMatchObject({ cityName: "Ceilândia", uf: "DF", href: "/centro-oeste/df/ceilandia/coordenadas" });
+    expect(slot.card).toMatchObject({ cityName: "Ceilândia", uf: "DF", href: "https://www.usecentro.com.br/usecentro/product/p-400" });
+    vi.stubEnv("DESIGN_PAGE", "on");
+    try {
+      expect(hero.resolveFeatured("centro-oeste", [{ store: "use-centro", productId: "400" }])[0].card).toMatchObject({ href: "/centro-oeste/df/ceilandia/coordenadas" });
+    } finally {
+      vi.stubEnv("DESIGN_PAGE", "");
+    }
   });
 
   test("given the whole region, when eligible products are counted, then the RA products count (they were all hidden before)", () => {

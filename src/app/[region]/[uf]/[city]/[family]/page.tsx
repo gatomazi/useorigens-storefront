@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { FamilyGrid } from "@/components/catalog/FamilyGrid";
 import { PdpGuide } from "@/components/catalog/PdpGuide";
 import { WrongCityNotice } from "@/components/city-journey/CityJourney";
@@ -9,6 +9,7 @@ import { VariantPicker, type VariantOption } from "@/components/catalog/VariantP
 import { SOURCES } from "@/lib/analytics/sources";
 import { purchaseUrl } from "@/lib/catalog/commerce";
 import { checkoutStoreFor } from "@/lib/catalog/commerce-mode";
+import { designPageEnabled } from "@/lib/catalog/design-page";
 import { resolveCity, resolveCityProduct } from "@/lib/catalog/resolver";
 import { formatListPrice, formatPrice } from "@/lib/format";
 import { isRegionSlug } from "@/lib/geo/regions";
@@ -55,6 +56,17 @@ export default async function CityFamilyPage({ params }: { params: Params }) {
   const resolved = resolveCityProduct(region, uf, citySlug, familySlug);
   const cityData = resolveCity(region, uf, citySlug);
   if (!resolved || !cityData) notFound();
+
+  // Closed (the default, src/lib/catalog/design-page.ts): choosing a design ends on its INK product page. A temporary redirect (307), never a permanent
+  // one: browsers keep a 308 for good, and the page is meant to come back. The redirect is ISR-cached like the page was (an hour), so it costs no render;
+  // for the same reason it must not read `searchParams` — that is a dynamic API, and on a page with `revalidate` it fails in production (DYNAMIC_SERVER_USAGE,
+  // a 500; `next dev` lets it pass). A visit's campaign parameters therefore do not travel through this redirect: the storefront's own links to INK carry them
+  // (`CampaignCarry`), and the hero goes straight to INK.
+  // A product with no verified INK URL (a simulated preview item) has nowhere to go: the page still renders for it, as the cards that link here expect.
+  if (!designPageEnabled()) {
+    const ink = purchaseUrl(resolved.primary);
+    if (ink) redirect(ink);
+  }
 
   const { city, family, primary, variants, stateName } = resolved;
   const base = `/${region}/${uf}/${city.slug}`;

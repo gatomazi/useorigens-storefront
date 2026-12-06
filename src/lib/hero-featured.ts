@@ -1,5 +1,6 @@
 import "server-only";
 import { purchaseUrl } from "./catalog/commerce";
+import { designLink } from "./catalog/design-page";
 import { DESIGN_FAMILIES, familyById } from "./catalog/families";
 import { getCatalog, type Catalog } from "./catalog/repository";
 import { storeForRegion } from "./catalog/commerce-mode";
@@ -40,7 +41,7 @@ function cardOf(region: RegionSlug, b: UnrankedBinding, catalog: Catalog): { car
   if (!b.imageUrl) return { card: null, reason: "sem foto no catálogo" };
   if (!purchaseUrl(b)) return { card: null, reason: "sem link de compra verificado" };
   return {
-    card: { familyId: `${family.id}:${b.inkProductId}`, familyName: family.name, cityName: city.name, uf: city.uf, imageUrl: b.imageUrl, price: formatPrice(b.price), listPrice: formatListPrice(b), href: `/${region}/${city.uf.toLowerCase()}/${city.slug}/${family.id}` },
+    card: { familyId: `${family.id}:${b.inkProductId}`, familyName: family.name, cityName: city.name, uf: city.uf, imageUrl: b.imageUrl, price: formatPrice(b.price), listPrice: formatListPrice(b), ...designLink(b, { pagePath: `/${region}/${city.uf.toLowerCase()}/${city.slug}/${family.id}`, familyId: family.id, familyName: family.name, cityName: city.name, uf: city.uf }) },
     reason: null,
   };
 }
