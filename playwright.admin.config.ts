@@ -47,6 +47,9 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 600_000,
     env: {
+      // The design's own page is closed in production (it redirects to INK, src/lib/catalog/design-page.ts); this suite exercises the page itself, which is kept for
+      // the day INK has a headless checkout, so it runs with the page open. The closed mode has its own suite (playwright.design-page.config.ts).
+      DESIGN_PAGE: "on",
       ADMIN_DEV_MODE: "true",
       SITE_CONFIG_HOME: "on",
       ADMIN_DEV_DATA_DIR: sandbox,

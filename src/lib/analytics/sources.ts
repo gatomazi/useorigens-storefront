@@ -13,6 +13,8 @@
 export const SOURCES = {
   // Search: which trigger opened the dialog (SearchDialog's own `variant` prop already distinguishes this).
   heroSearch: "hero_search",
+  /** A product of the home's opening (the three cards, the featured product, its banner and the "compre o look" pins) when it goes straight to INK (src/lib/catalog/design-page.ts). */
+  heroProduct: "hero_product",
   searchDialog: "search_dialog",
   /** The phone header's search field (the middle of the header, "Busque por lugar…"); it opens the search sheet. */
   headerSearchBar: "header_search_bar",

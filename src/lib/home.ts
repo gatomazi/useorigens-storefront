@@ -1,5 +1,7 @@
 import "server-only";
+import type { GoToInkParams } from "./analytics/track";
 import { purchaseUrl } from "./catalog/commerce";
+import { designLink } from "./catalog/design-page";
 import { getCatalog } from "./catalog/repository";
 import { productSortData } from "./catalog/product-sort";
 import type { EditorialItems } from "./site-config/sources";
@@ -17,8 +19,20 @@ import { REGIONS, STATE_CAPITAL_SLUG, STATE_NAMES, type RegionSlug } from "./geo
 import { localitiesOfRegion, stateBrowseLabel, stateLocalityCounts, stateLocalityGroups, stateLocalityLabel, stateLocalityShortcuts } from "./geo/localities";
 import { SHOWCASE } from "./site";
 
-/** One hero shirt: a real product of a commercial family, linking to its storefront page. */
-export type HeroFamilyCard = { familyId: string; familyName: string; cityName: string; uf: string; imageUrl: string; price: string | null; listPrice?: string; href: string };
+/** One hero shirt: a real product of a commercial family, linking to its INK product (or, with the page open, to its storefront page). */
+export type HeroFamilyCard = {
+  familyId: string;
+  familyName: string;
+  cityName: string;
+  uf: string;
+  imageUrl: string;
+  price: string | null;
+  listPrice?: string;
+  /** The INK product while the design's own page is closed (the default), the storefront page when `DESIGN_PAGE=on` (src/lib/catalog/design-page.ts). */
+  href: string;
+  /** Set exactly when `href` is the INK product: the click is reported as GoToInk. */
+  track?: GoToInkParams;
+};
 
 export type StateCard = {
   uf: string;
@@ -85,7 +99,7 @@ export function getRegionHome(region: RegionSlug): RegionHome {
   const heroFamilies: HeroFamilyCard[] = HERO_FAMILIES.flatMap(({ family, uf, slug }) => {
     const hit = resolveCityProduct(region, uf, slug, family);
     if (!hit) return [];
-    return [{ familyId: hit.family.id, familyName: hit.family.name, cityName: hit.city.name, uf: hit.city.uf, imageUrl: hit.primary.imageUrl, price: formatPrice(hit.primary.price), listPrice: formatListPrice(hit.primary), href: `/${region}/${uf}/${slug}/${family}` }];
+    return [{ familyId: hit.family.id, familyName: hit.family.name, cityName: hit.city.name, uf: hit.city.uf, imageUrl: hit.primary.imageUrl, price: formatPrice(hit.primary.price), listPrice: formatListPrice(hit.primary), ...designLink(hit.primary, { pagePath: `/${region}/${uf}/${slug}/${family}`, familyId: hit.family.id, familyName: hit.family.name, cityName: hit.city.name, uf: hit.city.uf }) }];
   });
   const ddd: CarouselItem[] = allDdd.flatMap((d) => {
     const href = purchaseUrl(d.product);

@@ -56,10 +56,26 @@ afterAll(async () => {
 });
 
 describe("hero featured products resolve against the region's own catalog snapshot", () => {
-  test("given a Norte product, when resolved, then the card comes from the snapshot (photo, price, in-region link) and nothing is copied into the document", () => {
+  test("given a Norte product, when resolved, then the card comes from the snapshot (photo, price, its INK product) and nothing is copied into the document", () => {
     const [slot] = mod.resolveFeatured("norte", [{ store: "use-norte", productId: "7001" }]);
     expect(slot.ok).toBe(true);
-    expect(slot.card).toMatchObject({ familyName: "Ponto de Origem", cityName: "Belém", uf: "PA", price: expect.stringContaining("109,90"), imageUrl: "https://img.example/7001.jpg", href: "/norte/pa/belem/ponto-de-origem" });
+    expect(slot.card).toMatchObject({ familyName: "Ponto de Origem", cityName: "Belém", uf: "PA", price: expect.stringContaining("109,90"), imageUrl: "https://img.example/7001.jpg", href: "https://www.usenorte.com.br/x/product/p-7001" });
+  });
+
+  test("given the design's own page closed (the default), when a card is resolved, then it opens the INK product and the click is a GoToInk of the hero", () => {
+    const [slot] = mod.resolveFeatured("norte", [{ store: "use-norte", productId: "7001" }]);
+    expect(slot.card?.track).toMatchObject({ productId: "7001", sourceSection: "hero_product", city: "Belém", state: "PA", family: "ponto-de-origem", destinationUrl: "https://www.usenorte.com.br/x/product/p-7001" });
+  });
+
+  test("given the design's own page open (DESIGN_PAGE=on), when a card is resolved, then it links to the storefront page and nothing is tracked as GoToInk", () => {
+    vi.stubEnv("DESIGN_PAGE", "on");
+    try {
+      const [slot] = mod.resolveFeatured("norte", [{ store: "use-norte", productId: "7001" }]);
+      expect(slot.card).toMatchObject({ href: "/norte/pa/belem/ponto-de-origem" });
+      expect(slot.card?.track).toBeUndefined();
+    } finally {
+      vi.stubEnv("DESIGN_PAGE", "");
+    }
   });
 
   test("given a Sul product id or a Sul store reference on Norte, when resolved, then it is rejected (never a foreign product)", () => {

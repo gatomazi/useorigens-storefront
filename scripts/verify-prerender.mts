@@ -119,7 +119,9 @@ async function main() {
     const homeCounts = cityCounts(home);
     check(`/sul shows "${expected} cidades" everywhere it shows a count`, homeCounts.length > 0 && homeCounts.every((c) => c === expected), homeCounts);
     check("/sul has no '0 cidades' baked in", !homeCounts.includes("0"), homeCounts);
-    check("/sul hero renders a real product card (Porto Alegre, ponto-de-origem)", home.includes("/sul/rs/porto-alegre/ponto-de-origem"));
+    // The design's own page is closed by default (src/lib/catalog/design-page.ts): the hero card then links to its INK product (the fixture's URL), and to the page only with DESIGN_PAGE=on.
+    const homeText = home.replaceAll("<!-- -->", "");
+    check("/sul hero renders a real product card (Porto Alegre, ponto-de-origem)", home.includes("/sul/rs/porto-alegre/ponto-de-origem") || (homeText.includes("Porto Alegre · RS") && home.includes("https://www.usesul.com.br/usesul/product/fixture")));
     check("/sul hero card shows a real price", /R\$\s?109,90/.test(home.replaceAll("<!-- -->", "")));
 
     const indexRes = await fetch(`${BASE}/api/cidades/sul`);

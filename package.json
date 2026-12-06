@@ -28,6 +28,7 @@
     "test": "vitest run",
     "test:admin": "playwright test -c playwright.admin.config.ts",
     "test:df": "playwright test -c playwright.df.config.ts",
+    "test:design-page": "playwright test -c playwright.design-page.config.ts",
     "audit:df": "tsx scripts/audit-df-localities.mts",
     "typecheck": "tsc --noEmit",
     "db:status": "node --env-file-if-exists=.env.local db/db-cli.mjs status",
