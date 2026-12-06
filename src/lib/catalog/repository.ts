@@ -110,6 +110,16 @@ function snapshotForPlan(file: string, plan: CommercePlan) {
   return read;
 }
 
+/**
+ * `candidate` is another garment piece (regata, moletom, infantil…) of the SAME product as `primary`, not another version of the design: INK
+ * groups the pieces of one design under one `product_cluster_id`, and a regional / personalizada version is a product of its own, with its own
+ * cluster. The pieces are the garment tabs' business (`garmentTabsForCity`); when the sync lists them as products they must never count as
+ * "versions" (they used to: Pinhão showed "Versões deste estilo: Principal ×10" and its cards left the INK link for an internal page).
+ */
+export function isPieceOf(primary: CityDesignBinding, candidate: CityDesignBinding): boolean {
+  return !!primary.productClusterId && candidate.productClusterId === primary.productClusterId && candidate.commerceStoreKey === primary.commerceStoreKey;
+}
+
 function build(file: string, plan: CommercePlan): { catalog: Catalog; mtimeMs: number } {
   const { snapshot, mtimeMs } = snapshotForPlan(file, plan);
   const stores = Object.values(snapshot.stores);
@@ -156,7 +166,7 @@ function build(file: string, plan: CommercePlan): { catalog: Catalog; mtimeMs: n
       const ofFamily = all.filter((b) => b.designFamily === family.id && !isSubLocality(b));
       const primary = ofFamily.find((b) => b.isPrimary);
       if (!primary) continue;
-      entries.push({ family: familyOrder.get(family.id)!, primary, variants: ofFamily.filter((b) => !b.isPrimary) });
+      entries.push({ family: familyOrder.get(family.id)!, primary, variants: ofFamily.filter((b) => !b.isPrimary && !isPieceOf(primary, b)) });
     }
     return entries;
   };

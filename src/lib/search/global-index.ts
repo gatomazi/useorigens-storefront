@@ -125,7 +125,8 @@ export function buildGlobalDocs(input: GlobalIndexInputs): GlobalDoc[] {
     for (const entry of catalog.cityFamilies(place.id)) {
       const primary = entry.primary;
       // Never a design without a real destination. A simulated one (single-store preview only) links to its storefront page, which shows it is not for sale yet.
-      if (!purchaseUrl(primary) && !primary.simulated) continue;
+      const buy = purchaseUrl(primary);
+      if (!buy && !primary.simulated) continue;
       const { types, prices } = clusterPieces(input.garmentIndex, primary.commerceStoreKey, primary.productClusterId);
       const all = [primary.price, ...prices].filter((p): p is number => typeof p === "number" && p > 0);
       const minPrice = all.length > 0 ? Math.min(...all) : undefined;
@@ -134,8 +135,10 @@ export function buildGlobalDocs(input: GlobalIndexInputs): GlobalDoc[] {
         key: `design:${place.id}:${family.id}`, kind: "design", region,
         title: `${place.name} · ${family.name}`,
         subtitle: [plural(types.size, "peça disponível", "peças disponíveis"), minPrice !== undefined ? `a partir de ${formatPrice(minPrice)}` : null].filter(Boolean).join(" · "),
-        // The storefront's own page of this design (its versions, then the purchase); the pieces are chosen on the place's page tabs.
-        href: `${href}/${family.id}`, image: primary.imageUrl, pieces: types.size, ...(minPrice !== undefined ? { minPrice } : {}),
+        // Choosing a design ends in INK (owner's rule, Dec 2026): the result opens the family's real INK product, measured as GoToInk like a
+        // merchandise design; the pieces are chosen there. Only a simulated one (no verified URL) still opens its storefront page.
+        ...(buy ? { href: buy, external: true as const, inkProductId: primary.inkProductId } : { href: `${href}/${family.id}` }),
+        image: primary.imageUrl, pieces: types.size, ...(minPrice !== undefined ? { minPrice } : {}),
         tag: "Estampa", city: place.name, uf: place.uf, ...(ra ? { administrativeRegion: true } : {}), cityCollection: true,
         rank: family.sortOrder, sales: primary.totalSalesCount ?? 0,
         names: [`${place.name} ${family.name}`, `${family.name} ${place.name}`],

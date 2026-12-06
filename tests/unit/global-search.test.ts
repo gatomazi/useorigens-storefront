@@ -133,8 +133,9 @@ describe("global search: the store's \"Estampas de cidade na busca\" switch", ()
 describe("global search: designs", () => {
   test("4–6. one result per place × family: the 10 pieces of one product_cluster_id are ONE row, priced from the lowest real piece", () => {
     const r = searchGlobal(index(), "sul", "bagé traço");
+    // Choosing a design ends in INK: the row opens the family's real product (external, measured as GoToInk), never the storefront's design page.
     expect(r.groups.flatMap((g) => g.items)).toEqual([
-      expect.objectContaining({ kind: "design", title: "Bagé · Traço", pieces: 10, minPrice: 89.9, href: "/sul/rs/bage/traco", subtitle: "10 peças disponíveis · a partir de R$ 89,90" }),
+      expect.objectContaining({ kind: "design", title: "Bagé · Traço", pieces: 10, minPrice: 89.9, href: bageTraco.storeProductUrl, external: true, inkProductId: bageTraco.inkProductId, subtitle: "10 peças disponíveis · a partir de R$ 89,90" }),
     ]);
     const all = searchGlobal(index(), "sul", "traço");
     expect(titles(all, "designs").filter((t) => t.startsWith("Bagé"))).toEqual(["Bagé · Traço"]);
@@ -264,6 +265,7 @@ describe("global search: merchandise designs", () => {
 
   test("the pieces of one product_cluster_id are ONE result, titled by the base piece, every piece's name still searchable", () => {
     const r = searchGlobal(idx(), "sul", "mate bom demais");
+    // Choosing a design ends in INK: the row opens the family's real product (external, measured as GoToInk), never the storefront's design page.
     expect(r.groups.flatMap((g) => g.items)).toEqual([
       expect.objectContaining({ kind: "design", title: "Mate Bom Demais", pieces: 2, minPrice: 89, external: true, inkProductId: "2", href: "https://www.usesul.com.br/usesul/product/m-2" }),
     ]);

@@ -16,8 +16,8 @@ import type { CityDesignBinding } from "./types";
  * product, a piece or a price the city page would not show. Every piece has a verified INK purchase URL and a real price; a design left
  * without any piece is not offered at all.
  *
- * A design with versions (regional, personalizada…: `versions`) is offered by its primary product, the one the city page shows as the card;
- * the versions stay on the design's own page (`page`), which the journey links to.
+ * A design with versions (regional, personalizada…) is offered by its primary product, the one the city page shows as the card: choosing a
+ * model always ends in INK, never on an internal design page (the other versions are found through the search, each one labelled).
  */
 export type JourneyPiece = {
   /** INK's `product_type.id` (src/lib/catalog/garments.ts); the classic tee is 1. */
@@ -32,7 +32,7 @@ export type JourneyPiece = {
   /** The INK product page (verified host). */
   href: string;
 };
-export type JourneyModel = { familyId: DesignFamilyId; name: string; description: string; pieces: JourneyPiece[]; versions: number; page: string };
+export type JourneyModel = { familyId: DesignFamilyId; name: string; description: string; pieces: JourneyPiece[] };
 export type JourneyPlace = { name: string; uf: string; slug: string; kind: "city" | "ra"; subtitle: string; page: string };
 export type CityJourneyData = { v: 1; region: RegionSlug; place: JourneyPlace; models: JourneyModel[] };
 
@@ -54,7 +54,7 @@ export function journeyPiece(binding: CityDesignBinding, garmentTypeId: number):
 }
 
 /** The place's designs as the journey offers them: family order, each with its pieces (classic first, then the tabs' order). */
-export function journeyModels(families: readonly CityFamilyEntry[], garment: GarmentTabsForCity, placePage: string): JourneyModel[] {
+export function journeyModels(families: readonly CityFamilyEntry[], garment: GarmentTabsForCity): JourneyModel[] {
   const otherTabs = garment.tabs.filter((tab) => tab.id !== CLASSIC_GARMENT_TYPE_ID);
   return families.flatMap((entry) => {
     const pieces = [
@@ -65,7 +65,7 @@ export function journeyModels(families: readonly CityFamilyEntry[], garment: Gar
       }),
     ].filter((piece): piece is JourneyPiece => piece !== null);
     if (pieces.length === 0) return [];
-    return [{ familyId: entry.family.id, name: entry.family.name, description: entry.family.description, pieces, versions: entry.variants.length, page: `${placePage}/${entry.family.id}` }];
+    return [{ familyId: entry.family.id, name: entry.family.name, description: entry.family.description, pieces }];
   });
 }
 
@@ -97,6 +97,6 @@ export function cityJourney(region: RegionSlug, uf: string, slug: string): CityJ
     v: 1,
     region,
     place: { name: city.name, uf: city.uf, slug: city.slug, kind: city.type === "administrative_region" ? "ra" : "city", subtitle: localitySubtitle(city), page },
-    models: journeyModels(resolved.families, getCatalog().garmentTabsForCity(city.id), page),
+    models: journeyModels(resolved.families, getCatalog().garmentTabsForCity(city.id)),
   };
 }
