@@ -21,6 +21,7 @@ import { productSortData, sortProducts, type ProductSalesUnits } from "./product
 import { umaPencaLookup } from "../umapenca/carousel";
 import { CITY_DESIGN_GARMENT_TYPE_ID } from "../search/collection-filter";
 import { productSalesUnits } from "../podio/server";
+import { processSlot } from "../process-slot";
 
 export { MIN_USABLE_PRODUCTS };
 
@@ -257,6 +258,66 @@ export function collectionMembersInInkOrder(productsOf: (store: CommerceStoreKey
   return items;
 }
 
+type CardList = { collection: CollectionRecord; candidates: CarouselItem[]; sorted: Map<string, { sales: ProductSalesUnits; cards: CarouselItem[] }> };
+type CardLists = { cards: number; byProducts: WeakMap<StoreProducts, Map<string, CardList>> };
+const cardLists = processSlot<CardLists>("collection-card-lists");
+/** The cards kept at once (about 100 thousand for the biggest collection of one region): past this the lists are dropped and rebuilt as they are asked for. */
+const MAX_KEPT_CARDS = 300_000;
+
+/**
+ * EVERY card of a collection, in the order its page shows (the arrangement, or `source.sort`). Building it is the cost of a collection page: a card for
+ * each of ~100 thousand products, an arranged copy of the member ids and a sort, and one page render asks for it four times (the page, its page count,
+ * the header's total, the mini search); a visitor walking the pages of a collection asked for it once per page. So it is kept, per (catalog, region,
+ * collection, arrangement), and used again while nothing it came from has changed: the catalog is rebuilt (`products` is a new object), the synced
+ * collection is a new record, the arrangement or the enabled state differ, or (for "Mais vendidas") the sales numbers are other ones. A page is then
+ * a slice of a list that already exists.
+ */
+function collectionCards(
+  products: StoreProducts,
+  source: InkCategorySource,
+  enabledIds: ReadonlySet<number>,
+  arrangement: CategoryArrangement | undefined,
+  filePath: string | undefined,
+  region: RegionSlug | undefined,
+  sales: ProductSalesUnits,
+): { status: "ok"; cards: CarouselItem[] } | { status: "unavailable"; reason: UnavailableReason } {
+  const arranged = Boolean(arrangement?.productIds?.length);
+  const sort = arranged ? "arranged" : (source.sort ?? "collection");
+  const kept = (cardLists.value ??= { cards: 0, byProducts: new WeakMap() });
+  const record = getStoreCollections(source.store, filePath) ? findCollection(source.store, source.collectionId, filePath) : undefined;
+  const key = [region ?? "", source.store, source.collectionId, filePath ?? "", enabledIds.has(source.collectionId) ? 1 : 0, JSON.stringify(arrangement ?? null)].join("|");
+  const known = record ? kept.byProducts.get(products)?.get(key) : undefined;
+  if (known && known.collection === record) {
+    if (arranged) return { status: "ok", cards: known.candidates };
+    const hit = known.sorted.get(sort);
+    if (hit && (sort !== "best-selling" || hit.sales === sales)) return { status: "ok", cards: hit.cards };
+  }
+
+  const found = resolveCollection(source.store, source.collectionId, enabledIds, arrangement, filePath);
+  if (found.status !== "ok") return found;
+  const candidates = found.ids.map((id) => regionItem(products, id, region)).filter((item): item is CarouselItem => item !== null);
+  const cards = arranged ? candidates : sortProducts(candidates, source.sort, sales);
+  if (cards.length === 0) return { status: "unavailable", reason: "collection-has-no-products" };
+
+  if (record) {
+    let byKey = kept.byProducts.get(products);
+    if (!byKey) kept.byProducts.set(products, (byKey = new Map()));
+    let list = byKey.get(key);
+    if (!list || list.collection !== record) {
+      if (kept.cards + candidates.length > MAX_KEPT_CARDS) {
+        kept.cards = 0;
+        kept.byProducts = new WeakMap();
+        byKey = new Map();
+        kept.byProducts.set(products, byKey);
+      }
+      byKey.set(key, (list = { collection: record, candidates, sorted: new Map() }));
+      kept.cards += candidates.length;
+    }
+    if (!arranged) list.sorted.set(sort, { sales, cards });
+  }
+  return { status: "ok", cards };
+}
+
 /**
  * One page of EVERY product of a collection (the collection page's paged grid): the same rule as the carousels (same arrangement, same store-only
  * products), `source.limit` per page. A page past the last one is an empty `items` with the real `pageCount`: the route answers 404 for it.
@@ -273,12 +334,9 @@ export function collectionPageLookup(
     // Only resolve the store currently serving this region.
     if (region && source.store !== storeForRegion(region)) return { status: "unavailable", reason: "collection-not-found" };
     const arrangement = arrange(source);
-    const found = resolveCollection(source.store, source.collectionId, enabled(source.store), arrangement, filePath);
-    if (found.status !== "ok") return found;
-    const products = productsOf(source.store);
-    const candidates = found.ids.map((id) => regionItem(products, id, region)).filter((item): item is CarouselItem => item !== null);
-    const all = arrangement?.productIds?.length ? candidates : sortProducts(candidates, source.sort, sales);
-    if (all.length === 0) return { status: "unavailable", reason: "collection-has-no-products" };
+    const resolved = collectionCards(productsOf(source.store), source, enabled(source.store), arrangement, filePath, region, sales);
+    if (resolved.status !== "ok") return resolved;
+    const all = resolved.cards;
     const perPage = Math.max(1, source.limit);
     const pageCount = Math.ceil(all.length / perPage);
     return { status: "ok", items: all.slice((page - 1) * perPage, page * perPage), total: all.length, page, pageCount };
