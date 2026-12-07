@@ -20,8 +20,8 @@ const hrefs = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].ma
 
 describe("HeroLink", () => {
   test("given a tracked INK product, when drawn, then it is a plain anchor to INK; without tracking it is the storefront's own link", () => {
-    expect(renderToStaticMarkup(createElement(HeroLink, { href: INK, track: { productId: "42", sourceSection: "hero_product" } }, "x"))).toBe(`<a href="${INK}">x</a>`);
-    expect(renderToStaticMarkup(createElement(HeroLink, { href: PAGE }, "x"))).toContain(`href="${PAGE}"`);
+    expect(renderToStaticMarkup(createElement(HeroLink, { href: INK, track: { productId: "42", sourceSection: "hero_product" }, children: "x" }))).toBe(`<a href="${INK}">x</a>`);
+    expect(renderToStaticMarkup(createElement(HeroLink, { href: PAGE, children: "x" }))).toContain(`href="${PAGE}"`);
   });
 });
 
