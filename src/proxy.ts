@@ -19,6 +19,7 @@
 // matcher below, same as static assets — an operator must always be able to check status or trigger a sync
 // regardless of readiness.
 import { NextResponse, type NextRequest } from "next/server";
+import { refusal, scrapeVerdict } from "@/lib/anti-scrape";
 import { catalogReadiness } from "@/lib/catalog/readiness";
 import { adminConfig, adminHostOf } from "@/lib/admin/config";
 import { devAdminEnabled } from "@/lib/admin/dev-guard";
@@ -87,6 +88,19 @@ export function proxy(request: NextRequest) {
   if (pathname.startsWith("/troca-foto/")) return NextResponse.next();
   // OAuth discovery of the MCP connector (docs/mcp/README.md): not a storefront page either; the route handlers decide host and existence.
   if (pathname.startsWith("/.well-known/")) return NextResponse.next();
+
+  // Against the harvesting of the catalog (src/lib/anti-scrape.ts): a page past the ceiling is a 404 and a client walking many pages is refused, both
+  // before anything is rendered. Cloudflare's `cf-connecting-ip` and `x-verified-bot` (a Transform Rule that overwrites whatever the client sent)
+  // are only believed on the canonical host: anywhere else (the temporary railway.app address) there is no address to count and nobody is exempt.
+  const canonical = isCanonical(request);
+  const verdict = scrapeVerdict({
+    pathname,
+    ip: canonical ? request.headers.get("cf-connecting-ip") : null,
+    fetchOnly: request.headers.has("rsc") || request.headers.has("next-router-prefetch") || request.nextUrl.searchParams.has("_rsc"),
+    verifiedBot: canonical && request.headers.get("x-verified-bot") === "true",
+    now: Date.now(),
+  });
+  if (verdict.action !== "allow") return refusal(verdict);
 
   const { ready } = catalogReadiness(ENABLED_REGIONS);
 
