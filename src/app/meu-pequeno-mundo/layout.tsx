@@ -8,7 +8,7 @@ const serifMundo = Bodoni_Moda({ subsets: ["latin"], weight: ["500"], style: ["n
 /**
  * "Meu Pequeno Mundo" has its own compact chrome (store mark + "Voltar à loja" inside the experience) instead of the region layout's
  * header, announcement bar and footer: on a phone, every pixel above the panel is the model's. Consent works exactly as in the store.
- * Only GA4 is loaded here (path only, see page.tsx); Meta Pixel and Clarity capture full URLs and are left out of this route.
+ * Only GA4 is loaded here (path only, see page.tsx); Meta Pixel, TikTok Pixel and Clarity capture full URLs and are left out of this route.
  */
 export default function MundoLayout({ children }: { children: React.ReactNode }) {
   return (
