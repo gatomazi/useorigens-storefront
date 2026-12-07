@@ -22,3 +22,10 @@ export function clarityProjectId(): string | null {
   const id = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID;
   return id && /^[a-z0-9]{6,20}$/.test(id) ? id : null;
 }
+
+/** TikTok Pixel ID (TikTok Ads), same pattern as the three above: unset by default, never hardcoded, only ever read from the env var.
+ * It is interpolated into an inline bootstrap script, so anything that is not a plain uppercase alphanumeric ID (e.g. `DCBC15RC77U05GML5QMG`) counts as unset. */
+export function tiktokPixelId(): string | null {
+  const id = process.env.NEXT_PUBLIC_TIKTOK_PIXEL_ID;
+  return id && /^[A-Z0-9]{10,30}$/.test(id) ? id : null;
+}

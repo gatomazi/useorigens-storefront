@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { measurementRequiresConsent } from "@/lib/consent/policy";
-import { clarityProjectId } from "@/lib/config/public-env";
+import { clarityProjectId, tiktokPixelId } from "@/lib/config/public-env";
 import { PrivacyPreferencesLink } from "@/components/consent/PrivacyPreferencesLink";
 import { checkoutStoreFor } from "@/lib/catalog/commerce-mode";
 import { REGIONS, isRegionSlug } from "@/lib/geo/regions";
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<{ region: s
  * than shown as placeholders or invented. When they are confirmed, add "Responsável e contato" / "Prazo de
  * retenção" sections here (see docs/deploy/ for the open items).
  */
-const LAST_UPDATED = "27 de outubro de 2026";
+const LAST_UPDATED = "7 de dezembro de 2026";
 
 export default async function PrivacyPolicyPage({ params }: { params: Promise<{ region: string }> }) {
   const { region } = await params;
@@ -36,6 +36,14 @@ export default async function PrivacyPolicyPage({ params }: { params: Promise<{ 
   const r = REGIONS[region];
   const gated = measurementRequiresConsent(); // false by default: measurement does not wait for the banner (src/lib/consent/policy.ts)
   const clarity = clarityProjectId() !== null; // mentioned only when it is actually loaded (NEXT_PUBLIC_CLARITY_PROJECT_ID)
+  const tiktok = tiktokPixelId() !== null; // same for the TikTok Pixel (NEXT_PUBLIC_TIKTOK_PIXEL_ID)
+  // The third parties actually loaded, in the order they are named below: the lists in the text follow it.
+  const vendors = [
+    { name: "Meta", of: "da Meta", href: "https://www.facebook.com/privacy/policy/" },
+    { name: "Google", of: "do Google", href: "https://policies.google.com/privacy" },
+    ...(clarity ? [{ name: "Microsoft", of: "da Microsoft", href: "https://privacy.microsoft.com/pt-br/privacystatement" }] : []),
+    ...(tiktok ? [{ name: "TikTok", of: "do TikTok", href: "https://www.tiktok.com/legal/page/row/privacy-policy/pt" }] : []),
+  ];
 
   return (
     <div className="wrap py-14 lg:py-20">
@@ -63,7 +71,7 @@ export default async function PrivacyPolicyPage({ params }: { params: Promise<{ 
               <strong>Análise e marketing</strong>:{" "}
               {gated
                 ? "ferramentas de medição que só são ativadas depois que você aceita. Sem o seu aceite, elas não são carregadas e nenhuma informação é enviada a elas."
-                : `ferramentas de medição de terceiros (${clarity ? "Meta, Google e Microsoft" : "Meta e Google"}) que ficam ativas ao navegar pelo site, independentemente da sua escolha no aviso de cookies.`}
+                : `ferramentas de medição de terceiros (${vendors.length > 2 ? `${vendors.slice(0, -1).map((v) => v.name).join(", ")} e ${vendors[vendors.length - 1].name}` : "Meta e Google"}) que ficam ativas ao navegar pelo site, independentemente da sua escolha no aviso de cookies.`}
             </li>
           </ul>
         </section>
@@ -84,23 +92,22 @@ export default async function PrivacyPolicyPage({ params }: { params: Promise<{ 
               antes de sair do seu navegador.
             </p>
           )}
+          {tiktok && (
+            <p className="t-body mt-2 text-ink-soft">
+              Também usamos o TikTok Pixel (TikTok), que registra as páginas visitadas para medirmos os resultados dos nossos anúncios no TikTok e
+              mostrarmos nossas campanhas a quem já conhece o site. Nunca enviamos nome, e-mail, telefone ou outro dado pessoal digitado por você.
+            </p>
+          )}
           <p className="t-body mt-2 text-ink-soft">
             Saiba como cada empresa trata esses dados na{" "}
-            <a href="https://www.facebook.com/privacy/policy/" className="link-line font-semibold" rel="noopener noreferrer" target="_blank">
-              política de privacidade da Meta
-            </a>
-            {clarity ? ", na" : " e na"}{" "}
-            <a href="https://policies.google.com/privacy" className="link-line font-semibold" rel="noopener noreferrer" target="_blank">
-              política de privacidade do Google
-            </a>
-            {clarity && (
-              <>
-                {" "}e na{" "}
-                <a href="https://privacy.microsoft.com/pt-br/privacystatement" className="link-line font-semibold" rel="noopener noreferrer" target="_blank">
-                  política de privacidade da Microsoft
+            {vendors.map((v, i) => (
+              <span key={v.name}>
+                {i > 0 && (i === vendors.length - 1 ? " e na " : ", na ")}
+                <a href={v.href} className="link-line font-semibold" rel="noopener noreferrer" target="_blank">
+                  política de privacidade {v.of}
                 </a>
-              </>
-            )}
+              </span>
+            ))}
             .
           </p>
         </section>

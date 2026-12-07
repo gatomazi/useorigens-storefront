@@ -5,6 +5,7 @@ import { CampaignCarry } from "@/components/analytics/CampaignCarry";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { MetaPixel } from "@/components/analytics/MetaPixel";
 import { MicrosoftClarity } from "@/components/analytics/MicrosoftClarity";
+import { TikTokPixel } from "@/components/analytics/TikTokPixel";
 import { ConsentBanner } from "@/components/consent/ConsentBanner";
 import { PromoFab } from "@/components/promotions/PromoFab";
 import { OfferPopupLoader } from "@/components/promotions/OfferPopupLoader";
@@ -73,10 +74,11 @@ export default async function RegionLayout({ children, params }: { children: Rea
         <main id="conteudo">{children}</main>
         <Footer region={region} syncedAt={catalog.syncedAt} onBrand={hasEditorialChrome(homeTheme)} />
       </div>
-      {/* useSearchParams inside MetaPixel/GoogleAnalytics needs a Suspense boundary so the rest of the tree can still prerender. */}
+      {/* useSearchParams inside MetaPixel/GoogleAnalytics/TikTokPixel needs a Suspense boundary so the rest of the tree can still prerender. */}
       <Suspense fallback={null}>
         <MetaPixel pixelId={tracking?.metaPixelId} />
         <GoogleAnalytics measurementId={tracking?.ga4MeasurementId} />
+        <TikTokPixel />
       </Suspense>
       <MicrosoftClarity region={region} />
       <ConsentBanner region={region} />

@@ -176,6 +176,7 @@ O proxy não passa pelas rotas `/api`, então elas não têm a trava de catálog
 - **Ferramentas:**
   - **Meta Pixel** e **GA4**: um ID por região, definido no CMS em "Tracking". Sem nada publicado, o Sul usa as variáveis de ambiente.
   - **Microsoft Clarity**: um projeto só, com a tag `regiao`.
+  - **TikTok Pixel**: um pixel só para todo o site (`NEXT_PUBLIC_TIKTOK_PIXEL_ID`), só o page view; a INK tem o pixel dela (painel da INK).
 - **Consentimento:** pelo código, o padrão é **medir sem esperar o aceite** (decisão de 25/09). Com `NEXT_PUBLIC_MEASUREMENT_REQUIRES_CONSENT=true`, nada carrega antes do aceite. O valor usado em produção é **(não confirmado)**.
 - **Eventos do Meta:** `PageView`, `Search`, `SelectCity`, `GoToInk`, `GoToPenca`.
 - **Eventos do GA4:**
@@ -378,7 +379,7 @@ O proxy não passa pelas rotas `/api`, então elas não têm a trava de catálog
 |---|---|
 | INK e sync | `INK_API_BASE_URL`, `INK_TOKEN_SUL`, `INK_TOKEN_NORTE`, `INK_TOKEN_CENTRO`, `ADMIN_SYNC_TOKEN`, `CATALOG_SNAPSHOT_DIR`, `COMMERCE_STORE_PRIORITY` |
 | Recursos | `UMAPENCA_FEED_URL`, `LIST_SESSION_SECRET`, `PODIO_PUBLIC`, `CUSTOMIZATION_RETENTION_DAYS` |
-| Público | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_META_PIXEL_ID`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`, `NEXT_PUBLIC_CLARITY_PROJECT_ID`, `NEXT_PUBLIC_MEASUREMENT_REQUIRES_CONSENT` |
+| Público | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_META_PIXEL_ID`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`, `NEXT_PUBLIC_CLARITY_PROJECT_ID`, `NEXT_PUBLIC_TIKTOK_PIXEL_ID`, `NEXT_PUBLIC_MEASUREMENT_REQUIRES_CONSENT` |
 | CMS | `ADMIN_HOST`, `ADMIN_OWNER_EMAIL`, `RAILWAY_OAUTH_CLIENT_ID`/`_SECRET`, `ADMIN_SESSION_SECRET`, `DATABASE_URL`, `BUCKET_*`, `SITE_CONFIG_HOME`, `SITE_CONFIG_DIR` |
 
 - `SITE_CONFIG_HOME=on` liga a loja montada pelo CMS. Em produção ela está **ligada**: páginas de coleção, hotpage e menu Categorias respondem, e todos dependem dela.
