@@ -39,6 +39,14 @@ describe("a model whose personalisation lives at INK", () => {
     expect(destinationHref(dest, { customizerSlug: () => null, customizerInkUrl: () => INK }, "sul")).toBeNull(); // switched off: no link, as before
   });
 
+  test("a caneca or ecobag (Uma Penca) is never personalised at INK", () => {
+    const caneca = model({ source: { kind: "umapenca", articleKind: "caneca" } as Customizer["source"] });
+    expect(validateCustomizer(caneca, "sul").ok).toBe(true);
+    expect(validateCustomizer({ ...caneca, inkUrl: INK }, "sul").ok).toBe(false);
+    const form = { get: (n: string) => ({ name: "Canecas", source_origin: "umapenca:caneca", ink_url: INK })[n] ?? null };
+    expect(parseCustomizerForm(form, model({ inkUrl: INK }), { store: "use-sul" }, { slugLocked: true }).patch.inkUrl).toBeUndefined();
+  });
+
   test("only a product of the store is accepted as the address", () => {
     expect(validateCustomizer(model({ inkUrl: INK }), "sul").ok).toBe(true);
     for (const bad of ["http://loja.useorigens.com.br/useorigens/product/x", "https://outra-loja.com.br/useorigens/product/x", "https://loja.useorigens.com.br/useorigens", "https://loja.useorigens.com.br/useorigens/product/x?utm=1", "/sul/personalizar/x"]) {

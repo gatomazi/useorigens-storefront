@@ -347,6 +347,13 @@ describe("global search: personalization models", () => {
     expect(list.find((d) => d.key === "cz:bairro")).toMatchObject({ title: "Seu bairro", href: "/sul/personalizar/x", tag: "Personalize" });
   });
 
+  test("a model personalised at INK is a result that opens the INK product, flagged external so the search follows the link with the campaign", () => {
+    const ink = "https://loja.useorigens.com.br/useorigens/product/natal-em-familia-universitario";
+    const list = docs([model({ id: "uni", name: "Natal em família Universitário", inkUrl: ink }), model({ id: "bairro", name: "Seu bairro" })]);
+    expect(list.find((d) => d.key === "cz:uni")).toMatchObject({ href: ink, external: true, tag: "Personalize" });
+    expect(list.find((d) => d.key === "cz:bairro")).not.toHaveProperty("external");
+  });
+
   test("never offers a model the page would leave out (off, or an image missing from the bundle)", () => {
     const list = docs([
       model({ id: "off", active: false }),

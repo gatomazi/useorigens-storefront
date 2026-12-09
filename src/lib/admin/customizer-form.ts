@@ -111,6 +111,7 @@ export function parseCustomizerForm(f: Fields, current: Customizer, region: { st
   if (origin.kind === "umapenca") {
     patch.source = { kind: "umapenca", articleKind: origin.articleKind };
     if (current.inkProductId) patch.inkProductId = undefined;
+    patch.inkUrl = undefined; // a caneca/ecobag is made at Uma Penca, never personalised at INK
   } else {
     const src = /^(use-sul|use-norte|use-centro):(\d{1,12})$/.exec(str(f, "source_collection"));
     if (src) {

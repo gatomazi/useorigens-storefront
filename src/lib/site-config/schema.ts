@@ -1231,6 +1231,7 @@ function checkCustomizer(c: Collector, path: string, v: unknown): void {
   if (isRecord(v.source) && v.source.kind === "umapenca") {
     if (typeof v.source.articleKind !== "string" || !(ARTICLE_KINDS as readonly string[]).includes(v.source.articleKind)) c.fail(`${path}.source.articleKind`, `one of ${ARTICLE_KINDS.join(", ")}`);
     if (v.inkProductId !== undefined) c.fail(`${path}.inkProductId`, "an Uma Penca model has no INK product");
+    if (v.inkUrl !== undefined) c.fail(`${path}.inkUrl`, "an Uma Penca model is not personalised at INK");
   } else {
     if (!isRecord(v.source) || typeof v.source.store !== "string" || !STORES.includes(v.source.store) || typeof v.source.collectionId !== "number" || !Number.isInteger(v.source.collectionId) || v.source.collectionId <= 0) c.fail(`${path}.source`, "must be { store, collectionId } or { kind: \"umapenca\", articleKind }");
     if (v.inkProductId !== undefined && (typeof v.inkProductId !== "string" || !/^\d{1,20}$/.test(v.inkProductId))) c.fail(`${path}.inkProductId`, "numeric INK id");
