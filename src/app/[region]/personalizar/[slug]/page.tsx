@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { CustomizerPageView } from "@/components/customization/CustomizerPageView";
 import { resolveCustomizer } from "@/lib/pages/public";
 import { REGIONS } from "@/lib/geo/regions";
@@ -28,5 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ region: s
 export default async function CustomizerPage({ params }: { params: Promise<{ region: string; slug: string }> }) {
   const { region, slug } = await params;
   const { region: r, model, bundle } = resolveCustomizer(region, slug);
+  // A model whose personalisation lives at INK has no page of its own: any old link, search result or bookmark lands on the product there (307, like the design page).
+  if (model.inkUrl) redirect(model.inkUrl);
   return <CustomizerPageView region={r} model={model} bundle={bundle} />;
 }

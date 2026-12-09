@@ -3,7 +3,7 @@
  * shape of the contract (the schema validates it again when the op is applied and when the model is published).
  */
 import type { CommerceStoreKey } from "../geo/regions";
-import { MAX_ART_VERSIONS, MAX_CUSTOM_FIELDS, MAX_STUDIO_ARTS, PROMO_DATE, STUDIO_TEMPLATE_ID, customizerProductLabel, isUmaPencaSource, type CustomField, type Customizer, type LineGroup, type MediaRef, type StudioArt } from "../site-config/schema";
+import { INK_PRODUCT_URL, MAX_ART_VERSIONS, MAX_CUSTOM_FIELDS, MAX_STUDIO_ARTS, PROMO_DATE, STUDIO_TEMPLATE_ID, customizerProductLabel, isUmaPencaSource, type CustomField, type Customizer, type LineGroup, type MediaRef, type StudioArt } from "../site-config/schema";
 import { ARTICLE_KINDS, type ArticleKind } from "../umapenca/types";
 
 type Fields = { get(name: string): FormDataEntryValue | null };
@@ -71,6 +71,20 @@ export function parseStudioArts(raw: string): { arts: StudioArt[]; errors: strin
   return { arts, errors: [...new Set(errors)] };
 }
 
+/**
+ * The address of a model's product at INK, as the owner pastes it (with a trailing slash, a campaign tail or the "www"…): reduced to
+ * `https://loja.useorigens.com.br/<loja>/product/<slug>`; null when it is not a product of the store.
+ */
+export function inkProductUrl(raw: string): string | null {
+  try {
+    const u = new URL(raw.trim());
+    const clean = `${u.protocol}//${u.hostname}${u.pathname.replace(/\/+$/, "")}`;
+    return u.protocol === "https:" && INK_PRODUCT_URL.test(clean) ? clean : null;
+  } catch {
+    return null;
+  }
+}
+
 /** "109,90", "R$ 109,90" or "109.90" as INK takes it ("109.90"); null when it is not a price. */
 export function inkPrice(raw: string): string | null {
   const m = /^(?:R\$\s*)?(\d{1,4})(?:[.,](\d{2}))?$/.exec(raw.trim());
@@ -85,11 +99,19 @@ export function parseCustomizerForm(f: Fields, current: Customizer, region: { st
   patch.name = str(f, "name");
   if (!opts.slugLocked && str(f, "slug")) patch.slug = str(f, "slug");
   patch.description = str(f, "description") || undefined;
+  // The personalisation product at INK: only when the form carries the field, so a form opened before it existed never erases the address.
+  if (f.get("ink_url") !== null) {
+    const raw = str(f, "ink_url");
+    const url = raw ? inkProductUrl(raw) : null;
+    if (raw && !url) errors.push("Endereço da INK inválido: cole o endereço do produto na loja, como https://loja.useorigens.com.br/useorigens/product/natal-em-familia-universitario.");
+    else patch.inkUrl = url ?? undefined;
+  }
 
   const origin = parseOrigin(str(f, "source_origin"));
   if (origin.kind === "umapenca") {
     patch.source = { kind: "umapenca", articleKind: origin.articleKind };
     if (current.inkProductId) patch.inkProductId = undefined;
+    patch.inkUrl = undefined; // a caneca/ecobag is made at Uma Penca, never personalised at INK
   } else {
     const src = /^(use-sul|use-norte|use-centro):(\d{1,12})$/.exec(str(f, "source_collection"));
     if (src) {

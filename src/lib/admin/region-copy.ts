@@ -267,6 +267,7 @@ export function buildRegionCopy(input: { source: ScopeDoc; destination: ScopeDoc
       delete copied.inkProductId;
       warnings.add("O produto de checkout da INK precisa ser escolhido na loja de destino; o ID de produto da origem não é copiado.");
     }
+    if (copied.inkUrl) warnings.add(`O modelo leva ao produto da INK ${copied.inkUrl}, o mesmo da região de origem (a loja da INK é uma só). Se ${REGIONS[to].name} tem o seu próprio produto, troque o endereço antes de ativar.`);
     next.customizers = [...(next.customizers ?? []), copied];
     summary.push(`Criar o modelo “${copied.name}” com ${copied.fields.length} campo(s)${copied.lineGroup ? " e grupo de linhas" : ""}, no endereço /${to}/personalizar/${copied.slug}.`, "O novo modelo começa desativado no rascunho. Revise e publique o modelo individualmente.");
   }

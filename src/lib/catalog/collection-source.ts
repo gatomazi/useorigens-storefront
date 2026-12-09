@@ -574,6 +574,10 @@ export function categoryProps(productsOf: (store: CommerceStoreKey) => StoreProd
       const model = doc?.customizers?.find((m) => m.id === customizerId);
       return model?.active ? model.slug : null;
     },
+    customizerInkUrl: (customizerId) => {
+      const model = doc?.customizers?.find((m) => m.id === customizerId);
+      return model?.active ? model.inkUrl ?? null : null;
+    },
   };
   return {
     categories: categoryLookup(productsOf, enabled, undefined, arrangementIn(doc), region, sales),

@@ -182,7 +182,7 @@ export function buildGlobalDocs(input: GlobalIndexInputs): GlobalDoc[] {
       const ref = model.cardImage ?? model.pageMockup;
       const img = input.media?.[ref.assetId];
       docs.push({
-        key: `cz:${model.id}`, kind: "page", region, title: model.name, subtitle: model.description ?? "Personalize a sua", href: customizerHref(region, model),
+        key: `cz:${model.id}`, kind: "page", region, title: model.name, subtitle: model.description ?? "Personalize a sua", href: customizerHref(region, model), ...(model.inkUrl ? { external: true as const } : {}),
         ...(img ? { image: img.src } : {}), tag: "Personalize", rank: 1, names: [model.name], strong: [model.slug.replace(/-/g, " "), "personalizar", "personalizada"], weak: [model.description ?? ""],
       });
     }
