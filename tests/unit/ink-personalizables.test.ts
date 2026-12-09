@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -309,5 +309,14 @@ describe("the INK category of the personalisation products", () => {
     expect(personalizationCards(named, media, "sul", new Date(), source).map((c) => c.id)).toEqual(["uni"]);
     expect(personalizationCards(d, media, "norte", new Date(), source)).toEqual([]); // another region's page: not this document
     expect(personalizationCards(d, media, "sul", new Date(), { card: () => null, listed: [] }).map((c) => c.id)).toEqual(["bairro"]); // INK has not answered: nothing invented
+  });
+});
+
+describe("the personalisation page's cache", () => {
+  test("is short, so the list INK sends AFTER the first render shows up in minutes, not hours", () => {
+    const source = readFileSync(path.join(process.cwd(), "src/app/[region]/personalizar/page.tsx"), "utf8");
+    const seconds = Number(/export const revalidate = (\d+);/.exec(source)?.[1]);
+    expect(seconds).toBeGreaterThan(0);
+    expect(seconds).toBeLessThanOrEqual(300);
   });
 });

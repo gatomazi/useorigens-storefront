@@ -10,7 +10,9 @@ import { livePage } from "@/lib/site-config/pages";
 import { hasImage, resolveBackground } from "@/lib/site-config/resolve";
 import { isRegionLaunched } from "@/lib/regions/launched";
 
-export const revalidate = 3600;
+// Short, like the home's: the products of INK's category arrive AFTER the render that asks for them (a background refresh, see
+// src/lib/customization/ink-personalizables.ts), so a page kept for an hour would show the empty shelf for an hour (and again after each publish).
+export const revalidate = 60;
 
 type Props = { params: Promise<{ region: string }> };
 
