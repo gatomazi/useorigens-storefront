@@ -44,7 +44,8 @@ export type PersonalizablesFile = { version: 1; fetchedAt: string; items: Record
 /**
  * The INK category that holds the personalisation products (name, slug or number), from the environment. The personalisation page lists every
  * PUBLISHED product of it, with INK's own name, picture and price. It is a normal category made in INK's panel (it must be visible to be picked in a
- * product's step 2; INK returns the hidden products of a category too).
+ * product's step 2; INK returns the hidden products of a category too). Prefer its NUMBER once it exists: a name makes the first refresh scan every
+ * category of the store (INK sends the product ids of all of them: ~9 MB, ~20 s).
  */
 export const CATEGORY_ENV = "INK_PERSONALIZAVEIS_CATEGORIA";
 export const DEFAULT_CATEGORY = "personalizaveis";
@@ -92,14 +93,17 @@ export type RefreshDeps = {
   category?: string;
 };
 
-/** The category named `ref` and the ids of its products: the one already known by id (one GET), else found by name, slug or number among the store's categories. */
+/** The category named `ref` and the ids of its products: by number (the one kept from before, or `ref` itself: one GET), else found by name or slug among the store's categories (a heavy scan, only until it is found). */
 async function categoryMembers(ref: string, knownId: string | undefined, base: string, get: (url: string) => Promise<unknown>): Promise<{ id: string; productIds: string[] } | null> {
   const want = fold(ref);
   const matches = (c: Record<string, unknown>) => String(c.id) === ref.trim() || fold(String(c.slug ?? "")) === want || fold(String(c.name ?? "")) === want;
   const members = (c: Record<string, unknown>) => ({ id: String(c.id), productIds: (Array.isArray(c.product_ids) ? c.product_ids : []).map(String) });
-  if (knownId) {
+  // The number of the category (from the environment, or kept from an earlier refresh) is one small GET; the scan below downloads ~9 MB, because INK sends
+  // the product ids of EVERY category in the list (Seu Lugar alone has ~188 thousand).
+  const byId = knownId ?? (/^\d{1,12}$/.test(ref.trim()) ? ref.trim() : undefined);
+  if (byId) {
     try {
-      const body = (await get(`${base}/v1/stores/collections/${knownId}`)) as Record<string, unknown>;
+      const body = (await get(`${base}/v1/stores/collections/${byId}`)) as Record<string, unknown>;
       const c = (body.collection ?? body) as Record<string, unknown>;
       if (c && matches(c)) return members(c);
     } catch {

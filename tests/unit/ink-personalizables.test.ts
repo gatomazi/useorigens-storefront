@@ -254,6 +254,19 @@ describe("the INK category of the personalisation products", () => {
     expect(again.list).toHaveLength(3);
   });
 
+  test("a category given by NUMBER is one small GET: no scan of the store's categories", async () => {
+    const byNumber = deps(answer);
+    const file = await refreshPersonalizables([], null, { ...byNumber.d, category: "777" });
+    expect(byNumber.calls[0]).toBe(`${BASE}/v1/stores/collections/777`);
+    expect(byNumber.calls.some((u) => u.includes("/v1/stores/collections?"))).toBe(false);
+    expect(file.categoryId).toBe("777");
+    expect(file.list).toHaveLength(3);
+    // a number that is no category of the store falls back to the scan, which finds nothing: an empty list, not an error
+    const wrong = deps((url) => { if (/collections\/\d+$/.test(url)) throw new Error("404"); return answer(url); });
+    const none = await refreshPersonalizables([], null, { ...wrong.d, category: "999" });
+    expect(none.list).toEqual([]);
+  });
+
   test("a category that does not exist yet is an empty list; the refresh tries again in 15 minutes, not in 3 hours", async () => {
     const none = deps(() => ({ collections: [CATEGORIES[0]], page: 1, total_pages: 1 }));
     const file = await refreshPersonalizables([], null, { ...none.d, category: "Personalizáveis do futuro" });
