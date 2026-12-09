@@ -113,6 +113,8 @@ export function collectionProblems(doc: ScopeDoc): string[] {
       const status = sourceStatus(s, doc);
       if (status?.problem) out.push(`${name}: ${status.problem}`);
     }
+    // The countdown band cannot draw without the moment it counts to (one that already passed is not a problem: the band is simply not there).
+    if (s.template === "campaign" && s.variant === "countdown" && !s.countdownEndsAt) out.push(`${name}: falta a data em que a contagem regressiva termina`);
     // An internal collection has no verified public page: a "Ver todos" pointing at it would be an invented URL.
     if (s.cta?.dest.kind === "ink-collection") {
       const c = findCollection(s.cta.dest.store, s.cta.dest.collectionId);
@@ -149,9 +151,9 @@ export function sectionTone(section: Section): "light" | "dark" | null {
 
 /** `ground`: the colour of the page (or home) ground behind the section ("Fundo da página"/"Fundo da home"); absent = the region's own light ground. */
 export function sectionReadability(section: Section, ground?: string): ReadabilityIssue[] {
-  if (section.template === "campaign" && section.variant === "split") {
-    // The split campaign draws its picture on the other half and picks its text by its panel's colour (white on a dark one, ink on a light one), so
-    // only that colour is judged, against the text it really gets. No colour: the region's own, under white text.
+  if (section.template === "campaign" && (section.variant === "split" || section.variant === "countdown")) {
+    // The split campaign draws its picture on the other half and the countdown band draws none; both pick their text by the colour of their panel
+    // (white on a dark one, ink on a light one), so only that colour is judged, against the text it really gets. No colour: the region's own, under white text.
     const fill = section.appearance.fill;
     if (fill.kind === "none") return [];
     return readability(section.appearance, fillTone(fill) === "light" ? "dark" : "light", false);

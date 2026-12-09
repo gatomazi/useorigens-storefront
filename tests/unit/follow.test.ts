@@ -192,6 +192,20 @@ describe("Seguir a Sul: o que o público vê", () => {
     expect(campaignLeadsNowhere({ ...out[2], cta: undefined }, { pageSlug: () => null }, "norte")).toBe(false);
   });
 
+  test("a contagem regressiva sem botão na região continua (só perde o botão): o contador é a razão de ser da faixa", () => {
+    const sul = doc();
+    sul.customizers = [model()];
+    const band = (id: string, dest: Destination): Section => ({ ...carousel(), id, anchor: id, headingId: `${id}-title`, template: "campaign", variant: "countdown", title: "Falta pouco para o Natal", countdownEndsAt: "2026-12-24T23:59:00-03:00", cta: { label: "Ver", dest } });
+    sul.home!.sections.splice(1, 0, band("band-sem-modelo", { kind: "customizer", customizerId: "cz-sul" }), band("band-com-colecao", { kind: "collection-page", store: "use-sul", collectionId: 10 }));
+    const norte = doc("norte");
+    norte.follow = ["home"];
+    const out = followedDoc(norte, sul, true).home!.sections;
+    expect(out[1]).toMatchObject({ id: "band-sem-modelo", active: true, variant: "countdown", countdownEndsAt: "2026-12-24T23:59:00-03:00" });
+    expect(out[1].cta).toBeUndefined();
+    expect(out[2]).toMatchObject({ id: "band-com-colecao", active: true });
+    expect(out[2].cta).toBeDefined();
+  });
+
   test("destinos: link para outra região fica como está; personalizar só se a região tiver o modelo", () => {
     const ctx = { to: "norte" as const, pages: [], sourceCustomizers: [], customizers: [] };
     expect(followedDestination({ kind: "route", path: "/centro-oeste" }, ctx)).toEqual({ kind: "route", path: "/centro-oeste" });

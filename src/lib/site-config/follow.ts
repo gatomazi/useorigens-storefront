@@ -114,7 +114,7 @@ function followedSections(sections: readonly Section[], ctx: Adapt, regional: re
     if (s.cta) {
       const dest = followedDestination(s.cta.dest, ctx);
       if (dest) s.cta.dest = dest;
-      else if (s.template === "campaign") s.active = false; // without its button a campaign is a dead end (`campaignLeadsNowhere`)
+      else if (s.template === "campaign" && s.variant !== "countdown") s.active = false; // without its button a campaign is a dead end (`campaignLeadsNowhere`); the countdown band is the counter itself, so it only loses its button
       else delete s.cta;
     }
     if (s.nav?.dest) {

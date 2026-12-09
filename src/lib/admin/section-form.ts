@@ -8,6 +8,7 @@ import { DEFAULT_BUY_LABEL, EDITORIAL_MODULE_KEYS, GRID_ASPECTS, GRID_COLUMNS, G
 import { REGION_SLUGS, STATE_NAMES } from "../geo/regions";
 import type { Editable } from "./draft-ops";
 import { postedBuyStyle } from "../site-config/cards-schema";
+import { fromBrasiliaInput } from "../site-config/promotions";
 import { ARTICLE_KINDS } from "../umapenca/types";
 import { isProductSort } from "../catalog/product-sort";
 
@@ -400,6 +401,13 @@ export function parseSectionForm(f: Fields, section: Section): Partial<Editable>
     // The composition: one of the template's own, or the original ("" / anything else: never stored).
     const posted = str(f, "variant");
     patch.variant = variantsOf(section.template).includes(posted) ? (posted as Section["variant"]) : undefined;
+  }
+  // The countdown's end, typed in Brasília time: only in that composition (any other clears it; an empty or half-typed value is simply not stored, and
+  // a countdown without its end is refused at publish time).
+  if (section.template === "campaign" && f.get("variant_present") !== null) {
+    const variant = "variant" in patch ? patch.variant : section.variant;
+    const typed = variant === "countdown" ? fromBrasiliaInput(str(f, "countdown_ends").replace(" ", "T")) : undefined;
+    patch.countdownEndsAt = typed ?? undefined;
   }
   // The checkpoints' offers accumulate (posted with the blocks; only in that composition).
   if (section.template === "image-grid" && f.get("grid_present") !== null) {

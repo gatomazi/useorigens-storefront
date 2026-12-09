@@ -5,6 +5,7 @@ import { ProductCarousel } from "@/components/catalog/ProductCarousel";
 import { CollectionBrowser } from "@/components/catalog/CollectionBrowser";
 import { ProductGrid } from "@/components/catalog/ProductGrid";
 import { Campaign } from "@/components/home/Campaign";
+import { CountdownBand } from "@/components/home/CountdownBand";
 import { PersonalizationLive } from "@/components/customization/PersonalizationLive";
 import { CreateYourOwnCard } from "@/components/umapenca/CreateYourOwnCard";
 import { personalizationCards } from "@/lib/customization/hub";
@@ -67,9 +68,12 @@ const NATIVE_FILL: Record<"paper" | "plain" | "region-primary", Fill> = {
 /** Which page of a paged grid is drawn, and the address of each page (absent in the panel's preview: the numbers are drawn without links). */
 export type Paging = { page: number; hrefOf?: (page: number) => string };
 
+/** The instant of this render (what the countdown band draws first; the browser's own clock takes over, as in the top strip). */
+const renderTime = (): number => Date.now();
+
 export function HomeSections({
-  region, home, bundle, categories, collectionPage, links, umapenca, page, paging, compactHero = false, today = todayInBrasilia(), reviews,
-}: { /** What `homeReviews` returned (null/absent: nothing to show). Drawn where the document's "reviews" section is; a document with none still gets it before the closing campaign (`closingSlot`), so a home published before the section existed does not lose it. Only the region home passes it. */ reviews?: InkReviewsPage | null; region: RegionSlug; home: RegionHome; bundle: PublishedBundle; categories?: CategoryLookup; collectionPage?: CollectionPageLookup; links?: CollectionLinks; umapenca?: UmaPencaLookup; page?: Page; paging?: Paging; /** The automatic collection page: short header, product count next to the title. */ compactHero?: boolean; /** The day the weekly checkpoints are drawn for (YYYY-MM-DD, Brasília); the panel's preview may pick another. */ today?: string }) {
+  region, home, bundle, categories, collectionPage, links, umapenca, page, paging, compactHero = false, today = todayInBrasilia(), now = renderTime(), reviews,
+}: { /** What `homeReviews` returned (null/absent: nothing to show). Drawn where the document's "reviews" section is; a document with none still gets it before the closing campaign (`closingSlot`), so a home published before the section existed does not lose it. Only the region home passes it. */ reviews?: InkReviewsPage | null; region: RegionSlug; home: RegionHome; bundle: PublishedBundle; categories?: CategoryLookup; collectionPage?: CollectionPageLookup; links?: CollectionLinks; umapenca?: UmaPencaLookup; page?: Page; paging?: Paging; /** The automatic collection page: short header, product count next to the title. */ compactHero?: boolean; /** The day the weekly checkpoints are drawn for (YYYY-MM-DD, Brasília); the panel's preview may pick another. */ today?: string; /** The instant this page is built (epoch ms): what the countdown band draws first, and whether it is still there. */ now?: number }) {
   const doc = bundle.docs[region];
   // The store-wide buy button (Aparência, global): on every product card, unless a section set a text of its own.
   const cardButton = cardButtonOf(bundle);
@@ -282,6 +286,27 @@ export function HomeSections({
           }
 
           case "campaign": {
+            if (s.variant === "countdown") {
+              // The band counts to its moment; its button is a bonus, so one that leads nowhere in this region is left out and the band stays. Without the
+              // moment, or once it has passed, there is nothing to draw (the browser drops the band at zero by itself, see CountdownBand).
+              const endsAt = s.countdownEndsAt ? Date.parse(s.countdownEndsAt) : NaN;
+              if (!s.title || !Number.isFinite(endsAt) || endsAt <= now) return null;
+              const href = s.cta ? destinationHref(s.cta.dest, links, region) : null;
+              return (
+                <CountdownBand
+                  key={s.id}
+                  anchor={s.anchor}
+                  headingId={s.headingId}
+                  title={s.title}
+                  {...(s.subtitle ? { subtitle: s.subtitle } : {})}
+                  endsAt={endsAt}
+                  renderedAt={now}
+                  {...(href && s.cta ? { cta: { label: s.cta.label, href } } : {})}
+                  light={fillTone(bg.fill) === "light"}
+                  panel={bg.fill.kind === "none" ? undefined : <SectionBackdrop bg={{ ...bg, images: { mobile: null, desktop: null } }} />}
+                />
+              );
+            }
             if (campaignLeadsNowhere(s, links, region)) return null;
             const image = hasImage(bg);
             const useFill = !image && s.fallback === "fill" && bg.fill.kind !== "none";
