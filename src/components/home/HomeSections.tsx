@@ -8,7 +8,7 @@ import { Campaign } from "@/components/home/Campaign";
 import { PersonalizationLive } from "@/components/customization/PersonalizationLive";
 import { CreateYourOwnCard } from "@/components/umapenca/CreateYourOwnCard";
 import { personalizationCards } from "@/lib/customization/hub";
-import { inkCardLookup } from "@/lib/customization/ink-personalizables";
+import { inkCatalog } from "@/lib/customization/ink-personalizables";
 import { customizerHref } from "@/lib/site-config/pages";
 import { ImageGrid, type GridTileView } from "@/components/home/ImageGrid";
 import { PageHero } from "@/components/home/PageHero";
@@ -397,7 +397,7 @@ export function HomeSections({
           }
 
           case "personalization-models": {
-            const cards = personalizationCards(doc, media, region, new Date(), inkCardLookup(Object.values(bundle.docs)));
+            const cards = personalizationCards(doc, media, region, new Date(), inkCatalog(Object.values(bundle.docs)));
             if (cards.length === 0) return null;
             return (
               <section key={s.id} id={s.anchor} aria-labelledby={s.headingId} className="wrap py-12 lg:py-16">

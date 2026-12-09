@@ -5,33 +5,52 @@ import { singleStoreDataDir } from "../catalog/commerce-mode";
 import { getJson, PACE_MS, sleep } from "../ink/client";
 import { INK_API_BASE_URL, tokenFor } from "../ink/config";
 import { processSlot } from "../process-slot";
-import type { ScopeDoc } from "../site-config/schema";
-import type { ShownPrice } from "./price";
+import { INK_PRODUCT_URL, type ScopeDoc } from "../site-config/schema";
+import { inkSlugOf, type InkCardInfo, type InkListed, type InkSource } from "./ink-product";
+
+export { inkSlugOf };
+export type { InkCardInfo, InkListed, InkSource };
 
 /**
- * The price of a personalisation product that lives at INK ("Personalizável Automático"), read from INK like any product's. The catalog sync never
- * sees these products (it reads only what is visible in the store, and they are sold by direct link), so they have a small file of their own:
- * `<single store dir>/personalizaveis.json`, `{ fetchedAt, items: { [slug]: { id, price, promotionalPrice } } }`.
+ * The products that live at INK ("Personalizável Automático"), read from INK like any product: price, promotion, name and picture. The catalog sync
+ * never sees them (it reads only what is visible in the store, and they may be sold by direct link), so they have a small file of their own:
+ * `<single store dir>/personalizaveis.json`, `{ fetchedAt, items: { [slug]: { id, price, promotionalPrice, imageUrl } }, categoryId, list }`.
+ *
+ * Two things come from INK:
+ * - `list`: every PUBLISHED product of the INK category `categoryRef()` ("Personalizáveis"): the personalisation page lists them all, by themselves;
+ * - `items`: the price of each product a CMS model names by address (`inkUrl`), found or not in that category.
  *
  * The storefront never calls INK while rendering a page: it reads the file (cached by mtime). When the file is missing or older than `TTL_MS`, the
- * render only STARTS a refresh in the background (the next visit sees the new price); until then the model's own "Preço mostrado" stands in.
- * A refresh takes one GET per product already known (by id) and, for a product not seen yet, pages through the products created since
- * `CREATED_SINCE` (INK lists the newest first) until it is found — a handful of requests at INK's polite pace, never the whole catalog.
+ * render only STARTS a refresh in the background (the next visit sees the new data); until then the model's own "Preço mostrado" stands in.
+ * A refresh reads the category (one GET by its known id, or a scan of the store's categories the first time), one GET per product of it, and, for a
+ * model's product outside the category not seen yet, pages through the products created since `CREATED_SINCE` (INK lists the newest first) until it
+ * is found — a handful of requests at INK's polite pace, never the whole catalog.
  */
 export const PERSONALIZABLES_FILE = "personalizaveis.json";
 /** The day INK opened "Personalizável Automático" for the store; nothing of this kind was created before it. */
 export const CREATED_SINCE = "2026-12-01";
 export const TTL_MS = 3 * 60 * 60 * 1000;
-/** Wait after a refresh that failed, or that ended without finding a product it was asked for (a typo in the address, a product INK no longer lists). */
+/** Wait after a refresh that failed, or that ended without finding what it was asked for (a typo in an address, a category not created yet). */
 const RETRY_AFTER_FAILURE_MS = 15 * 60 * 1000;
 const MAX_PAGES = 10;
+const MAX_LISTED = 60;
+const MAX_CATEGORY_PAGES = 10;
 
 /** `imageUrl`: the product's picture at INK (its storefront photo), when it is one of INK's own product images. */
 export type InkPersonalizable = { id: string; price: string; promotionalPrice: string | null; imageUrl?: string };
-export type PersonalizablesFile = { version: 1; fetchedAt: string; items: Record<string, InkPersonalizable> };
+/** `categoryId`: the INK category found for the configured name; `list`: its published products, by name (absent in a file from before the category). */
+export type PersonalizablesFile = { version: 1; fetchedAt: string; items: Record<string, InkPersonalizable>; categoryId?: string; list?: InkListed[] };
 
-/** `https://loja.useorigens.com.br/useorigens/product/<slug>` → `<slug>`. */
-export const inkSlugOf = (inkUrl: string): string | null => /\/product\/([a-z0-9-]{1,120})$/.exec(inkUrl)?.[1] ?? null;
+/**
+ * The INK category that holds the personalisation products (name, slug or number), from the environment. The personalisation page lists every
+ * PUBLISHED product of it, with INK's own name, picture and price. It is a normal category made in INK's panel (it must be visible to be picked in a
+ * product's step 2; INK returns the hidden products of a category too).
+ */
+export const CATEGORY_ENV = "INK_PERSONALIZAVEIS_CATEGORIA";
+export const DEFAULT_CATEGORY = "personalizaveis";
+export const categoryRef = (env: Record<string, string | undefined> = process.env): string => env[CATEGORY_ENV]?.trim() || DEFAULT_CATEGORY;
+
+const fold = (text: string): string => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
 /** The only pictures a card may take from INK: its own product images (the same host next.config.ts lets the site show). */
 export const INK_IMAGE_URL = /^https:\/\/gcp-images\.majestic\.ink\.rsvcloud\.com\/images\/product_v2\/(?!.*\.\.)[A-Za-z0-9/_.-]{1,200}$/;
@@ -53,35 +72,103 @@ export function personalizableOf(raw: unknown): { slug: string; item: InkPersona
   return { slug: p.slug, item: { id, price, promotionalPrice: promo && Number(promo) < Number(price) ? promo : null, ...(imageUrl ? { imageUrl } : {}) } };
 }
 
+/** A product of the category as the page lists it: published, with a name, an address of the store and a price. */
+export function listedOf(raw: unknown): InkListed | null {
+  const base = personalizableOf(raw);
+  if (!base) return null;
+  const p = raw as Record<string, unknown>;
+  const name = typeof p.name === "string" ? p.name.replace(/\s+/g, " ").trim() : "";
+  const url = typeof p.store_product_url === "string" ? (p.store_product_url.split(/[?#]/)[0] ?? "").replace(/\/+$/, "") : "";
+  if (!name || name.length > 120 || p.status !== "published" || !INK_PRODUCT_URL.test(url) || inkSlugOf(url) !== base.slug) return null;
+  return { slug: base.slug, ...base.item, name, url };
+}
+
 export type RefreshDeps = {
   getJson: (url: string) => Promise<unknown>;
   pause: () => Promise<void>;
   now: () => Date;
   base: string;
+  /** The INK category to list (`categoryRef()`); absent = no category is read (what the tests that do not need it pass). */
+  category?: string;
 };
 
+/** The category named `ref` and the ids of its products: the one already known by id (one GET), else found by name, slug or number among the store's categories. */
+async function categoryMembers(ref: string, knownId: string | undefined, base: string, get: (url: string) => Promise<unknown>): Promise<{ id: string; productIds: string[] } | null> {
+  const want = fold(ref);
+  const matches = (c: Record<string, unknown>) => String(c.id) === ref.trim() || fold(String(c.slug ?? "")) === want || fold(String(c.name ?? "")) === want;
+  const members = (c: Record<string, unknown>) => ({ id: String(c.id), productIds: (Array.isArray(c.product_ids) ? c.product_ids : []).map(String) });
+  if (knownId) {
+    try {
+      const body = (await get(`${base}/v1/stores/collections/${knownId}`)) as Record<string, unknown>;
+      const c = (body.collection ?? body) as Record<string, unknown>;
+      if (c && matches(c)) return members(c);
+    } catch {
+      /* the scan below decides */
+    }
+  }
+  for (let page = 1; page <= MAX_CATEGORY_PAGES; page++) {
+    const body = (await get(`${base}/v1/stores/collections?per_page=50&page=${page}`)) as { collections?: unknown; total_pages?: unknown };
+    if (!Array.isArray(body.collections)) return null;
+    const found = (body.collections as Record<string, unknown>[]).find(matches);
+    if (found) return members(found);
+    if (typeof body.total_pages === "number" && page >= body.total_pages) break;
+  }
+  return null;
+}
+
 /**
- * The new file for the wanted slugs. A product INK did not answer for keeps its previous values (a failed read never erases a price); one that is
- * no longer wanted is dropped. Throws only when INK could not be read at all.
+ * The new file for what is wanted: the products of the category (`deps.category`) and the products the CMS models name (`wanted`, by slug). A product
+ * INK did not answer for keeps its previous values (a failed read never erases a price); one that is no longer wanted is dropped. Throws only when
+ * INK could not be read at all.
  */
 export async function refreshPersonalizables(wanted: readonly string[], previous: PersonalizablesFile | null, deps: RefreshDeps): Promise<PersonalizablesFile> {
   const items: Record<string, InkPersonalizable> = {};
-  const missing = new Set<string>();
   let requests = 0;
   const get = async (url: string) => {
     if (requests++ > 0) await deps.pause();
     return deps.getJson(url);
   };
   let reached = false;
+  let categoryId: string | undefined;
+  let list: InkListed[] | undefined;
+
+  if (deps.category) {
+    try {
+      const category = await categoryMembers(deps.category, previous?.categoryId, deps.base, get);
+      reached = true;
+      list = []; // a category that does not exist (yet) is an empty list, and the caller tries again in 15 minutes
+      if (category) {
+        categoryId = category.id;
+        for (const id of category.productIds.slice(0, MAX_LISTED)) {
+          const before = previous?.list?.find((x) => x.id === id);
+          try {
+            const body = (await get(`${deps.base}/v1/stores/products/${id}`)) as { product?: unknown };
+            const found = listedOf(body.product ?? body); // a product that is not published, or has no usable data, is not listed
+            if (found) list.push(found);
+          } catch {
+            if (before) list.push(before);
+          }
+        }
+        list.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+        for (const x of list) items[x.slug] = { id: x.id, price: x.price, promotionalPrice: x.promotionalPrice, ...(x.imageUrl ? { imageUrl: x.imageUrl } : {}) };
+      }
+    } catch {
+      // INK could not be read for the category: what was known stays
+      categoryId = previous?.categoryId;
+      list = previous?.list;
+    }
+  }
+
+  const missing = new Set<string>();
   for (const slug of wanted) {
+    if (items[slug]) continue;
     const known = previous?.items[slug];
     if (!known) { missing.add(slug); continue; }
     try {
       const body = (await get(`${deps.base}/v1/stores/products/${known.id}`)) as { product?: unknown };
       reached = true;
       const found = personalizableOf(body.product ?? body);
-      if (found?.slug === slug) items[slug] = found.item;
-      else items[slug] = known;
+      items[slug] = found?.slug === slug ? found.item : known;
     } catch {
       items[slug] = known;
     }
@@ -97,8 +184,8 @@ export async function refreshPersonalizables(wanted: readonly string[], previous
     if (typeof body.total_pages === "number" && page >= body.total_pages) break;
     if (body.products.length < 100) break;
   }
-  if (!reached && wanted.length > 0) throw new Error("INK did not answer");
-  return { version: 1, fetchedAt: deps.now().toISOString(), items };
+  if (!reached && (wanted.length > 0 || deps.category)) throw new Error("INK did not answer");
+  return { version: 1, fetchedAt: deps.now().toISOString(), items, ...(categoryId ? { categoryId } : {}), ...(list ? { list } : {}) };
 }
 
 // ---- the file, the cache and the background refresh ------------------------------------------------------------------------------------------
@@ -146,22 +233,27 @@ export function writePersonalizables(file: PersonalizablesFile, dir: string = si
 /** Starts a refresh in the background when the file is stale and nothing is running; never awaited, never throws. */
 export function refreshInBackground(wanted: readonly string[], opts: { dir?: string; deps?: RefreshDeps; nowMs?: number } = {}): void {
   const memo = state();
-  if (wanted.length === 0 || memo.inFlight) return;
+  if (memo.inFlight) return;
   if (process.env.NEXT_PHASE === "phase-production-build") return;
+  const category = opts.deps ? opts.deps.category : categoryRef();
+  if (wanted.length === 0 && !category) return;
   const nowMs = opts.nowMs ?? Date.now();
   const dir = opts.dir ?? singleStoreDataDir();
   const current = readPersonalizables(dir);
-  const fresh = current && nowMs - Date.parse(current.fetchedAt) < TTL_MS && wanted.every((s) => current.items[s]);
+  // Fresh = recent, every wanted product there, and — when a category is configured — found, with its list read. A missing category is looked for again
+  // after the short wait (it may have just been created), never after 3 hours.
+  const fresh = current && nowMs - Date.parse(current.fetchedAt) < TTL_MS && wanted.every((s) => current.items[s]) && (!category || (current.list !== undefined && Boolean(current.categoryId)));
   if (fresh || nowMs < memo.notBefore) return;
   const token = opts.deps ? "test" : tokenFor("use-sul");
   if (!token) return;
-  const deps: RefreshDeps = opts.deps ?? { getJson: (url) => getJson(url, token), pause: () => sleep(PACE_MS), now: () => new Date(), base: INK_API_BASE_URL };
+  const deps: RefreshDeps = opts.deps ?? { getJson: (url) => getJson(url, token), pause: () => sleep(PACE_MS), now: () => new Date(), base: INK_API_BASE_URL, ...(category ? { category } : {}) };
   memo.inFlight = true;
   void refreshPersonalizables(wanted, current, deps)
     .then((next) => {
       writePersonalizables(next, dir);
-      // INK answered but did not list a product we asked for: without a pause the file would stay "incomplete" and every render would scan again.
-      if (wanted.some((slug) => !next.items[slug])) memo.notBefore = nowMs + RETRY_AFTER_FAILURE_MS;
+      // INK answered but did not give what we asked for (an address it does not list, a category that does not exist): without a pause the file would stay
+      // "incomplete" and every render would scan again.
+      if (wanted.some((slug) => !next.items[slug]) || (category && !next.categoryId)) memo.notBefore = nowMs + RETRY_AFTER_FAILURE_MS;
     })
     .catch(() => { memo.notBefore = nowMs + RETRY_AFTER_FAILURE_MS; })
     .finally(() => { memo.inFlight = false; });
@@ -184,33 +276,28 @@ export function wantedSlugsOf(docs: Iterable<DocWithModels | undefined>): string
   return [...slugs];
 }
 
-/** What INK tells the site about a product that lives there: its price (and promotion) and its picture. */
-export type InkCardInfo = { price: ShownPrice; imageUrl?: string };
+const EMPTY: InkSource = { card: () => null, listed: [] };
 
 /**
- * What a card shows for a model that lives at INK: INK's own price and promotion, as a product's card does, and its picture when the model has none
- * of its own. `null` = INK has not answered for it yet (the caller falls back to the model's own price and picture). Reading also starts a refresh
- * when the file is stale. `docs`: every region's document of the bundle (`Object.values(bundle.docs)`), see `wantedSlugsOf`.
+ * What the personalisation page reads from INK: the card data (price and promotion, picture) of a model that names its product, and the published
+ * products of the INK category. Empty until INK has answered; reading also starts a refresh when the file is stale. `docs`: every region's document of
+ * the bundle (`Object.values(bundle.docs)`), see `wantedSlugsOf`.
  */
-export function inkCardLookup(docs: Iterable<DocWithModels | undefined>, opts: { dir?: string } = {}): (inkUrl: string) => InkCardInfo | null {
-  const wanted = wantedSlugsOf(docs);
-  if (wanted.length === 0) return () => null;
+export function inkCatalog(docs: Iterable<DocWithModels | undefined>, opts: { dir?: string } = {}): InkSource {
   // A card is never worth a broken page: any trouble reading or starting the refresh means "no INK data yet".
   try {
-    refreshInBackground(wanted, opts.dir ? { dir: opts.dir } : {});
+    refreshInBackground(wantedSlugsOf(docs), opts.dir ? { dir: opts.dir } : {});
     const file = readPersonalizables(opts.dir);
-    return (inkUrl) => {
-      const slug = inkSlugOf(inkUrl);
-      const item = slug ? file?.items[slug] : undefined;
-      return item ? { price: { price: item.price, promotionalPrice: item.promotionalPrice }, ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}) } : null;
+    if (!file) return EMPTY;
+    return {
+      card: (inkUrl) => {
+        const slug = inkSlugOf(inkUrl);
+        const item = slug ? file.items[slug] : undefined;
+        return item ? { price: { price: item.price, promotionalPrice: item.promotionalPrice }, ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}) } : null;
+      },
+      listed: file.list ?? [],
     };
   } catch {
-    return () => null;
+    return EMPTY;
   }
-}
-
-/** Only the price of `inkCardLookup`. */
-export function inkPriceLookup(docs: Iterable<DocWithModels | undefined>, opts: { dir?: string } = {}): (inkUrl: string) => ShownPrice | null {
-  const lookup = inkCardLookup(docs, opts);
-  return (inkUrl) => lookup(inkUrl)?.price ?? null;
 }
