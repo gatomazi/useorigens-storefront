@@ -10,7 +10,8 @@ const html = (c: Card, cta?: string) => renderToStaticMarkup(createElement(Creat
 describe("the personalization card", () => {
   test("says its own button and tells screen readers the same; a card without a price shows none", () => {
     const out = html(card({ cta: "Solicitar" }), "Crie a sua");
-    expect(out).toContain("Solicitar →");
+    expect(out).toMatch(/uppercase[^>]*>Solicitar<\/span>/); // the button of a product card (CardButton), not a text link
+    expect(out).not.toContain("→");
     expect(out).not.toContain("Crie a sua");
     expect(out).toContain('aria-label="Seu bairro. Solicitar: ');
     expect(out).not.toContain("R$");
@@ -25,6 +26,6 @@ describe("the personalization card", () => {
     expect(promo).toContain("De R$ 129,90 por R$ 119,90.");
   });
   test("a card without words of its own keeps the page's (Outros artigos)", () => {
-    expect(html(card(), "Crie a sua")).toContain("Crie a sua →");
+    expect(html(card(), "Crie a sua")).toMatch(/uppercase[^>]*>Crie a sua<\/span>/);
   });
 });

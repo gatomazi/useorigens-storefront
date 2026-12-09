@@ -2,7 +2,7 @@ import type { RegionSlug } from "../geo/regions";
 import { customizerHref, HUB_PAGE_SLUG } from "../site-config/pages";
 import { isUmaPencaSource, type Customizer, type MediaRef, type PublishedBundle, type ScopeDoc } from "../site-config/schema";
 import type { CreateYourOwnCard } from "../umapenca/customizer-cards";
-import type { InkCardInfo } from "./ink-personalizables";
+import { inkSlugOf, type InkCardInfo, type InkSource } from "./ink-product";
 import { shownPrice } from "./price";
 import { brl } from "./promo";
 
@@ -48,12 +48,14 @@ export const personalizationCta = (model: Pick<Customizer, "studioArts"> & Parti
 /**
  * The cards of the personalization page, with the model's price like a product's card (the owner's rule of 02/12/2026: R$ 129,90 on every
  * personalization). A model without a price has none on its card. Never a promise of buying on the spot: the button only invites to personalize or to ask.
- * `ink` (server callers: `inkCardLookup`) gives the price INK charges, and its picture, for a model that lives there.
+ * `ink` (server callers: `inkCatalog`) is what INK says: the price and the picture of a model that lives there, and the published products of INK's
+ * category of the personalisation products. Those products are listed ON THEIR OWN, first, with INK's name, picture and price; a model that names one
+ * of them (`inkUrl`) takes the product's place instead — active, it sets the title, the order and the words; switched off, it hides the product.
  */
-export function personalizationCards(doc: ScopeDoc | undefined, media: PublishedBundle["media"], region: RegionSlug, now: Date = new Date(), ink?: (inkUrl: string) => InkCardInfo | null): CreateYourOwnCard[] {
-  return listablePersonalizationModels(doc, media, region, ink).map(({ model, ref, info, inkImage }) => {
+export function personalizationCards(doc: ScopeDoc | undefined, media: PublishedBundle["media"], region: RegionSlug, now: Date = new Date(), ink?: InkSource): CreateYourOwnCard[] {
+  const fromModels = listablePersonalizationModels(doc, media, region, ink?.card).map(({ model, ref, info, inkImage }): CreateYourOwnCard => {
     // A model that lives at INK shows INK's own price and promotion, like a product's card; until INK has answered, the model's own price stands in.
-    const shown = (model.inkUrl ? ink?.(model.inkUrl)?.price : null) ?? shownPrice(model, now);
+    const shown = (model.inkUrl ? ink?.card(model.inkUrl)?.price : null) ?? shownPrice(model, now);
     return {
       id: model.id,
       href: customizerHref(region, model),
@@ -66,6 +68,19 @@ export function personalizationCards(doc: ScopeDoc | undefined, media: Published
         : { src: inkImage!, width: INK_PHOTO.width, height: INK_PHOTO.height, alt: model.name },
     };
   });
+  if (!doc || doc.scope !== region || !ink?.listed.length) return fromModels;
+  // A model of the region that names a product — on or off — has the say about it.
+  const named = new Set((doc.customizers ?? []).flatMap((m) => (m.inkUrl ? [inkSlugOf(m.inkUrl)] : [])));
+  const own = ink.listed.filter((x) => x.imageUrl && !named.has(x.slug)).map((x): CreateYourOwnCard => ({
+    id: `ink:${x.slug}`,
+    href: x.url,
+    title: x.name,
+    cta: "Personalizar",
+    price: brl(x.promotionalPrice ?? x.price),
+    ...(x.promotionalPrice ? { fullPrice: brl(x.price) } : {}),
+    image: { src: x.imageUrl!, width: INK_PHOTO.width, height: INK_PHOTO.height, alt: x.name },
+  }));
+  return [...own, ...fromModels];
 }
 
 /**
