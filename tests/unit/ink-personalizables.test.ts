@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { personalizationCards } from "@/lib/customization/hub";
 import {
   CREATED_SINCE, PERSONALIZABLES_FILE, TTL_MS, inkPriceLookup, inkSlugOf, personalizableOf, readPersonalizables, refreshInBackground, refreshPersonalizables,
-  resetPersonalizablesForTests, writePersonalizables, type PersonalizablesFile, type RefreshDeps,
+  resetPersonalizablesForTests, wantedSlugsOf, writePersonalizables, type PersonalizablesFile, type RefreshDeps,
 } from "@/lib/customization/ink-personalizables";
 import type { Customizer, PublishedBundle, ScopeDoc } from "@/lib/site-config/schema";
 
@@ -96,7 +96,7 @@ describe("the file, the lookup and the background refresh", () => {
     const d = doc([model({ id: "uni", slug: "uni", inkUrl: URL_UNI, price: "129.90" }), model({ id: "ceia", slug: "ceia", inkUrl: URL_CEIA, price: "129.90" }), model({ id: "bairro", slug: "bairro", price: "129.90" })]);
     seed({ "natal-em-familia-universitario": { id: "7", price: "124.90", promotionalPrice: "99.90" } });
     vi.stubEnv("NEXT_PHASE", "phase-production-build"); // no background refresh in this test
-    const cards = personalizationCards(d, media, "sul", new Date(), inkPriceLookup(d, { dir }));
+    const cards = personalizationCards(d, media, "sul", new Date(), inkPriceLookup([d], { dir }));
     expect(cards.find((c) => c.id === "uni")).toMatchObject({ price: "R$ 99,90", fullPrice: "R$ 124,90" });
     expect(cards.find((c) => c.id === "ceia")).toMatchObject({ price: "R$ 129,90" }); // INK has not answered for it yet
     expect(cards.find((c) => c.id === "ceia")).not.toHaveProperty("fullPrice");
@@ -108,7 +108,7 @@ describe("the file, the lookup and the background refresh", () => {
     const { d } = deps((url) => { calls.push(url); return { products: [], total_pages: 1 }; });
     refreshInBackground([], { dir, deps: d });
     expect(calls).toEqual([]);
-    expect(inkPriceLookup(doc([model({ active: false, inkUrl: URL_UNI }), model({ id: "b" })]), { dir })(URL_UNI)).toBeNull();
+    expect(inkPriceLookup([doc([model({ active: false, inkUrl: URL_UNI }), model({ id: "b" })])], { dir })(URL_UNI)).toBeNull();
   });
 
   test("a stale or incomplete file starts ONE refresh in the background, and the result lands in the file; a fresh one starts none", async () => {
@@ -127,6 +127,36 @@ describe("the file, the lookup and the background refresh", () => {
     refreshInBackground([slug], { dir, deps: d, nowMs: at + TTL_MS + 60_000 }); // stale: by id this time
     await vi.waitFor(() => expect(calls).toHaveLength(2));
     expect(calls[1]).toBe(`${BASE}/v1/stores/products/7`);
+  });
+
+  test("a product INK never lists (a typo in the address) does not start a new scan on every render: the refresh waits too", async () => {
+    const slug = "natal-em-familia-universtiario";
+    const { d, calls } = deps(() => ({ products: [raw(2, "outro", "10")], total_pages: 1 }));
+    const at = Date.parse("2026-12-09T12:00:00.000Z");
+    refreshInBackground([slug], { dir, deps: d, nowMs: at });
+    await vi.waitFor(() => expect(readPersonalizables(dir)).not.toBeNull()); // answered, but without the product
+    expect(readPersonalizables(dir)?.items).toEqual({});
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls).toHaveLength(1);
+    for (const minutes of [1, 5, 14]) refreshInBackground([slug], { dir, deps: d, nowMs: at + minutes * 60_000 });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls).toHaveLength(1); // the same render storm, a minute apart: nothing asked of INK
+    refreshInBackground([slug], { dir, deps: d, nowMs: at + 16 * 60_000 });
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+  });
+
+  test("every region asks for the same set, so a region never drops the products of another", () => {
+    const sul = doc([model({ id: "uni", inkUrl: URL_UNI }), model({ id: "off", active: false, inkUrl: "https://loja.useorigens.com.br/useorigens/product/desligado" })]);
+    const norte = doc([model({ id: "ceia", inkUrl: URL_CEIA }), model({ id: "uni2", inkUrl: URL_UNI }), model({ id: "caneca" })]);
+    expect(wantedSlugsOf([sul, norte, undefined])).toEqual(["natal-em-familia-universitario", "natal-em-familia-eu-vim-pela-ceia"]);
+    expect(wantedSlugsOf([doc([model({ active: false, inkUrl: URL_UNI })])])).toEqual([]);
+
+    seed({ "natal-em-familia-universitario": { id: "7", price: "124.90", promotionalPrice: "99.90" }, "natal-em-familia-eu-vim-pela-ceia": { id: "8", price: "124.90", promotionalPrice: null } });
+    vi.stubEnv("NEXT_PHASE", "phase-production-build"); // no background refresh in this test
+    const lookup = inkPriceLookup([sul, norte], { dir });
+    expect(lookup(URL_UNI)).toEqual({ price: "124.90", promotionalPrice: "99.90" });
+    expect(lookup(URL_CEIA)).toEqual({ price: "124.90", promotionalPrice: null });
+    expect(lookup("https://loja.useorigens.com.br/useorigens/product/desconhecido")).toBeNull();
   });
 
   test("after INK fails the refresh waits before trying again", async () => {

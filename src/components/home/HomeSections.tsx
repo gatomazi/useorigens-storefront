@@ -397,7 +397,7 @@ export function HomeSections({
           }
 
           case "personalization-models": {
-            const cards = personalizationCards(doc, media, region, new Date(), inkPriceLookup(doc));
+            const cards = personalizationCards(doc, media, region, new Date(), inkPriceLookup(Object.values(bundle.docs)));
             if (cards.length === 0) return null;
             return (
               <section key={s.id} id={s.anchor} aria-labelledby={s.headingId} className="wrap py-12 lg:py-16">

@@ -4,6 +4,7 @@ import path from "node:path";
 import { singleStoreDataDir } from "../catalog/commerce-mode";
 import { getJson, PACE_MS, sleep } from "../ink/client";
 import { INK_API_BASE_URL, tokenFor } from "../ink/config";
+import { processSlot } from "../process-slot";
 import type { ScopeDoc } from "../site-config/schema";
 import type { ShownPrice } from "./price";
 
@@ -21,6 +22,7 @@ export const PERSONALIZABLES_FILE = "personalizaveis.json";
 /** The day INK opened "Personalizável Automático" for the store; nothing of this kind was created before it. */
 export const CREATED_SINCE = "2026-12-01";
 export const TTL_MS = 3 * 60 * 60 * 1000;
+/** Wait after a refresh that failed, or that ended without finding a product it was asked for (a typo in the address, a product INK no longer lists). */
 const RETRY_AFTER_FAILURE_MS = 15 * 60 * 1000;
 const MAX_PAGES = 10;
 
@@ -98,8 +100,15 @@ export async function refreshPersonalizables(wanted: readonly string[], previous
 
 const filePath = (dir: string): string => path.join(dir, PERSONALIZABLES_FILE);
 
+/**
+ * The module's memory — the parsed file (by mtime), the refresh in progress, the earliest time of the next one — in a process slot: the bundler may
+ * load this module once per graph (src/lib/process-slot.ts), and two copies would each run a refresh and race on the same file.
+ */
+type State = { cache: { file: string; mtimeMs: number; value: PersonalizablesFile | null } | null; inFlight: boolean; notBefore: number };
+const slot = processSlot<State>("ink-personalizables");
+const state = (): State => (slot.value ??= { cache: null, inFlight: false, notBefore: 0 });
+
 /** The file as it is on disk (null when missing or unreadable). Sync and cheap enough to call while rendering: cached by mtime. */
-let cache: { file: string; mtimeMs: number; value: PersonalizablesFile | null } | null = null;
 export function readPersonalizables(dir: string = singleStoreDataDir()): PersonalizablesFile | null {
   const file = filePath(dir);
   let mtimeMs: number;
@@ -108,7 +117,8 @@ export function readPersonalizables(dir: string = singleStoreDataDir()): Persona
   } catch {
     return null;
   }
-  if (cache && cache.file === file && cache.mtimeMs === mtimeMs) return cache.value;
+  const memo = state();
+  if (memo.cache && memo.cache.file === file && memo.cache.mtimeMs === mtimeMs) return memo.cache.value;
   let value: PersonalizablesFile | null = null;
   try {
     const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<PersonalizablesFile>;
@@ -116,7 +126,7 @@ export function readPersonalizables(dir: string = singleStoreDataDir()): Persona
   } catch {
     value = null;
   }
-  cache = { file, mtimeMs, value };
+  memo.cache = { file, mtimeMs, value };
   return value;
 }
 
@@ -128,41 +138,54 @@ export function writePersonalizables(file: PersonalizablesFile, dir: string = si
   renameSync(tmp, target);
 }
 
-let inFlight = false;
-let notBefore = 0;
-
 /** Starts a refresh in the background when the file is stale and nothing is running; never awaited, never throws. */
 export function refreshInBackground(wanted: readonly string[], opts: { dir?: string; deps?: RefreshDeps; nowMs?: number } = {}): void {
-  if (wanted.length === 0 || inFlight) return;
+  const memo = state();
+  if (wanted.length === 0 || memo.inFlight) return;
   if (process.env.NEXT_PHASE === "phase-production-build") return;
   const nowMs = opts.nowMs ?? Date.now();
   const dir = opts.dir ?? singleStoreDataDir();
   const current = readPersonalizables(dir);
   const fresh = current && nowMs - Date.parse(current.fetchedAt) < TTL_MS && wanted.every((s) => current.items[s]);
-  if (fresh || nowMs < notBefore) return;
+  if (fresh || nowMs < memo.notBefore) return;
   const token = opts.deps ? "test" : tokenFor("use-sul");
   if (!token) return;
   const deps: RefreshDeps = opts.deps ?? { getJson: (url) => getJson(url, token), pause: () => sleep(PACE_MS), now: () => new Date(), base: INK_API_BASE_URL };
-  inFlight = true;
+  memo.inFlight = true;
   void refreshPersonalizables(wanted, current, deps)
-    .then((next) => writePersonalizables(next, dir))
-    .catch(() => { notBefore = nowMs + RETRY_AFTER_FAILURE_MS; })
-    .finally(() => { inFlight = false; });
+    .then((next) => {
+      writePersonalizables(next, dir);
+      // INK answered but did not list a product we asked for: without a pause the file would stay "incomplete" and every render would scan again.
+      if (wanted.some((slug) => !next.items[slug])) memo.notBefore = nowMs + RETRY_AFTER_FAILURE_MS;
+    })
+    .catch(() => { memo.notBefore = nowMs + RETRY_AFTER_FAILURE_MS; })
+    .finally(() => { memo.inFlight = false; });
 }
 
 /** Test-only. */
 export function resetPersonalizablesForTests(): void {
-  cache = null;
-  inFlight = false;
-  notBefore = 0;
+  slot.value = null;
+}
+
+type DocWithModels = Pick<ScopeDoc, "customizers">;
+
+/**
+ * Every INK product the PUBLIC documents ask a price for, once each: the active models that live at INK, in any region. The file is one for the
+ * whole store, so every render asks for the same set — a refresh made for one region must never drop (and then re-fetch) the other's products.
+ */
+export function wantedSlugsOf(docs: Iterable<DocWithModels | undefined>): string[] {
+  const slugs = new Set<string>();
+  for (const doc of docs) for (const model of doc?.customizers ?? []) if (model.active && model.inkUrl) { const slug = inkSlugOf(model.inkUrl); if (slug) slugs.add(slug); }
+  return [...slugs];
 }
 
 /**
  * What a card shows for a model that lives at INK: INK's own price and promotion, as a product's card does. `null` = INK has not answered for
- * it yet (the caller falls back to the model's own price). Reading also starts a refresh when the file is stale.
+ * it yet (the caller falls back to the model's own price). Reading also starts a refresh when the file is stale. `docs`: every region's document
+ * of the bundle (`Object.values(bundle.docs)`), see `wantedSlugsOf`.
  */
-export function inkPriceLookup(doc: Pick<ScopeDoc, "customizers"> | undefined, opts: { dir?: string } = {}): (inkUrl: string) => ShownPrice | null {
-  const wanted = (doc?.customizers ?? []).flatMap((m) => (m.active && m.inkUrl ? [inkSlugOf(m.inkUrl)] : [])).filter((s): s is string => s !== null);
+export function inkPriceLookup(docs: Iterable<DocWithModels | undefined>, opts: { dir?: string } = {}): (inkUrl: string) => ShownPrice | null {
+  const wanted = wantedSlugsOf(docs);
   if (wanted.length === 0) return () => null;
   // A price is never worth a broken page: any trouble reading or starting the refresh means "no INK price yet".
   try {

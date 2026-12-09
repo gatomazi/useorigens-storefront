@@ -165,6 +165,7 @@ Cada modelo de camiseta tem o campo **Preço mostrado na página (R$)** (Persona
 - **Compra direta ligada** (e a chave de só solicitação desligada): a página mostra o preço da compra direta, o mesmo que a INK recebe, com o promocional na frente e o normal riscado dentro da janela da promoção. O campo "Preço mostrado" fica de reserva e volta a valer quando a compra direta desliga.
 - **Hoje** (chave `PERSONALIZACAO_SO_SOLICITACAO` ligada) todos os modelos são solicitação e mostram o preço do campo. O valor que a INK cobra de verdade é o do produto que a equipe cria: mantenha os dois iguais.
 - Depois de mudar o valor, publique o modelo (**Publicar página de personalização**). Um formulário aberto antes desta versão não apaga o preço ao salvar.
+- **Modelo que vive na INK**: o card mostra o preço e a promoção do produto na INK; o Preço mostrado só vale até a INK responder (veja [Modelo que vive na INK](#modelo-que-vive-na-ink)).
 
 ## Compra direta na INK
 
@@ -183,6 +184,43 @@ Num modelo com artes de **campo** (só o sobrenome), **Compra direta na INK** (n
 - **Banco**: tabela `customization_product` (migração `0011_customization_products`). Sem ela aplicada, a página continua com a solicitação.
 - **Ambientes**: só a produção fala com a INK de verdade, com `INK_WRITE_TOKEN_SUL`. Fora dela (ou sem o token) entra um simulador com os tempos do piloto (30 s para criar, 20 s para a foto; `FAKE_INK_CREATE_MS`/`FAKE_INK_PHOTO_MS`), para que um sobrenome digitado no computador nunca vire produto permanente. `INK_PRODUCTS_LIVE=on` liga a INK real fora da produção; use só de propósito.
 - **Piloto (27/10/2026)**: o produto 5143876, "Silva | Natal em Família Universitário", oculto, foi criado pela API para medir: ~31 s para criar (envio de 19,6 MB de casa), foto ~20 s depois, abre e vende pelo link, fora da busca da INK. O desenho no servidor bate com o do navegador nas 12 bases (mesma área de tinta, ±2 px; nas letras manuscritas da "Ceia dos" o ajuste entre letras varia até ~1,5 mm na camiseta).
+
+## Modelo que vive na INK
+
+É o modelo cujo produto de personalização foi criado no painel da INK como **Personalizável Automático** (loja única, `loja.useorigens.com.br/useorigens`): o cliente escreve o sobrenome, a cidade ou a placa lá, na página do produto, e compra ali. O site fica só com a vitrine do modelo (card, banner, busca): **não usa o formulário, o editor de arte, a compra direta nem a fila de solicitações**.
+
+**Como preencher.** Personalização → o modelo → campo **Personalização na INK (endereço do produto)**: cole `https://loja.useorigens.com.br/useorigens/product/<slug>`. O painel limpa a barra do fim e o `?utm_…`, e só aceita produto dessa loja (`https`, `loja.useorigens.com.br`); qualquer outra coisa é recusada. Vazio = o formulário do site, como antes. Canecas e ecobags (Uma Penca) nunca têm esse campo.
+
+**O que muda quando preenchido.** Tudo que leva ao modelo vai direto ao produto da INK: o card da página **Personalize a sua** e o da seção da home (botão **Personalizar**), o primeiro card de um carrossel, os botões e blocos que apontam para o modelo, o banner ao vivo e o resultado da busca (que segue o link com a campanha). O endereço `/<região>/personalizar/<slug>` responde 307 para a INK (link antigo, favorito, resultado salvo); num modelo que já tinha página, a versão em cache dela ainda é servida por até 1 h depois de publicar. Os links do próprio site levam `utm_*`/`fbclid` junto; o 307 **não** leva (página em cache), então **anúncio deve apontar direto para o endereço da INK**. A página do modelo continua fora do sitemap e com `noindex` (já era assim). Na pré-visualização do painel o modelo mostra só para onde leva.
+
+**O preço do card vem da INK.** O card mostra o preço e a promoção do próprio produto na INK (o "de" riscado e o "por"), como um card de produto. Ele sai de um arquivo no servidor, `<CATALOG_SNAPSHOT_DIR>/loja-unica/personalizaveis.json` (local: `data/generated/loja-unica/`), que a página só lê:
+
+- Sem arquivo, ou com mais de **3 horas**, a visita seguinte dispara a atualização em segundo plano (leitura da API da INK com `INK_TOKEN_SUL`, no ritmo de 1 pedido a cada 1,5 s: um GET por produto já conhecido; um produto novo é procurado entre os criados desde 01/12/2026, até 10 páginas). O preço novo aparece na visita **depois** dela, mais o cache da página (a home 60 s; **Personalize a sua** 1 h).
+- **O botão de sincronização e o publicar não são necessários**: o arquivo é independente do catálogo (esses produtos são ocultos e a sincronização só lê o que está visível) e a atualização é sozinha.
+- Se a INK falhar, fica o último preço (nova tentativa em 15 min). Sem o token no servidor, sem o arquivo ou com um endereço que a INK não lista (erro de digitação, produto apagado), vale o **Preço mostrado** do modelo, que não tem promoção riscada: preencha com o que a INK cobra hoje (99,90) para o card nunca mostrar outro valor. Um endereço que a INK não lista é procurado de novo a cada 15 minutos, nunca a cada visita (um modelo recém-publicado nessa situação pode levar até 15 min a mais para ganhar o preço).
+- A procura de um produto novo olha só os últimos ~1.000 criados, então **cole o endereço logo depois de criar o produto na INK**.
+
+**Para validar e publicar o modelo** valem as mesmas regras de qualquer modelo de camiseta, menos a de campos: precisa de uma **coleção** real da loja (o painel exige uma e ela não é usada na vitrine do modelo na INK), do **mockup da página** (vira a imagem do card) e de **Modelo ativo** marcado. Não precisa de campo, grupo de linhas nem arte do estúdio.
+
+### Criar os modelos do Natal (um por estampa)
+
+Os produtos já existem na INK, ocultos da vitrine (**Disponibilizar na loja** desligado), de 124,90 por 99,90. Cada modelo do site aponta para o seu:
+
+| Modelo no site | Endereço do produto (`https://loja.useorigens.com.br/useorigens/product/…`) |
+| --- | --- |
+| Natal em família · Universitário | `natal-em-familia-universitario` |
+| Natal em família · Eu vim pela ceia | `natal-em-familia-eu-vim-pela-ceia` |
+| Natal em família · Ceia dos | `natal-em-familia-ceia-dos` |
+| Natal em família · Árvore no peito | `natal-em-familia-arvore-no-peito` |
+| Natal em família · Pavê ou pacumê | `natal-em-familia-pave-ou-pacume` |
+| Natal em família · Infantil | `natal-em-familia-infantil` |
+| Placa Preta da sua cidade | `placa-da-sua-cidade-teste-interno` |
+| Lendas | `lendas-1365725d-48bb-4bf5-91a8-05ba17371550` |
+
+1. Em **Personalização**, crie o primeiro modelo (**Novo modelo**: nome, coleção da INK e, se quiser, o endereço **do site**, o final de `/<região>/personalizar/…`; o endereço da INK vai depois, no editor) ou use **Duplicar** num modelo pronto. **Ao duplicar, troque o endereço da INK**: a cópia nasce com o mesmo e dois cards levariam ao mesmo produto.
+2. No editor: escolha o **mockup da página** (a foto da camiseta daquela estampa), cole o **endereço da INK**, preencha **Preço mostrado** com `99,90` e marque **Modelo ativo**. Confira na pré-visualização (ela mostra o endereço de destino) e use **Publicar página de personalização**. Cada modelo se publica sozinho.
+3. Repita para as outras estampas. O modelo antigo **Natal em família** (uma página com cinco artes) continua existindo: deixá-lo ativo mostra os cards novos ao lado do antigo; desativar e publicar o tira do ar. A decisão é do dono. O tema Natal da home liga a campanha "Colocar o meu sobrenome" ao modelo de endereço `natal-em-familia` (o antigo): antes de desativá-lo, troque o destino desse botão para um dos modelos novos (o painel recusa publicar um botão que leva a um modelo desativado).
+4. Confira no site (**Personalize a sua**, a home e a busca por "natal"): cada card com o "R$ 124,90" riscado e "R$ 99,90", e o clique abre o produto na INK. O preço pode levar algumas horas para aparecer no primeiro uso (veja acima); até lá vale o Preço mostrado.
 
 ## Atender no estúdio
 

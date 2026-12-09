@@ -239,6 +239,12 @@ describe("cópia regional de estruturas", () => {
     expect(copied.inkProductId).toBeUndefined();
     expect(result.doc.customizers![0]).toEqual(destination.customizers[0]);
     expect(result.doc.home).toEqual(destination.home);
+    const inkUrl = "https://loja.useorigens.com.br/useorigens/product/natal-em-familia-universitario";
+    source.customizers = [model({ inkUrl })];
+    const living = done(source, destination, "customizer", { sourceId: "cz-source" });
+    expect(living.doc.customizers![1].inkUrl).toBe(inkUrl); // one INK store for the three regions: the product stays
+    expect(living.warnings.join(" ")).toContain("produto da INK");
+    expect(result.warnings.join(" ")).not.toContain("produto da INK ");
     source.customizers = [model({ source: { kind: "umapenca", articleKind: "caneca" }, inkProductId: undefined })];
     expect(copyRequirements(source, "customizer", "cz-source")).toEqual([]);
     expect(done(source, destination, "customizer", { sourceId: "cz-source", mappings: {} }).doc.customizers![1].source).toEqual({ kind: "umapenca", articleKind: "caneca" });

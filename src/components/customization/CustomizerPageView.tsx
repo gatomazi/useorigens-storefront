@@ -17,6 +17,14 @@ import { ModelPrice } from "@/components/customization/ModelPrice";
  * here), the page creates the product at INK and takes the customer to it instead; the preview shows that page but never creates anything.
  */
 export async function CustomizerPageView({ region, model, bundle, preview = false }: { region: RegionSlug; model: Customizer; bundle: PublishedBundle; preview?: boolean }) {
+  // A model that lives at INK has no form here: the public address redirects (see the page), and the panel's preview says where it leads.
+  if (model.inkUrl) {
+    return (
+      <div className="wrap py-14">
+        <p className="t-body">Este modelo leva direto ao produto na INK, sem formulário no site: <a href={model.inkUrl} className="link-line font-semibold" target="_blank" rel="noopener noreferrer">{model.inkUrl}</a></p>
+      </div>
+    );
+  }
   // Only the first art ships with the page; the customer's other picks are fetched on demand (each base carries the full-size art).
   const firstId = model.studioArts?.[0]?.versions[0]?.templateId;
   const firstBase = firstId ? await loadArtworkBase(firstId).catch(() => null) : null;

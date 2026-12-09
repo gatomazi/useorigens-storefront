@@ -53,7 +53,7 @@ export default async function PersonalizationHubPage({ params }: Props) {
     const compact = !hero || !hasImage(resolveBackground(hero.appearance, published.bundle.media));
     return <PublicPage region={region} bundle={published.bundle} page={page} compactHero={compact} />;
   }
-  const cards = published ? personalizationCards(published.bundle.docs[region], published.bundle.media, region, new Date(), inkPriceLookup(published.bundle.docs[region])) : [];
+  const cards = published ? personalizationCards(published.bundle.docs[region], published.bundle.media, region, new Date(), inkPriceLookup(Object.values(published.bundle.docs))) : [];
   if (cards.length === 0) notFound();
 
   return (
