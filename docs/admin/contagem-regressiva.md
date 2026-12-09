@@ -1,7 +1,13 @@
 # Contagem regressiva (timer do Natal na home)
 
-Uma faixa da home com os **dias : horas : minutos** que faltam para uma data, o título e o texto ao lado e um botão embaixo dos números. Some sozinha quando a
-data chega. É uma **composição da "Campanha regional"** (como a "Dividida"), então se liga, move, esconde e publica como qualquer seção do painel.
+Uma **faixa fina** da home com os **dias : horas : minutos** que faltam para uma data, o título e um botão discreto. Convive com o resto da página sem ser a
+evidência dela: **60 px de altura** no desktop e no tablet, **80 px** no celular. Some sozinha quando a data chega. É uma **composição da "Campanha regional"**
+(como a "Dividida"), então se liga, move, esconde e publica pelo painel como qualquer seção.
+
+- **Desktop/tablet:** uma linha (título, os números, o botão com contorno). Em telas de 1280 px ou mais, o **subtítulo** aparece pequeno ao lado do título (na mesma
+  linha, truncado se for comprido); em telas menores ele não aparece, para a faixa não crescer.
+- **Celular:** duas linhas curtas (título; números e o botão). Ali o botão é só a **seta** (as palavras não cabem ao lado dos números); o texto dele continua para o
+  leitor de tela e aparece inteiro a partir de 640 px.
 
 ## Como colocar (painel)
 
@@ -9,7 +15,7 @@ data chega. É uma **composição da "Campanha regional"** (como a "Dividida"), 
 2. No editor da seção, em **Composição**, escolha **Contagem regressiva**.
 3. Preencha:
    - **A contagem termina em**: data e hora **de Brasília** (ex.: `24/12/2026 23:59`). Sem a data a faixa não aparece e a publicação é recusada.
-   - **Título** e **Subtítulo** (ex.: "Falta pouco para o Natal").
+   - **Título** (ex.: "Falta pouco para o Natal") e **Subtítulo** (só aparece em telas de 1280 px ou mais).
    - **Botão** (opcional): "Ver camisetas de Natal" → coleção Natal. Um botão que não leva a lugar nenhum na região é deixado de fora e a faixa continua.
    - **Cor de fundo**: sólida ou degradê (ex.: o vermelho do Natal `#a8322d`). Sem cor, usa a da região. O texto fica branco sobre fundo escuro e escuro sobre fundo
      claro; o painel avisa (e bloqueia o publicar) se a cor deixar o texto ilegível.

@@ -164,9 +164,13 @@ describe("the band on the page", () => {
     const withButton = band(at("2026-12-09T21:27:00-03:00"), { cta: { label: "Ver Natal", href: "/sul/colecoes/natal" } });
     expect(withButton).toContain('href="/sul/colecoes/natal"');
     expect(withButton).toContain("Ver Natal");
-    expect(withButton).toContain("btn btn-light");
+    // A quiet outlined button (not the page's filled one): the strip is not the headline. White on a dark panel, ink on a light one.
+    expect(withButton).toContain("border-2 border-current");
+    expect(withButton).toContain("hover:bg-white hover:text-ink");
     expect(withButton).toContain("text-white");
-    expect(band(at("2026-12-09T21:27:00-03:00"), { light: false })).toContain("text-ink");
+    const onLight = band(at("2026-12-09T21:27:00-03:00"), { light: false, cta: { label: "Ver", href: "/x" } });
+    expect(onLight).toContain("text-ink");
+    expect(onLight).toContain("hover:bg-ink hover:text-white");
   });
 
   test("without a panel of its own it is painted with the region's colour", () => {

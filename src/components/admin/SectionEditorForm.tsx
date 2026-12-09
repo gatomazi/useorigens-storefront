@@ -55,7 +55,7 @@ const VARIANT_CHOICES: Partial<Record<Section["template"], readonly (readonly [s
   campaign: [
     ["", "Bloco escuro", "O texto sobre a foto (com véu) ou sobre a cor, com recortes de camisetas quando não há foto."],
     ["split", "Dividida", "A foto de um lado (ou recortes de camisetas reais) e o texto sobre a cor do outro, de ponta a ponta. A cor do fundo pinta o lado do texto; sem cor, usa a da região."],
-    ["countdown", "Contagem regressiva", "Uma faixa com os dias, horas e minutos que faltam para uma data (ex.: o Natal), o título e o texto ao lado e o botão embaixo dos números. A cor do fundo pinta a faixa; sem cor, usa a da região. Some sozinha quando a data chega."],
+    ["countdown", "Contagem regressiva", "Uma faixa fina (cerca de 60 px) com os dias, horas e minutos que faltam para uma data (ex.: o Natal), o título e um botão discreto; o subtítulo aparece só em telas de 1280 px ou mais. A cor do fundo pinta a faixa; sem cor, usa a da região. Some sozinha quando a data chega."],
   ],
   "image-grid": [
     ["", "Grade", "Blocos com imagem e nome, cada um levando a uma coleção, página ou categoria."],

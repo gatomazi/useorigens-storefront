@@ -54,6 +54,20 @@ test.describe("Contagem regressiva na home", () => {
     await expect(page.locator("#natal")).toHaveCount(0);
   });
 
+  test("it stays a slim strip, never the page's headline: about 60 px tall on a desktop, 80 on a phone, the button always inside the screen", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/sul");
+    const band = page.getByTestId("countdown-band");
+    await expect(band).toBeVisible();
+    expect((await band.boundingBox())!.height).toBeLessThanOrEqual(72);
+    for (const width of [768, 390, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect.poll(async () => (await band.boundingBox())!.height).toBeLessThanOrEqual(width >= 640 ? 72 : 96);
+      const cta = (await page.getByTestId("countdown-cta").boundingBox())!;
+      expect(cta.x + cta.width).toBeLessThanOrEqual(width);
+    }
+  });
+
   test("on a phone nothing runs off the screen and the digits stay on one row", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/sul");
