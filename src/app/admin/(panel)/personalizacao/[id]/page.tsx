@@ -83,6 +83,11 @@ export default async function CustomizerEditor({ params, searchParams }: { param
               </div>
               <div><label className="a-label" htmlFor="description">Descrição (aparece na página)</label><textarea id="description" name="description" defaultValue={model.description ?? ""} className="a-textarea" maxLength={300} /></div>
               <div>
+                <label className="a-label" htmlFor="ink_url">Personalização na INK (endereço do produto)</label>
+                <input id="ink_url" name="ink_url" defaultValue={model.inkUrl ?? ""} className="a-input" inputMode="url" maxLength={200} placeholder="https://loja.useorigens.com.br/useorigens/product/natal-em-familia-universitario" />
+                <p className="a-muted mt-1 text-[0.8125rem]">Para o modelo criado como “Personalizável Automático” no painel da INK. Preenchido, o card, o banner, a busca e o endereço <code>/{scope}/personalizar/{model.slug}</code> levam direto ao produto na INK, e o formulário do site não é usado. Vazio = o formulário do site, como antes.</p>
+              </div>
+              <div>
                 <label className="a-label" htmlFor="price">Preço mostrado na página (R$)</label>
                 <input id="price" name="price" className="a-input" inputMode="decimal" placeholder="129,90" defaultValue={model.price ? model.price.replace(".", ",") : ""} />
                 <p className="a-muted mt-1 text-[0.8125rem]">Aparece acima do botão de envio desta página, nunca nos cards, no menu nem na home. Vazio = sem preço. Com a compra direta ligada, a página mostra o preço da compra direta.</p>

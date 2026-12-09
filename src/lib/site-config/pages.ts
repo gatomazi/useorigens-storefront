@@ -14,7 +14,11 @@ export const PAGE_KIND_LABEL: Record<PageKind, string> = { hotpage: "Hotpage", c
 export const HUB_PAGE_SLUG = "personalize-a-sua";
 export const pageHref = (region: RegionSlug, page: Pick<Page, "kind" | "slug">): string =>
   page.kind === "hotpage" && page.slug === HUB_PAGE_SLUG ? `/${region}/${CUSTOMIZER_SEGMENT}` : `/${region}/${PAGE_SEGMENT[page.kind]}/${page.slug}`;
-export const customizerHref = (region: RegionSlug, m: Pick<Customizer, "slug">): string => `/${region}/${CUSTOMIZER_SEGMENT}/${m.slug}`;
+/**
+ * Where choosing a model leads: its personalisation product at INK when the owner made one there (`inkUrl`), otherwise the storefront's own page
+ * (`/<region>/personalizar/<slug>`, which also sends the visitor to INK when the model has an `inkUrl`). The ONE place that decides it.
+ */
+export const customizerHref = (region: RegionSlug, m: Pick<Customizer, "slug"> & Partial<Pick<Customizer, "inkUrl">>): string => m.inkUrl ?? `/${region}/${CUSTOMIZER_SEGMENT}/${m.slug}`;
 
 export const findPage = (doc: ScopeDoc | undefined, kind: PageKind, slug: string): Page | undefined => doc?.pages?.find((p) => p.kind === kind && p.slug === slug);
 /** A page the storefront may serve: present in the PUBLISHED document and not archived. */

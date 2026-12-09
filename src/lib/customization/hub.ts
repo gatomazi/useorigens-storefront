@@ -33,7 +33,7 @@ export function listablePersonalizationModels(doc: ScopeDoc | undefined, media: 
 }
 
 /** What the card's button says: a model with the art editor is personalized on the spot; one without it is a request the team answers. */
-export const personalizationCta = (model: Pick<Customizer, "studioArts">): "Personalizar" | "Solicitar" => (model.studioArts?.length ? "Personalizar" : "Solicitar");
+export const personalizationCta = (model: Pick<Customizer, "studioArts"> & Partial<Pick<Customizer, "inkUrl">>): "Personalizar" | "Solicitar" => (model.studioArts?.length || model.inkUrl ? "Personalizar" : "Solicitar");
 
 /**
  * The cards of the personalization page, with the model's price like a product's card (the owner's rule of 02/12/2026: R$ 129,90 on every

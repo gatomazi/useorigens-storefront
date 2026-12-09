@@ -146,7 +146,7 @@ export function resolveCustomizerCard(section: Section, doc: ScopeDoc | undefine
   const info = media[ref.assetId];
   if (!info) return null;
   return {
-    href: `/${region}/personalizar/${model.slug}`,
+    href: model.inkUrl ?? `/${region}/personalizar/${model.slug}`,
     title: card.title,
     ...(card.description ? { description: card.description } : {}),
     button: card.button,

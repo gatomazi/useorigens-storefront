@@ -95,6 +95,8 @@ export type CollectionLinks = {
   pageSlug?: (store: CommerceStoreKey, collectionId: number) => string | null;
   /** The address of a personalisation model of the rendered region, when it is live (null: missing or switched off, no link). */
   customizerSlug?: (customizerId: string) => string | null;
+  /** The INK product of a model that lives there (`Customizer.inkUrl`): when present, the button goes to INK instead of the model's page. */
+  customizerInkUrl?: (customizerId: string) => string | null;
 };
 
 /** The storefront's own page of a collection: a parent-category landing address (a published landing with the same address takes its place). */
@@ -115,7 +117,8 @@ export function destinationHref(dest: Destination, links?: CollectionLinks, regi
   }
   if (dest.kind === "customizer") {
     const slug = region ? links?.customizerSlug?.(dest.customizerId) : null;
-    return region && slug ? `/${region}/${CUSTOMIZER_SEGMENT}/${slug}` : null;
+    if (!region || !slug) return null;
+    return links?.customizerInkUrl?.(dest.customizerId) ?? `/${region}/${CUSTOMIZER_SEGMENT}/${slug}`;
   }
   const slug = links?.inkSlug?.(dest.store, dest.collectionId);
   return slug ? collectionUrl(dest.store, slug) : null;

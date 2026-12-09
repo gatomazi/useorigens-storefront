@@ -480,6 +480,11 @@ export type Customizer = {
   source: CustomizerSource;
   /** The exact INK product, when the operator picked one; otherwise the model has no linked checkout product. Never on an Uma Penca model. */
   inkProductId?: string;
+  /**
+   * The personalisation product itself, made in INK's panel ("Personalizável Automático"): when set, choosing the model anywhere (card, banner, menu,
+   * search, its own address) goes straight there and the storefront's form is never used. Only a product of the store, `https://loja.useorigens.com.br/<loja>/product/<slug>`.
+   */
+  inkUrl?: string;
   cardImage?: MediaRef;
   pageMockup?: MediaRef;
   /** Opt-in public art editor on immutable bases saved in the internal print studio: the customer picks an art (then its version and the shirt colour, when it has them). */
@@ -528,6 +533,8 @@ export const PROMO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 export type LiveBanner = { customizerId: string; button: string; examples: string[] };
 export const MAX_LIVE_EXAMPLES = 8;
 export const PRICE = /^\d{1,4}\.\d{2}$/;
+/** A product of the store's INK storefront: `https://loja.useorigens.com.br/useorigens/product/natal-em-familia-universitario`. Nothing else may be a model's destination. */
+export const INK_PRODUCT_URL = /^https:\/\/loja\.useorigens\.com\.br\/[a-z0-9-]{1,40}\/product\/[a-z0-9-]{1,120}$/;
 /** One art of a studio-based page; its versions (e.g. "Adulto" / "Infantil") are picked after the art and need a label when there are several. */
 export type StudioArt = { label: string; versions: StudioArtVersion[] };
 export const MAX_STUDIO_ARTS = 8;
@@ -1228,6 +1235,7 @@ function checkCustomizer(c: Collector, path: string, v: unknown): void {
     if (!isRecord(v.source) || typeof v.source.store !== "string" || !STORES.includes(v.source.store) || typeof v.source.collectionId !== "number" || !Number.isInteger(v.source.collectionId) || v.source.collectionId <= 0) c.fail(`${path}.source`, "must be { store, collectionId } or { kind: \"umapenca\", articleKind }");
     if (v.inkProductId !== undefined && (typeof v.inkProductId !== "string" || !/^\d{1,20}$/.test(v.inkProductId))) c.fail(`${path}.inkProductId`, "numeric INK id");
   }
+  if (v.inkUrl !== undefined && (typeof v.inkUrl !== "string" || !INK_PRODUCT_URL.test(v.inkUrl))) c.fail(`${path}.inkUrl`, "a product of the store, like https://loja.useorigens.com.br/useorigens/product/natal-em-familia-universitario");
   if (v.cardImage !== undefined) checkMediaRef(c, `${path}.cardImage`, v.cardImage);
   if (v.pageMockup !== undefined) checkMediaRef(c, `${path}.pageMockup`, v.pageMockup);
   if (v.studioArts !== undefined) checkStudioArts(c, `${path}.studioArts`, v.studioArts);
