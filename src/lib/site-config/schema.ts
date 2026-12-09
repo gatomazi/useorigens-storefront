@@ -20,7 +20,7 @@ import { validateOfferPopup, type OfferPopupConfig } from "./offer-popup-schema"
 import { validateAssistant, type AssistantConfig } from "./assistant-schema";
 import { validateStatePage, type StatePageConfig } from "./state-page-schema";
 import { validateFollow, type FollowPart } from "./follow-schema";
-import { validatePromotions, type PromotionsConfig } from "./promotions-schema";
+import { isPromoInstant, validatePromotions, type PromotionsConfig } from "./promotions-schema";
 import { REGIONS, REGION_SLUGS, regionMayUseStore, type CommerceStoreKey, type RegionSlug } from "../geo/regions";
 import { DESIGN_FAMILIES } from "../catalog/families";
 import { isProductSort, type ProductSort } from "../catalog/product-sort";
@@ -275,9 +275,11 @@ export const MAX_GRID_TILES = 12;
  *   city-styles "split"   the heading in a column of its own beside the style cards;
  *   city-styles "list"    the heading in a column of its own, the styles' names in a list and ONE card beside it, the style chosen (every
  *                         style within reach without one card per style on screen);
- *   campaign "split"      the picture (or real shirts) on one half and the text on a colour of its own on the other, edge to edge.
+ *   campaign "split"      the picture (or real shirts) on one half and the text on a colour of its own on the other, edge to edge;
+ *   campaign "countdown"  a band with days : hours : minutes left until `countdownEndsAt` (the title and text on the left, the button under the digits);
+ *                         it is gone once that moment comes.
  */
-export const SECTION_VARIANTS = { hero: ["feature"], states: ["strip"], "city-styles": ["split", "list"], campaign: ["split"], "image-grid": ["checkpoints"] } as const satisfies Partial<Record<TemplateKey, readonly string[]>>;
+export const SECTION_VARIANTS = { hero: ["feature"], states: ["strip"], "city-styles": ["split", "list"], campaign: ["split", "countdown"], "image-grid": ["checkpoints"] } as const satisfies Partial<Record<TemplateKey, readonly string[]>>;
 export type SectionVariant = (typeof SECTION_VARIANTS)[keyof typeof SECTION_VARIANTS][number];
 export const variantsOf = (template: TemplateKey): readonly string[] => (SECTION_VARIANTS as Partial<Record<TemplateKey, readonly string[]>>)[template] ?? [];
 
@@ -327,6 +329,11 @@ export type Section = {
   period?: { opensAt?: string; closesAt?: string; label?: string };
   /** "Checkpoints semanais" only: the offers accumulate, so a week past its end stays valid ("Valendo · 02–07/11", with its link) instead of "Encerrada". */
   accumulate?: true;
+  /**
+   * Campaign "countdown" only: the instant the countdown reaches zero (an ISO date-time with its offset, typed in Brasília time: `2026-12-24T23:59:00-03:00`).
+   * Without it, or once it has passed, the block is not drawn.
+   */
+  countdownEndsAt?: string;
   /**
    * "Checkpoints semanais" and product sections with a period only: the collections they open stay sealed until their day (a tile's destination, the
    * section's source): their page shows only a padlock, their API answers 404, the sitemap and the search leave them out (`collectionLocks`). Opt-in,
@@ -1012,6 +1019,7 @@ function checkSection(c: Collector, path: string, v: unknown): void {
       });
     }
   }
+  if (v.countdownEndsAt !== undefined && (v.template !== "campaign" || v.variant !== "countdown" || !isPromoInstant(v.countdownEndsAt))) c.fail(`${path}.countdownEndsAt`, "the countdown composition only: an ISO date-time with its offset (2026-12-24T23:59:00-03:00)");
   if (v.accumulate !== undefined && (v.template !== "image-grid" || v.variant !== "checkpoints" || v.accumulate !== true)) c.fail(`${path}.accumulate`, "the checkpoints composition only: true or absent");
   if (v.sealCollections !== undefined && (v.sealCollections !== true || !((v.template === "image-grid" && v.variant === "checkpoints") || (v.template === "product-carousel" && v.period !== undefined)))) {
     c.fail(`${path}.sealCollections`, "the checkpoints composition or a product section with a period only: true or absent");

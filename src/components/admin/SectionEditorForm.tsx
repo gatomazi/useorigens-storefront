@@ -12,6 +12,7 @@ import { HeroFeaturedProducts, type FeaturedSlotView } from "@/components/admin/
 import type { FeaturedCandidate } from "@/lib/hero-featured";
 import { heroTextColors, readability } from "@/lib/admin/contrast";
 import { fillTone } from "@/lib/site-config/color";
+import { toBrasiliaInput } from "@/lib/site-config/promotions";
 import { suggestedNavLabel } from "@/lib/site-config/nav";
 import { PRODUCT_CARD_IMAGE, sectionImageSizes, sizeHintText, STATE_COVER } from "@/lib/admin/image-sizes";
 import { DEFAULT_BUY_LABEL, HERO_CARDS, MAX_BUY_LABEL, MAX_CITY_STYLES, MAX_FEATURED, MAX_TAG_TEXT, maxSectionProducts, MIN_SECTION_PRODUCTS, type Appearance, type HomeThemeName, type ProductDisplay, type Section } from "@/lib/site-config/schema";
@@ -54,6 +55,7 @@ const VARIANT_CHOICES: Partial<Record<Section["template"], readonly (readonly [s
   campaign: [
     ["", "Bloco escuro", "O texto sobre a foto (com véu) ou sobre a cor, com recortes de camisetas quando não há foto."],
     ["split", "Dividida", "A foto de um lado (ou recortes de camisetas reais) e o texto sobre a cor do outro, de ponta a ponta. A cor do fundo pinta o lado do texto; sem cor, usa a da região."],
+    ["countdown", "Contagem regressiva", "Uma faixa fina (cerca de 60 px) com os dias, horas e minutos que faltam para uma data (ex.: o Natal), o título e um botão discreto; o subtítulo aparece só em telas de 1280 px ou mais. A cor do fundo pinta a faixa; sem cor, usa a da região. Some sozinha quando a data chega."],
   ],
   "image-grid": [
     ["", "Grade", "Blocos com imagem e nome, cada um levando a uma coleção, página ou categoria."],
@@ -255,6 +257,13 @@ export function SectionEditorForm({
               ))}
             </div>
           </fieldset>
+        )}
+        {section.template === "campaign" && variantNow === "countdown" && (
+          <div className="max-w-xs" data-testid="countdown-ends">
+            <label className="a-label" htmlFor="countdown_ends">A contagem termina em (horário de Brasília)</label>
+            <input id="countdown_ends" name="countdown_ends" type="datetime-local" className="a-input" defaultValue={toBrasiliaInput(section.countdownEndsAt)} data-testid="countdown-ends-input" />
+            <p className="a-muted mt-1 text-[0.8125rem]">A faixa conta, ao vivo, os dias, horas e minutos até este momento e some sozinha quando ele chega. Sem a data a faixa não aparece, e a publicação é recusada.</p>
+          </div>
         )}
         {section.template === "personalization-live" && section.live && (
           <fieldset className="space-y-4" data-testid="live-banner">
