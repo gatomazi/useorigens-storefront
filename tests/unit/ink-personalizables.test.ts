@@ -1,10 +1,12 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { personalizationCards } from "@/lib/customization/hub";
 import {
-  CREATED_SINCE, PERSONALIZABLES_FILE, INK_IMAGE_URL, inkCatalog, TTL_MS, inkSlugOf, listedOf, personalizableOf, readPersonalizables, refreshInBackground, refreshPersonalizables,
+  CREATED_SINCE, PERSONALIZABLES_FILE, INK_IMAGE_URL, httpGetJson, inkCatalog, TTL_MS, inkSlugOf, listedOf, personalizableOf, readPersonalizables, refreshInBackground, refreshPersonalizables,
   resetPersonalizablesForTests, wantedSlugsOf, writePersonalizables, type PersonalizablesFile, type RefreshDeps,
 } from "@/lib/customization/ink-personalizables";
 import type { Customizer, PublishedBundle, ScopeDoc } from "@/lib/site-config/schema";
@@ -318,5 +320,52 @@ describe("the personalisation page's cache", () => {
     const seconds = Number(/export const revalidate = (\d+);/.exec(source)?.[1]);
     expect(seconds).toBeGreaterThan(0);
     expect(seconds).toBeLessThanOrEqual(300);
+  });
+});
+
+describe("the refresh's own GET (not fetch)", () => {
+  let server: Server;
+  let base: string;
+  let seen: { auth?: string; url?: string } = {};
+  beforeEach(async () => {
+    server = createServer((req, res) => {
+      seen = { auth: req.headers.authorization, url: req.url };
+      if (req.url === "/ok") { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ status: 200, collection: { id: 1 } })); }
+      else if (req.url === "/denied") { res.statusCode = 403; res.end("no"); }
+      else res.end("<html>not json</html>");
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  afterEach(async () => { vi.unstubAllGlobals(); await new Promise<void>((resolve) => server.close(() => resolve())); });
+
+  test("does NOT use fetch: Next makes a no-store fetch inside an ISR render throw (\"Page changed from static to dynamic\"), which killed the refresh in production", async () => {
+    vi.stubGlobal("fetch", () => { throw new Error("Page changed from static to dynamic at runtime"); });
+    await expect(httpGetJson(`${base}/ok`, "segredo-de-teste")).resolves.toEqual({ status: 200, collection: { id: 1 } });
+    expect(seen.auth).toBe("Bearer segredo-de-teste");
+  });
+
+  test("a non-2xx answer or a body that is not JSON is an error, and the token is never in the message", async () => {
+    const denied = await httpGetJson(`${base}/denied`, "segredo-de-teste").catch((e: Error) => e.message);
+    expect(denied).toBe("INK responded 403");
+    const html = await httpGetJson(`${base}/qualquer`, "segredo-de-teste").catch((e: Error) => e.message);
+    expect(html).toBe("INK answer is not JSON");
+    expect(`${denied} ${html}`).not.toContain("segredo-de-teste");
+  });
+
+  test("a refresh that cannot run says so in the logs instead of dying silently", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const dir = mkdtempSync(path.join(tmpdir(), "log-"));
+    try {
+      const { d } = deps(() => { throw new Error("INK responded 403"); });
+      refreshInBackground([], { dir, deps: { ...d, category: "personalizaveis" }, nowMs: Date.parse("2026-12-09T12:00:00.000Z") });
+      await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+      expect(String(warn.mock.calls[0]?.[0])).toContain("personalizaveis.refresh-error");
+      expect(String(warn.mock.calls[0]?.[0])).toContain("INK responded 403");
+    } finally {
+      warn.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+      resetPersonalizablesForTests();
+    }
   });
 });

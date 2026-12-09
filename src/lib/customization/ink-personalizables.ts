@@ -1,8 +1,10 @@
 import "server-only";
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import path from "node:path";
 import { singleStoreDataDir } from "../catalog/commerce-mode";
-import { getJson, PACE_MS, sleep } from "../ink/client";
+import { PACE_MS, sleep } from "../ink/client";
 import { INK_API_BASE_URL, tokenFor } from "../ink/config";
 import { processSlot } from "../process-slot";
 import { INK_PRODUCT_URL, type ScopeDoc } from "../site-config/schema";
@@ -84,6 +86,42 @@ export function listedOf(raw: unknown): InkListed | null {
   return { slug: base.slug, ...base.item, name, url };
 }
 
+const MAX_BODY_BYTES = 32 * 1024 * 1024;
+
+/**
+ * A GET that answers the parsed JSON, made with node:https and NOT with `fetch`. The refresh starts INSIDE a page's render (`refreshInBackground`), and Next
+ * patches `fetch` for that render: a `cache: "no-store"` fetch (what the shared INK client sends) throws "Page changed from static to dynamic at runtime" in a
+ * page with its own cache. The refresh died on its first request, silently, and INK's list never reached the page (found in production on 09/12/2026).
+ * The token only travels in the header and is never part of an error message.
+ */
+export function httpGetJson(url: string, token: string, timeoutMs = 30_000): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const target = new URL(url);
+    const send = target.protocol === "http:" ? httpRequest : httpsRequest;
+    const req = send(target, { method: "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "User-Agent": "useorigens-storefront" }, timeout: timeoutMs }, (res) => {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      res.on("data", (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > MAX_BODY_BYTES) req.destroy(new Error("INK answer too large"));
+        else chunks.push(chunk);
+      });
+      res.on("end", () => {
+        if (!res.statusCode || res.statusCode < 200 || res.statusCode >= 300) return reject(new Error(`INK responded ${res.statusCode}`));
+        try {
+          resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+        } catch {
+          reject(new Error("INK answer is not JSON"));
+        }
+      });
+      res.on("error", reject);
+    });
+    req.on("timeout", () => req.destroy(new Error("INK request timed out")));
+    req.on("error", reject);
+    req.end();
+  });
+}
+
 export type RefreshDeps = {
   getJson: (url: string) => Promise<unknown>;
   pause: () => Promise<void>;
@@ -128,9 +166,15 @@ async function categoryMembers(ref: string, knownId: string | undefined, base: s
 export async function refreshPersonalizables(wanted: readonly string[], previous: PersonalizablesFile | null, deps: RefreshDeps): Promise<PersonalizablesFile> {
   const items: Record<string, InkPersonalizable> = {};
   let requests = 0;
+  let lastError = "";
   const get = async (url: string) => {
     if (requests++ > 0) await deps.pause();
-    return deps.getJson(url);
+    try {
+      return await deps.getJson(url);
+    } catch (error) {
+      lastError = String(error instanceof Error ? error.message : error).slice(0, 80); // for the log: what INK (or the network) really said
+      throw error;
+    }
   };
   let reached = false;
   let categoryId: string | undefined;
@@ -188,7 +232,7 @@ export async function refreshPersonalizables(wanted: readonly string[], previous
     if (typeof body.total_pages === "number" && page >= body.total_pages) break;
     if (body.products.length < 100) break;
   }
-  if (!reached && (wanted.length > 0 || deps.category)) throw new Error("INK did not answer");
+  if (!reached && (wanted.length > 0 || deps.category)) throw new Error(`INK did not answer${lastError ? `: ${lastError}` : ""}`);
   return { version: 1, fetchedAt: deps.now().toISOString(), items, ...(categoryId ? { categoryId } : {}), ...(list ? { list } : {}) };
 }
 
@@ -250,7 +294,7 @@ export function refreshInBackground(wanted: readonly string[], opts: { dir?: str
   if (fresh || nowMs < memo.notBefore) return;
   const token = opts.deps ? "test" : tokenFor("use-sul");
   if (!token) return;
-  const deps: RefreshDeps = opts.deps ?? { getJson: (url) => getJson(url, token), pause: () => sleep(PACE_MS), now: () => new Date(), base: INK_API_BASE_URL, ...(category ? { category } : {}) };
+  const deps: RefreshDeps = opts.deps ?? { getJson: (url) => httpGetJson(url, token), pause: () => sleep(PACE_MS), now: () => new Date(), base: INK_API_BASE_URL, ...(category ? { category } : {}) };
   memo.inFlight = true;
   void refreshPersonalizables(wanted, current, deps)
     .then((next) => {
@@ -259,7 +303,11 @@ export function refreshInBackground(wanted: readonly string[], opts: { dir?: str
       // "incomplete" and every render would scan again.
       if (wanted.some((slug) => !next.items[slug]) || (category && !next.categoryId)) memo.notBefore = nowMs + RETRY_AFTER_FAILURE_MS;
     })
-    .catch(() => { memo.notBefore = nowMs + RETRY_AFTER_FAILURE_MS; })
+    .catch((error: unknown) => {
+      memo.notBefore = nowMs + RETRY_AFTER_FAILURE_MS;
+      // Never silent: a refresh that cannot run must show in the logs (it did not, and the list stayed empty for hours).
+      console.warn(JSON.stringify({ event: "personalizaveis.refresh-error", reason: String(error instanceof Error ? error.message : error).slice(0, 120) }));
+    })
     .finally(() => { memo.inFlight = false; });
 }
 
