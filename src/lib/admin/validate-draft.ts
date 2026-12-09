@@ -208,7 +208,7 @@ export function customizerProblems(doc: ScopeDoc, model: Customizer): string[] {
       else if (record && !record.memberIds.includes(model.inkProductId)) out.push(`${name}: o produto de destino não pertence à coleção escolhida`);
     }
   }
-  if (model.active && !model.pageMockup) out.push(`${name}: falta a imagem (mockup) da página de personalização`);
+  if (model.active && !model.pageMockup && !model.inkUrl) out.push(`${name}: falta a imagem (mockup) da página de personalização`);
   if (model.fields.length === 0 && !model.lineGroup && !model.studioArts?.length && !model.inkUrl) out.push(`${name}: cadastre ao menos um campo, um grupo de linhas ou uma arte do estúdio`);
   return out;
 }

@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { personalizationCards } from "@/lib/customization/hub";
 import {
-  CREATED_SINCE, PERSONALIZABLES_FILE, TTL_MS, inkPriceLookup, inkSlugOf, personalizableOf, readPersonalizables, refreshInBackground, refreshPersonalizables,
+  CREATED_SINCE, PERSONALIZABLES_FILE, INK_IMAGE_URL, inkCardLookup, TTL_MS, inkPriceLookup, inkSlugOf, personalizableOf, readPersonalizables, refreshInBackground, refreshPersonalizables,
   resetPersonalizablesForTests, wantedSlugsOf, writePersonalizables, type PersonalizablesFile, type RefreshDeps,
 } from "@/lib/customization/ink-personalizables";
 import type { Customizer, PublishedBundle, ScopeDoc } from "@/lib/site-config/schema";
@@ -96,11 +96,32 @@ describe("the file, the lookup and the background refresh", () => {
     const d = doc([model({ id: "uni", slug: "uni", inkUrl: URL_UNI, price: "129.90" }), model({ id: "ceia", slug: "ceia", inkUrl: URL_CEIA, price: "129.90" }), model({ id: "bairro", slug: "bairro", price: "129.90" })]);
     seed({ "natal-em-familia-universitario": { id: "7", price: "124.90", promotionalPrice: "99.90" } });
     vi.stubEnv("NEXT_PHASE", "phase-production-build"); // no background refresh in this test
-    const cards = personalizationCards(d, media, "sul", new Date(), inkPriceLookup([d], { dir }));
+    const cards = personalizationCards(d, media, "sul", new Date(), inkCardLookup([d], { dir }));
     expect(cards.find((c) => c.id === "uni")).toMatchObject({ price: "R$ 99,90", fullPrice: "R$ 124,90" });
     expect(cards.find((c) => c.id === "ceia")).toMatchObject({ price: "R$ 129,90" }); // INK has not answered for it yet
     expect(cards.find((c) => c.id === "ceia")).not.toHaveProperty("fullPrice");
     expect(cards.find((c) => c.id === "bairro")).toMatchObject({ price: "R$ 129,90" }); // not at INK: untouched
+  });
+
+  test("a model at INK needs no picture of its own: its card takes INK's photo once INK has answered, and is never a broken card before", () => {
+    const IMG = "https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/main_image/87b11857ce8ff073f5fd19e34f4c18f4.jpg";
+    const semFoto = (over: Partial<Customizer>) => model({ pageMockup: undefined, ...over });
+    const d = doc([semFoto({ id: "lendas", slug: "lendas", name: "Lendas", inkUrl: URL_UNI }), semFoto({ id: "ceia", slug: "ceia", name: "Ceia", inkUrl: URL_CEIA }), semFoto({ id: "plain", slug: "plain", name: "Sem nada" })]);
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    seed({ "natal-em-familia-universitario": { id: "7", price: "124.90", promotionalPrice: "99.90", imageUrl: IMG } });
+    const cards = personalizationCards(d, media, "sul", new Date(), inkCardLookup([d], { dir }));
+    expect(cards.map((c) => c.id)).toEqual(["lendas"]); // "ceia": INK has not answered yet; "plain": no picture anywhere
+    expect(cards[0]).toMatchObject({ href: URL_UNI, title: "Lendas", price: "R$ 99,90", fullPrice: "R$ 124,90", image: { src: IMG, width: 800, height: 820, alt: "Lendas" } });
+    expect(personalizationCards(d, media, "sul")).toEqual([]); // no INK lookup at all (the search index, a test): nothing to show
+    // a model with a picture of its own keeps it
+    const own = doc([model({ id: "own", inkUrl: URL_UNI })]);
+    expect(personalizationCards(own, media, "sul", new Date(), inkCardLookup([own], { dir }))[0].image.src).toBe("/m/x.webp");
+  });
+
+  test("only INK's own product pictures are taken", () => {
+    expect(INK_IMAGE_URL.test("https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/main_image/abc.jpg")).toBe(true);
+    for (const bad of ["http://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/main_image/abc.jpg", "https://evil.example/images/product_v2/main_image/abc.jpg", "https://gcp-images.majestic.ink.rsvcloud.com/images/review_image/abc.jpg", "https://gcp-images.majestic.ink.rsvcloud.com/images/product_v2/../../x"]) expect(INK_IMAGE_URL.test(bad), bad).toBe(false);
+    expect(personalizableOf({ ...raw(1, "a", "10"), main_image_url: "https://evil.example/x.jpg" })?.item).not.toHaveProperty("imageUrl");
   });
 
   test("a model that is off, or has no INK address, asks INK for nothing", () => {

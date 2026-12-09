@@ -26,11 +26,15 @@ export const TTL_MS = 3 * 60 * 60 * 1000;
 const RETRY_AFTER_FAILURE_MS = 15 * 60 * 1000;
 const MAX_PAGES = 10;
 
-export type InkPersonalizable = { id: string; price: string; promotionalPrice: string | null };
+/** `imageUrl`: the product's picture at INK (its storefront photo), when it is one of INK's own product images. */
+export type InkPersonalizable = { id: string; price: string; promotionalPrice: string | null; imageUrl?: string };
 export type PersonalizablesFile = { version: 1; fetchedAt: string; items: Record<string, InkPersonalizable> };
 
 /** `https://loja.useorigens.com.br/useorigens/product/<slug>` → `<slug>`. */
 export const inkSlugOf = (inkUrl: string): string | null => /\/product\/([a-z0-9-]{1,120})$/.exec(inkUrl)?.[1] ?? null;
+
+/** The only pictures a card may take from INK: its own product images (the same host next.config.ts lets the site show). */
+export const INK_IMAGE_URL = /^https:\/\/gcp-images\.majestic\.ink\.rsvcloud\.com\/images\/product_v2\/(?!.*\.\.)[A-Za-z0-9/_.-]{1,200}$/;
 
 /** INK sends "124.9" / "99.9": the site writes prices as "124.90". null = not a usable price. */
 function cents(value: unknown): string | null {
@@ -45,7 +49,8 @@ export function personalizableOf(raw: unknown): { slug: string; item: InkPersona
   const id = typeof p.id === "number" || typeof p.id === "string" ? String(p.id) : null;
   if (!price || !id || typeof p.slug !== "string" || !/^[a-z0-9-]{1,120}$/.test(p.slug)) return null;
   const promo = cents(p.promotional_price);
-  return { slug: p.slug, item: { id, price, promotionalPrice: promo && Number(promo) < Number(price) ? promo : null } };
+  const imageUrl = typeof p.main_image_url === "string" && INK_IMAGE_URL.test(p.main_image_url) ? p.main_image_url : undefined;
+  return { slug: p.slug, item: { id, price, promotionalPrice: promo && Number(promo) < Number(price) ? promo : null, ...(imageUrl ? { imageUrl } : {}) } };
 }
 
 export type RefreshDeps = {
@@ -179,24 +184,33 @@ export function wantedSlugsOf(docs: Iterable<DocWithModels | undefined>): string
   return [...slugs];
 }
 
+/** What INK tells the site about a product that lives there: its price (and promotion) and its picture. */
+export type InkCardInfo = { price: ShownPrice; imageUrl?: string };
+
 /**
- * What a card shows for a model that lives at INK: INK's own price and promotion, as a product's card does. `null` = INK has not answered for
- * it yet (the caller falls back to the model's own price). Reading also starts a refresh when the file is stale. `docs`: every region's document
- * of the bundle (`Object.values(bundle.docs)`), see `wantedSlugsOf`.
+ * What a card shows for a model that lives at INK: INK's own price and promotion, as a product's card does, and its picture when the model has none
+ * of its own. `null` = INK has not answered for it yet (the caller falls back to the model's own price and picture). Reading also starts a refresh
+ * when the file is stale. `docs`: every region's document of the bundle (`Object.values(bundle.docs)`), see `wantedSlugsOf`.
  */
-export function inkPriceLookup(docs: Iterable<DocWithModels | undefined>, opts: { dir?: string } = {}): (inkUrl: string) => ShownPrice | null {
+export function inkCardLookup(docs: Iterable<DocWithModels | undefined>, opts: { dir?: string } = {}): (inkUrl: string) => InkCardInfo | null {
   const wanted = wantedSlugsOf(docs);
   if (wanted.length === 0) return () => null;
-  // A price is never worth a broken page: any trouble reading or starting the refresh means "no INK price yet".
+  // A card is never worth a broken page: any trouble reading or starting the refresh means "no INK data yet".
   try {
     refreshInBackground(wanted, opts.dir ? { dir: opts.dir } : {});
     const file = readPersonalizables(opts.dir);
     return (inkUrl) => {
       const slug = inkSlugOf(inkUrl);
       const item = slug ? file?.items[slug] : undefined;
-      return item ? { price: item.price, promotionalPrice: item.promotionalPrice } : null;
+      return item ? { price: { price: item.price, promotionalPrice: item.promotionalPrice }, ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}) } : null;
     };
   } catch {
     return () => null;
   }
+}
+
+/** Only the price of `inkCardLookup`. */
+export function inkPriceLookup(docs: Iterable<DocWithModels | undefined>, opts: { dir?: string } = {}): (inkUrl: string) => ShownPrice | null {
+  const lookup = inkCardLookup(docs, opts);
+  return (inkUrl) => lookup(inkUrl)?.price ?? null;
 }

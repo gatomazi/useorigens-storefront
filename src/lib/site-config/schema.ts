@@ -1255,7 +1255,7 @@ function checkCustomizer(c: Collector, path: string, v: unknown): void {
   }
   if (v.previewMode !== "mockupWithTextSummary") c.fail(`${path}.previewMode`, "must be mockupWithTextSummary");
   if (typeof v.active !== "boolean") c.fail(`${path}.active`, "must be boolean");
-  else if (v.active && !v.pageMockup) c.fail(`${path}.pageMockup`, "an active model needs its page mockup");
+  else if (v.active && !v.pageMockup && v.inkUrl === undefined) c.fail(`${path}.pageMockup`, "an active model needs its page mockup (a model that lives at INK takes the product's picture)");
   if (typeof v.version !== "number" || !Number.isInteger(v.version) || v.version < 1) c.fail(`${path}.version`, "must be a positive integer");
   const keys = new Set<string>();
   if (!Array.isArray(v.fields) || v.fields.length > MAX_CUSTOM_FIELDS) c.fail(`${path}.fields`, `at most ${MAX_CUSTOM_FIELDS} fields`);

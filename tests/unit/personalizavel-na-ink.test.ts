@@ -39,6 +39,11 @@ describe("a model whose personalisation lives at INK", () => {
     expect(destinationHref(dest, { customizerSlug: () => null, customizerInkUrl: () => INK }, "sul")).toBeNull(); // switched off: no link, as before
   });
 
+  test("a model at INK is active without a picture of its own (it takes the product's); any other active model still needs its mockup", () => {
+    expect(validateCustomizer(model({ inkUrl: INK, pageMockup: undefined }), "sul").ok).toBe(true);
+    expect(validateCustomizer(model({ pageMockup: undefined }), "sul").ok).toBe(false);
+  });
+
   test("a caneca or ecobag (Uma Penca) is never personalised at INK", () => {
     const caneca = model({ source: { kind: "umapenca", articleKind: "caneca" } as Customizer["source"] });
     expect(validateCustomizer(caneca, "sul").ok).toBe(true);
