@@ -2,7 +2,7 @@ import type { RegionSlug } from "../geo/regions";
 import { customizerHref, HUB_PAGE_SLUG } from "../site-config/pages";
 import { isUmaPencaSource, type Customizer, type MediaRef, type PublishedBundle, type ScopeDoc } from "../site-config/schema";
 import type { CreateYourOwnCard } from "../umapenca/customizer-cards";
-import { shownPrice } from "./price";
+import { shownPrice, type ShownPrice } from "./price";
 import { brl } from "./promo";
 
 /** The region's page with every personalized print: `/<region>/personalizar`. */
@@ -38,10 +38,12 @@ export const personalizationCta = (model: Pick<Customizer, "studioArts"> & Parti
 /**
  * The cards of the personalization page, with the model's price like a product's card (the owner's rule of 02/12/2026: R$ 129,90 on every
  * personalization). A model without a price has none on its card. Never a promise of buying on the spot: the button only invites to personalize or to ask.
+ * `inkPrice` (server callers: `inkPriceLookup`) gives the price INK charges for a model that lives there.
  */
-export function personalizationCards(doc: ScopeDoc | undefined, media: PublishedBundle["media"], region: RegionSlug, now: Date = new Date()): CreateYourOwnCard[] {
+export function personalizationCards(doc: ScopeDoc | undefined, media: PublishedBundle["media"], region: RegionSlug, now: Date = new Date(), inkPrice?: (inkUrl: string) => ShownPrice | null): CreateYourOwnCard[] {
   return listablePersonalizationModels(doc, media, region).map(({ model, ref, info }) => {
-    const shown = shownPrice(model, now);
+    // A model that lives at INK shows INK's own price and promotion, like a product's card; until INK has answered, the model's own price stands in.
+    const shown = (model.inkUrl ? inkPrice?.(model.inkUrl) : null) ?? shownPrice(model, now);
     return {
       id: model.id,
       href: customizerHref(region, model),

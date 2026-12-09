@@ -85,7 +85,7 @@ export default async function CustomizerEditor({ params, searchParams }: { param
               <div>
                 <label className="a-label" htmlFor="ink_url">Personalização na INK (endereço do produto)</label>
                 <input id="ink_url" name="ink_url" defaultValue={model.inkUrl ?? ""} className="a-input" inputMode="url" maxLength={200} placeholder="https://loja.useorigens.com.br/useorigens/product/natal-em-familia-universitario" />
-                <p className="a-muted mt-1 text-[0.8125rem]">Para o modelo criado como “Personalizável Automático” no painel da INK. Preenchido, o card, o banner, a busca e o endereço <code>/{scope}/personalizar/{model.slug}</code> levam direto ao produto na INK, e o formulário do site não é usado. O preço do card é o “Preço mostrado” abaixo (não vem da INK): deixe igual ao do produto lá. Vazio = o formulário do site, como antes.</p>
+                <p className="a-muted mt-1 text-[0.8125rem]">Para o modelo criado como “Personalizável Automático” no painel da INK. Preenchido, o card, o banner, a busca e o endereço <code>/{scope}/personalizar/{model.slug}</code> levam direto ao produto na INK, e o formulário do site não é usado. O preço do card vem da própria INK (preço e promoção do produto, atualizados sozinhos em até algumas horas); o “Preço mostrado” abaixo só vale até a INK responder. Vazio = o formulário do site, como antes.</p>
               </div>
               <div>
                 <label className="a-label" htmlFor="price">Preço mostrado na página (R$)</label>

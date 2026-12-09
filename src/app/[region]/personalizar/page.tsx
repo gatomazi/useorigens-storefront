@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PublicPage } from "@/components/pages/PublicPage";
 import { CreateYourOwnCard } from "@/components/umapenca/CreateYourOwnCard";
 import { HUB_PAGE_SLUG, personalizationCards, personalizationHubHref } from "@/lib/customization/hub";
+import { inkPriceLookup } from "@/lib/customization/ink-personalizables";
 import { isRegionSlug, REGIONS } from "@/lib/geo/regions";
 import { pageMetadata, publishedFor } from "@/lib/pages/public";
 import { livePage } from "@/lib/site-config/pages";
@@ -52,7 +53,7 @@ export default async function PersonalizationHubPage({ params }: Props) {
     const compact = !hero || !hasImage(resolveBackground(hero.appearance, published.bundle.media));
     return <PublicPage region={region} bundle={published.bundle} page={page} compactHero={compact} />;
   }
-  const cards = published ? personalizationCards(published.bundle.docs[region], published.bundle.media, region) : [];
+  const cards = published ? personalizationCards(published.bundle.docs[region], published.bundle.media, region, new Date(), inkPriceLookup(published.bundle.docs[region])) : [];
   if (cards.length === 0) notFound();
 
   return (
