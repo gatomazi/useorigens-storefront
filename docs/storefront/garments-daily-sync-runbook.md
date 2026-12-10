@@ -55,7 +55,7 @@ Nunca há arquivo por data, histórico de execuções ou backup com timestamp. O
 | Situação | Resultado |
 |---|---|
 | INK 429/5xx | backoff/retry do cliente (15/30/60/60 s + jitter); esgotado antes de qualquer página: loja falha, cursor intacto |
-| Esgotou retries ou teto de 150 GETs/loja depois de ler páginas | progresso vai para o checkpoint; cursor intacto; próxima execução retoma na página seguinte (checkpoint > 12 h é ignorado) |
+| Esgotou retries ou teto de 150 GETs/loja depois de ler páginas | progresso vai para o checkpoint; cursor intacto; próxima execução retoma na página seguinte (checkpoint > 48 h é ignorado; com o limite antigo de 12 h o cron diário nunca retomava e a etapa ficava `deferred` para sempre) |
 | Índice candidato reprova na validação | `garment-index.json` e `.prev` intactos; cursor intacto; `.incoming` removido |
 | Processo morto no meio | rename é atômico: ou o índice velho ou o novo; lock some após 2 h; cursor só avança depois da promoção |
 | Cron dispara com sync ativo | 409 (memória) ou `skipped-locked` (Volume): sai sem tocar em nada |
