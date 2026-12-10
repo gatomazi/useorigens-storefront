@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { InkReviewsPage } from "@/lib/reviews/parse";
-import { HOME_READ_TIMEOUT_MS, READ_KEY_HEADER, REVIEWS_STALE_MS, cachedReviewsPage, clearReviewsCache, homeReviews, readInkReviews, readReviewsPage } from "@/lib/reviews/source";
+import { HOME_READ_TIMEOUT_MS, READ_KEY_HEADER, REVIEWS_RETRY_AFTER_MS, REVIEWS_REVALIDATE_S, REVIEWS_STALE_MS, cachedReviewsPage, clearReviewsCache, homeReviews, readInkReviews, readReviewsPage, type HomeRead } from "@/lib/reviews/source";
 
 const fixture = readFileSync(join(__dirname, "../fixtures/ink-reviews/reviews-page.html"), "utf8");
 
@@ -26,12 +26,13 @@ const response = (body: string, status = 200) => new Response(body, { status, he
 const pageN = (n: number) => fixture.replace(/(?<=font-semibold leading-normal text-base">)([^<]+)</g, `$1 (p${n})<`).replace(/value=2>/, `value=${n + 1}>`);
 
 describe("readInkReviews", () => {
-  test("asks INK's public reviews page, sorted by recents, with Next's data cache lifetime", async () => {
+  test("asks INK's public reviews page, sorted by recents, with Next's data cache lifetime (once a day)", async () => {
     const fetcher = vi.fn(async () => response(fixture.replace('<input type="hidden" name="page" value=2>', "")));
     await readInkReviews(fetcher as unknown as typeof fetch);
     const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit & { next?: { revalidate?: number } }];
     expect(url).toMatch(/\/reviews\?sort=recents$/);
-    expect(init.next?.revalidate).toBe(30 * 60);
+    expect(REVIEWS_REVALIDATE_S).toBe(24 * 60 * 60);
+    expect(init.next?.revalidate).toBe(REVIEWS_REVALIDATE_S);
     expect(init.cache).toBeUndefined(); // never no-store: it would make the ISR home dynamic
   });
 
@@ -202,6 +203,44 @@ describe("cachedReviewsPage", () => {
     await cachedReviewsPage(1, async () => good);
     const same = { ...good, count: 102, partial: true as const };
     expect((await cachedReviewsPage(2, async () => same))?.count).toBe(102);
+  });
+
+  test("after a failed read INK is not asked again until REVIEWS_RETRY_AFTER_MS (a challenged server must not retry on every render)", async () => {
+    const t0 = 1_000_000;
+    const read = vi.fn(async (): Promise<HomeRead> => {
+      throw new Error("INK responded 403 (Cloudflare challenge)");
+    });
+    expect(await cachedReviewsPage(t0, read)).toBeNull();
+    expect(await cachedReviewsPage(t0 + 60_000, read)).toBeNull();
+    expect(await cachedReviewsPage(t0 + REVIEWS_RETRY_AFTER_MS - 1, read)).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+    await cachedReviewsPage(t0 + REVIEWS_RETRY_AFTER_MS, read);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  test("while it waits the last good page is what the home shows, and a good read ends the wait", async () => {
+    const t0 = 2_000_000;
+    await cachedReviewsPage(t0, async () => good);
+    const failing = vi.fn(async (): Promise<HomeRead> => {
+      throw new Error("INK responded 403");
+    });
+    await cachedReviewsPage(t0 + 1, failing);
+    expect(await cachedReviewsPage(t0 + 2, failing)).toEqual(good);
+    expect(failing).toHaveBeenCalledTimes(1);
+    const newer = { ...good, count: 101 };
+    expect((await cachedReviewsPage(t0 + 1 + REVIEWS_RETRY_AFTER_MS, async () => newer))?.count).toBe(101);
+    // the good read ended the wait: the next failure is tried at once
+    await cachedReviewsPage(t0 + 2 + REVIEWS_RETRY_AFTER_MS, failing);
+    expect(failing).toHaveBeenCalledTimes(2);
+  });
+
+  test("a partial read also waits before the next try", async () => {
+    const partialRead = vi.fn(async (): Promise<HomeRead> => ({ ...good, partial: true }));
+    await cachedReviewsPage(1, partialRead);
+    await cachedReviewsPage(2, partialRead);
+    expect(partialRead).toHaveBeenCalledTimes(1);
+    await cachedReviewsPage(1 + REVIEWS_RETRY_AFTER_MS, partialRead);
+    expect(partialRead).toHaveBeenCalledTimes(2);
   });
 });
 
