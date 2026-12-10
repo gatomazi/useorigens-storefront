@@ -22,8 +22,12 @@ import { readSnapshot } from "./snapshot-file";
 export const OVERLAP_DAYS = 2;
 /** Hard ceiling of INK GETs per store and run. A normal daily window is a handful of pages; hitting this means something is off, so the run parks a checkpoint instead of hammering INK. */
 export const MAX_REQUESTS_PER_STORE = 150;
-/** A parked checkpoint older than this is not resumed: page boundaries drift as the catalog grows. */
-export const CHECKPOINT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+/**
+ * A parked checkpoint older than this is not resumed: page boundaries drift as the catalog grows (a stale resume re-reads a few products at worst; the
+ * work is idempotent). It must outlive the daily cron (24 h, plus the run's own jitter and a missed night): with the old 12 h the nightly run never
+ * resumed, restarted at page 1 every day, was `deferred` forever and the cursor never moved (stuck at 2026-10-29 until 10/12/2026).
+ */
+export const CHECKPOINT_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 
 export type StoreOutcome =
   | {

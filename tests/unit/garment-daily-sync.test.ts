@@ -205,10 +205,21 @@ describe("daily incremental garment sync (fake INK, temp Volume)", () => {
     pages["use-sul"] = [[raw("use-sul", { id: 5000001, cluster: 441506, type: 178 })], []];
     await runIncrementalGarmentSync(opts({ storeKeys: ["use-sul"], maxRequestsPerStore: 1 }));
     calls = [];
-    const later = () => new Date(Date.now() + 13 * 60 * 60 * 1000);
+    const later = () => new Date(Date.now() + 49 * 60 * 60 * 1000);
     await runIncrementalGarmentSync(opts({ storeKeys: ["use-sul"], now: later }));
 
     expect(calls[0].page).toBe(1);
+  });
+
+  test("given a checkpoint parked by yesterday's cron (26 h earlier, a missed-night margin included), then the next run resumes at the next page", async () => {
+    pages["use-sul"] = [[raw("use-sul", { id: 5000001, cluster: 441506, type: 178 })], [raw("use-sul", { id: 5000002, cluster: 500, type: 8 })]];
+    await runIncrementalGarmentSync(opts({ storeKeys: ["use-sul"], maxRequestsPerStore: 1 }));
+    calls = [];
+    const nextNight = () => new Date(Date.now() + 26 * 60 * 60 * 1000);
+    const resumed = await runIncrementalGarmentSync(opts({ storeKeys: ["use-sul"], now: nextNight }));
+
+    expect(calls.map((c) => c.page)).toEqual([2]);
+    expect(resumed.stores[0]).toMatchObject({ ok: true, status: "promoted" });
   });
 
   test("given a candidate that fails validation, then the live index and .prev are untouched, no temp file remains and no cursor moves", async () => {
