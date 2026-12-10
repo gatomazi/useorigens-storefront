@@ -8,7 +8,7 @@ const MAX_LIST_PAGE = 60;
  * One page of the store's reviews, newest first and UNFILTERED (every rating, stars-only ones included), for the full list in the home's modal
  * ("Ver todas as avaliações"). INK's own page cannot be shown inside the storefront (it answers `X-Frame-Options: SAMEORIGIN`), so the storefront
  * reads it on the server (src/lib/reviews) and draws the list itself. Public, read-only, no cookies. Each page of INK is read through Next's data
- * cache (30 min), so this route asks INK for a given page at most that often, however many visitors scroll the list. REVIEWS_HOME=off turns it off.
+ * cache (24 h), so this route asks INK for a given page at most that often, however many visitors scroll the list. REVIEWS_HOME=off turns it off.
  */
 export async function GET(request: Request) {
   if (!homeReviewsEnabled()) return new NextResponse(null, { status: 404 });

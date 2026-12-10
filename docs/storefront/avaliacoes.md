@@ -69,21 +69,25 @@ A API da INK **não tem endpoint de avaliações**. A fonte é a página públic
   as seguintes sozinho, quando o fim da lista se aproxima; "Ver mais avaliações" faz o mesmo à mão e, depois de uma falha,
   "Tentar de novo" repete a página. Uma avaliação que mudou de página (alguém avaliou enquanto se rola) não aparece duas vezes
   (`reviewKey`, `src/lib/reviews/key.ts`).
-- Cada página da INK passa pelo cache de dados do Next (30 min), então a INK é consultada por página no máximo nesse intervalo,
+- Cada página da INK passa pelo cache de dados do Next (24 h), então a INK é consultada por página no máximo uma vez por dia,
   qualquer que seja o número de visitantes rolando a lista.
 
 ## Cache e falha
 
-- A leitura usa `fetch` com `next: { revalidate: 1800 }` (cache de dados do Next): a INK é consultada no máximo a cada
-  30 min e a home continua ISR (`revalidate = 60`). **Nunca usar `cache: "no-store"` aqui**: a rota viraria dinâmica.
+- A leitura usa `fetch` com `next: { revalidate: 86400 }` (cache de dados do Next): a INK é consultada no máximo uma vez
+  por dia (`REVIEWS_REVALIDATE_S`) e a home continua ISR (`revalidate = 60`). Um deploy novo começa com o cache vazio e lê de novo.
+  **Nunca usar `cache: "no-store"` aqui**: a rota viraria dinâmica.
 - Resposta que não seja 200, ou 200 sem avaliações nem fotos, lança erro (nunca vira "zero avaliações"). Com a INK fora,
-  vale a última leitura boa do processo por até 6 h; depois disso, o bloco some. Nada quebra a home.
+  vale a última leitura boa do processo por até 48 h (`REVIEWS_STALE_MS`); depois disso, o bloco some. Nada quebra a home.
+- **Falha não é guardada pelo cache de dados**, então, sem freio, um servidor barrado (403 da Cloudflare) tentaria de novo a cada
+  renderização ISR, três páginas por vez. Por isso, depois de uma leitura que falhou (ou veio incompleta) a home não pergunta à INK
+  por 1 h (`REVIEWS_RETRY_AFTER_MS`) e mostra a última leitura boa nesse intervalo.
 - **A leitura da home é em paralelo e tem 15 s por página** (`HOME_READ_TIMEOUT_MS`); a lista do modal pede uma página por vez e desiste em 6 s
   (há uma pessoa esperando). Medido de dentro do Railway em 19/11/2026: cada página da INK leva de 0,5 a 4 s, com picos acima de 6 s. A home
   também é ISR (o visitante recebe a página pronta enquanto ela é renovada), então ninguém espera por essa leitura. Antes, a leitura era em
   sequência com 6 s: uma segunda página lenta encerrava a leitura com só 2 cards (abaixo do mínimo de 3) e sobravam apenas as fotos, em silêncio.
 - **Leitura incompleta**: se uma página que a home precisava falha, vale o que já veio (e o log traz `{"event":"reviews.page-error","page":N}`),
-  mas essa leitura **não substitui** uma mais cheia que ainda esteja dentro das 6 h (`cachedReviewsPage`). A página 1 falhar continua sendo
+  mas essa leitura **não substitui** uma mais cheia que ainda esteja dentro das 48 h (`cachedReviewsPage`). A página 1 falhar continua sendo
   erro (`reviews.ink-error`). Se o bloco aparecer só com as fotos, procure esses eventos nos logs.
 - **Primeira vez após um deploy**: cada foto (e cada largura de tela) é baixada da INK e redimensionada uma vez. Medido em
   17/11/2026 com `Accept: avif`: de menos de 1 s a ~5 s, quase tudo é o download da original (até 7 MB). A faixa mostra o

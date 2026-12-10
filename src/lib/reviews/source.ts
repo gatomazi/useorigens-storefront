@@ -10,9 +10,14 @@ import { HOME_REVIEWS_MAX, isFeatured, parseInkReviews, selectHomeReviews, type 
  * Next's data cache (`next.revalidate`): INK is asked at most once every REVIEWS_REVALIDATE_S, and the page keeps its static ISR. An explicit
  * `no-store` here would count as revalidate 0 and turn every region home dynamic.
  */
-export const REVIEWS_REVALIDATE_S = 30 * 60;
+export const REVIEWS_REVALIDATE_S = 24 * 60 * 60;
 /** While INK is failing, the last good answer is still served for this long; after it, the section goes away. Reviews do not go stale like a discount. */
-export const REVIEWS_STALE_MS = 6 * 60 * 60_000;
+export const REVIEWS_STALE_MS = 48 * 60 * 60_000;
+/**
+ * After a failed (or incomplete) read the home does not ask INK again for this long: a failure is not kept by the data cache, so a server that is being
+ * challenged (403) would otherwise try again on every ISR render, three pages each.
+ */
+export const REVIEWS_RETRY_AFTER_MS = 60 * 60_000;
 /** One page for the modal's list: a person is waiting, so it gives up early and offers "Tentar de novo". */
 const TIMEOUT_MS = 6000;
 /**
@@ -96,26 +101,35 @@ export async function readInkReviews(fetcher: typeof fetch = fetch): Promise<Hom
 }
 
 let lastGood: { at: number; value: InkReviewsPage } | null = null;
+/** When the last read failed or came back incomplete; INK is not asked again until REVIEWS_RETRY_AFTER_MS has passed. */
+let troubleAt: number | null = null;
+
+const lastGoodPage = (now: number): InkReviewsPage | null => (lastGood && now - lastGood.at < REVIEWS_STALE_MS ? lastGood.value : null);
 
 /**
  * The page, with the last good one as the answer while INK fails (up to REVIEWS_STALE_MS); null when there is none. Never throws. A PARTIAL read (a later
  * page failed: fewer cards) does not replace a fuller one still inside the window: INK being slow for a moment must not take the cards off the home.
+ * After a failed or partial read INK is left alone for REVIEWS_RETRY_AFTER_MS (the last good page is what the home shows meanwhile).
  */
 export async function cachedReviewsPage(now: number = Date.now(), read: () => Promise<HomeRead> = readInkReviews): Promise<InkReviewsPage | null> {
+  if (troubleAt !== null && now - troubleAt < REVIEWS_RETRY_AFTER_MS) return lastGoodPage(now);
   try {
     const { partial, ...value } = await read();
+    troubleAt = partial ? now : null;
     if (partial && lastGood && now - lastGood.at < REVIEWS_STALE_MS && featuredCount(lastGood.value.reviews) > featuredCount(value.reviews)) return lastGood.value;
     lastGood = { at: now, value };
     return value;
   } catch (error) {
+    troubleAt = now;
     console.warn(JSON.stringify({ event: "reviews.ink-error", reason: reason(error) }));
-    return lastGood && now - lastGood.at < REVIEWS_STALE_MS ? lastGood.value : null;
+    return lastGoodPage(now);
   }
 }
 
 /** Tests only. */
 export function clearReviewsCache(): void {
   lastGood = null;
+  troubleAt = null;
 }
 
 /** What the region's home shows, or null (other region, switched off, INK unreadable, or too little to show). */
