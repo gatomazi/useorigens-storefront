@@ -1,0 +1,292 @@
+/* The /mapa prototype. Brand: ink on paper, hairlines, no radii, no shadows. Class names stay local (CSS module): the global stylesheet has no
+   @layer, so its .btn/.chip/.t-* would beat anything shared with them. */
+.raiz {
+  position: fixed;
+  inset: 0;
+  background: #e5e5e5;
+  color: var(--ink);
+  font-family: var(--font-body-stack);
+}
+/* `.raiz .mapa` (two classes): MapLibre's stylesheet puts `position: relative` on its container, which would collapse it to height 0. */
+.raiz .mapa {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.mapa:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+.aviso {
+  position: absolute;
+  inset: 50% 0 auto;
+  transform: translateY(-50%);
+  text-align: center;
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+
+/* ---- panel: a side card on desktop, a bottom sheet on phones ---- */
+.painel {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  overflow: hidden;
+}
+@media (min-width: 900px) {
+  .painel {
+    top: 16px;
+    left: 16px;
+    width: 380px;
+    max-height: calc(100dvh - 32px);
+  }
+}
+@media (max-width: 899.98px) {
+  .painel {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 52dvh;
+    border-width: 1px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+.painelTopo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.voltarLoja {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.voltarLoja:hover {
+  text-decoration: underline;
+}
+.corpo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1rem 1.25rem;
+}
+.titulo {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: clamp(1.7rem, 4.6vw, 2.2rem);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+.uf {
+  font-size: 0.55em;
+  letter-spacing: 0.06em;
+  color: var(--ink-mute);
+}
+.texto {
+  margin: 0.6rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.numeros {
+  margin: 0.55rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-mute);
+}
+.rotulo {
+  margin: 1.1rem 0 0.45rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.1rem;
+  margin-top: 1.1rem;
+}
+
+/* The city's call to action stays in view while its designs scroll. */
+.rodape {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.1rem;
+  padding: 0.7rem 1rem;
+  border-top: 1px solid var(--ink);
+  background: var(--paper);
+}
+
+/* ---- controls ---- */
+.botao {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  background: var(--ink);
+  color: #fff;
+  border: 1px solid var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.botao:hover {
+  background: #fff;
+  color: var(--ink);
+}
+.botaoTexto {
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.painelTopo .botaoTexto {
+  min-height: 32px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.8rem;
+}
+.botao:focus-visible,
+.botaoTexto:focus-visible,
+.chip:focus-visible,
+.card:focus-visible,
+.voltarLoja:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0 0.8rem;
+  background: transparent;
+  border: 1px solid var(--ink);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.chip:hover {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* ---- a city's designs ---- */
+.grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 0.7rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.foto {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  background: #fff;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.foto img {
+  object-fit: cover;
+}
+.cardNome {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.cardPreco {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+.card:hover .cardNome {
+  text-decoration: underline;
+}
+.preco0 {
+  color: var(--ink-mute);
+}
+.esqueleto {
+  background: linear-gradient(90deg, #e3e3e0, #eeeeec, #e3e3e0);
+  background-size: 200% 100%;
+  animation: brilho 1.4s linear infinite;
+}
+.esqueletoTitulo {
+  height: 2rem;
+  width: 60%;
+}
+.esqueletoCard {
+  aspect-ratio: 1;
+}
+@keyframes brilho {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .esqueleto {
+    animation: none;
+  }
+}
+
+/* MapLibre's own controls: square, hairline, ink on paper. */
+.raiz :global(.maplibregl-ctrl-group) {
+  border-radius: 0;
+  box-shadow: none;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+}
+.raiz :global(.maplibregl-ctrl-group button) {
+  width: 44px;
+  height: 44px;
+}
+.raiz :global(.maplibregl-ctrl-group button + button) {
+  border-top: 1px solid var(--ink);
+}
+.raiz :global(.maplibregl-ctrl-attrib) {
+  background: rgb(242 242 240 / 0.85);
+  font-size: 0.7rem;
+}
