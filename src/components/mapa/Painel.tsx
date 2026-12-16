@@ -5,6 +5,7 @@ import type { CityJourneyData } from "@/lib/catalog/city-journey";
 import { formatPrice, numberPt, pluralCidades } from "@/lib/format";
 import type { RegionSlug } from "@/lib/geo/regions";
 import type { MapaPonto } from "@/lib/mapa/pontos";
+import { BuscaCidade } from "./BuscaCidade";
 import styles from "./mapa.module.css";
 import type { DadosMapa, Selecao } from "./tipos";
 
@@ -46,8 +47,9 @@ export function Painel({ region, dados, sel, jornada, onCidade, onFechar, onRegi
           </button>
         )}
       </div>
+      {dados && <BuscaCidade region={region} cidades={dados.cidades} onEscolher={onCidade} />}
       {!dados ? null : sel === null ? (
-        <Inicio region={region} dados={dados} onRegiao={onRegiao} />
+        <Inicio dados={dados} onRegiao={onRegiao} />
       ) : sel.tipo === "uf" ? (
         <Estado region={region} dados={dados} uf={sel.uf} onCidade={onCidade} onRegiao={onRegiao} />
       ) : (
@@ -57,13 +59,13 @@ export function Painel({ region, dados, sel, jornada, onCidade, onFechar, onRegi
   );
 }
 
-function Inicio({ region, dados, onRegiao }: { region: RegionSlug; dados: DadosMapa; onRegiao: () => void }) {
+function Inicio({ dados, onRegiao }: { dados: DadosMapa; onRegiao: () => void }) {
   const modelos = dados.cidades.reduce((soma, c) => soma + c.m, 0);
   return (
     <div className={styles.corpo}>
       <h1 className={styles.titulo}>Mapa das origens</h1>
       <p className={styles.texto}>
-        Aproxime para ver as cidades e toque numa para ver as camisetas dela. Afaste para ver os estados.
+        Busque uma cidade ou aproxime o mapa e toque numa para ver as camisetas dela. Afaste para ver os estados.
       </p>
       <p className={styles.numeros}>
         {pluralCidades(dados.cidades.length)} · {MODELOS(modelos)}
@@ -72,9 +74,6 @@ function Inicio({ region, dados, onRegiao }: { region: RegionSlug; dados: DadosM
         <button type="button" className={styles.botaoTexto} onClick={onRegiao}>
           Ver a região toda
         </button>
-        <a className={styles.botaoTexto} href={`/${region}?abrir=cidade`}>
-          Prefere buscar pelo nome?
-        </a>
       </div>
     </div>
   );

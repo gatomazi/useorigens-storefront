@@ -7,7 +7,8 @@ import type { CityJourneyData } from "@/lib/catalog/city-journey";
 import { pluralCidades } from "@/lib/format";
 import type { RegionSlug } from "@/lib/geo/regions";
 import type { MapaPonto, MapaPontos } from "@/lib/mapa/pontos";
-import { CAMADAS, CAMADAS_TOCAVEIS, CIDADE_SEM_SELECAO, estiloBase } from "./estilo";
+import { regionThemeStyle } from "@/lib/theme/region-theme";
+import { CAMADAS_TOCAVEIS, CIDADE_SEM_SELECAO, camadas, estiloBase, paletaDaRegiao } from "./estilo";
 import { Painel, type EstadoJornada } from "./Painel";
 import styles from "./mapa.module.css";
 import type { DadosMapa, Selecao, StatsUf } from "./tipos";
@@ -65,10 +66,14 @@ export default function MapaCidades({ region, ufsDaRegiao }: { region: RegionSlu
   const margem = useCallback((comSelecao: boolean) => {
     const el = containerRef.current;
     const desktop = (el?.clientWidth ?? 0) >= LARGURA_DESKTOP;
+    const altura = el?.clientHeight ?? 700;
+    // Nothing picked: the sheet is as tall as its content (search field and opening text), so it is measured, not guessed: a fixed number went
+    // stale the day the search field joined it. The cap keeps a sheet that is full screen (field focused) from taking the whole map.
+    const folha = el?.parentElement?.querySelector("aside")?.getBoundingClientRect().height;
     // The panel covers the left (desktop) or the lower part (phone): the camera centres on what is left visible.
     return desktop
       ? { top: 56, bottom: 56, right: 96, left: 440 }
-      : { top: 24, left: 24, right: 24, bottom: comSelecao ? Math.round((el?.clientHeight ?? 700) * 0.5) : 280 };
+      : { top: 24, left: 24, right: 24, bottom: comSelecao || folha === undefined ? Math.round(altura * 0.5) : Math.round(Math.min(folha, altura * 0.6)) + 16 };
   }, []);
   const duracao = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 700);
 
@@ -104,9 +109,11 @@ export default function MapaCidades({ region, ufsDaRegiao }: { region: RegionSlu
     if (!dados || !container) return;
     // The bundler cannot emit MapLibre's worker for the browser, so it is served from public/mapa (see public/mapa/LICENSE.txt).
     setWorkerUrl(`${window.location.origin}/mapa/maplibre-gl-worker.mjs`);
+    const paleta = paletaDaRegiao(region);
+    const abortDivisas = new AbortController();
     const map = new MapLibreMap({
       container,
-      style: estiloBase(window.location.origin),
+      style: estiloBase(window.location.origin, paleta),
       bounds: caixaDasUfs(dados.ufs, ufsDaRegiao),
       fitBoundsOptions: { padding: margem(false) },
       maxBounds: LIMITES,
@@ -152,7 +159,18 @@ export default function MapaCidades({ region, ufsDaRegiao }: { region: RegionSlu
           features: dados.cidades.map((p) => ({ type: "Feature", properties: { n: p.n, u: p.u, s: p.s, m: p.m, d: p.d ?? 0 }, geometry: { type: "Point", coordinates: [p.lo, p.la] } })),
         },
       });
-      for (const layer of CAMADAS) map.addLayer(layer);
+      // The borders between municipalities start empty and arrive once the first frame is on screen: they are decoration, so neither the
+      // opening nor a failure to load them (the states and cities still work) waits on them.
+      map.addSource("divisas", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      for (const layer of camadas(paleta)) map.addLayer(layer);
+      map.once("idle", () => {
+        fetch(`/api/mapa/${region}/divisas`, { signal: abortDivisas.signal })
+          .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : Promise.reject(new Error(String(r.status)))))
+          .then((divisas) => (map.getSource("divisas") as GeoJSONSource | undefined)?.setData(divisas))
+          .catch((e) => {
+            if (!abortDivisas.signal.aborted) console.warn("mapa: divisas dos municípios indisponíveis", e);
+          });
+      });
     });
 
     const aoClicar = async (e: MapMouseEvent) => {
@@ -185,6 +203,7 @@ export default function MapaCidades({ region, ufsDaRegiao }: { region: RegionSlu
       map.on("mouseleave", id, () => (map.getCanvas().style.cursor = ""));
     }
     return () => {
+      abortDivisas.abort();
       map.remove();
       mapRef.current = null;
     };
@@ -241,7 +260,7 @@ export default function MapaCidades({ region, ufsDaRegiao }: { region: RegionSlu
   );
 
   return (
-    <div className={styles.raiz}>
+    <div className={styles.raiz} style={regionThemeStyle(region)}>
       <div ref={containerRef} className={styles.mapa} role="application" aria-label="Mapa do Brasil com as cidades que têm camisetas Use Origens" />
       {!dados && (
         <p className={styles.aviso} role="status">

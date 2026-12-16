@@ -3,7 +3,8 @@
 .raiz {
   position: fixed;
   inset: 0;
-  background: #e5e5e5;
+  /* The warm wash of the region's hero (the same ground the map draws), not a grey. */
+  background: rgb(var(--region-wash));
   color: var(--ink);
   font-family: var(--font-body-stack);
 }
@@ -33,7 +34,7 @@
   display: flex;
   flex-direction: column;
   background: var(--paper);
-  border: 1px solid var(--ink);
+  border: 1px solid var(--region-primary);
   overflow: hidden;
 }
 @media (min-width: 900px) {
@@ -61,7 +62,7 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 0.7rem 1rem;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--region-accent);
   font-size: 0.8rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -128,7 +129,7 @@
   align-items: center;
   gap: 0.4rem 1.1rem;
   padding: 0.7rem 1rem;
-  border-top: 1px solid var(--ink);
+  border-top: 1px solid var(--region-accent);
   background: var(--paper);
 }
 
@@ -201,8 +202,98 @@
   cursor: pointer;
 }
 .chip:hover {
-  background: var(--ink);
+  background: var(--region-primary);
+  border-color: var(--region-primary);
   color: #fff;
+}
+
+/* ---- city search: a field under the panel's top bar, its matches in the flow right below (never a floating list: the panel clips it) ---- */
+.busca {
+  flex: none;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--region-accent);
+  background: var(--paper);
+}
+.somenteLeitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.buscaLinha {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.campo {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.8rem;
+  background: #fff;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  color: var(--ink);
+  font: inherit;
+  /* 16px: below that iOS zooms the page when the field takes focus. */
+  font-size: 1rem;
+  appearance: none;
+}
+.campo::placeholder {
+  color: var(--ink-mute);
+}
+.campo:focus-visible {
+  outline: 3px solid var(--region-primary);
+  outline-offset: 1px;
+}
+.opcoes {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--ink);
+  background: #fff;
+}
+.opcao {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.opcao + .opcao {
+  border-top: 1px solid var(--line);
+}
+.opcao[aria-selected="true"] {
+  background: var(--region-primary);
+  color: #fff;
+}
+.opcaoUf {
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-mute);
+}
+.opcao[aria-selected="true"] .opcaoUf {
+  color: inherit;
+}
+.semResultado {
+  margin: 0.5rem 0 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+/* Phone: while the field has focus the sheet takes the whole screen, so the matches sit above the keyboard instead of under it. */
+@media (max-width: 899.98px) {
+  .painel:has(.campo:focus) {
+    top: 0;
+    max-height: none;
+    border-width: 0;
+  }
 }
 
 /* ---- a city's designs ---- */
@@ -276,7 +367,7 @@
 .raiz :global(.maplibregl-ctrl-group) {
   border-radius: 0;
   box-shadow: none;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--region-primary);
   background: var(--paper);
 }
 .raiz :global(.maplibregl-ctrl-group button) {
@@ -284,7 +375,7 @@
   height: 44px;
 }
 .raiz :global(.maplibregl-ctrl-group button + button) {
-  border-top: 1px solid var(--ink);
+  border-top: 1px solid var(--region-accent);
 }
 .raiz :global(.maplibregl-ctrl-attrib) {
   background: rgb(242 242 240 / 0.85);

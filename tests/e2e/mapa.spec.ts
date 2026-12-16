@@ -11,6 +11,7 @@ declare global {
       areTilesLoaded(): boolean;
       getZoom(): number;
       jumpTo(o: { zoom: number; center: [number, number] }): void;
+      panBy(offset: [number, number], o: { duration: number }): void;
       project(c: [number, number]): { x: number; y: number };
       querySourceFeatures(s: string): { properties: Record<string, unknown>; geometry: { coordinates: [number, number] } }[];
     };
@@ -28,7 +29,13 @@ async function parado(page: Page) {
 }
 /** Far out, where only the states are drawn (zoom depends on the screen: a phone is 390 px wide). Centred so that every state tapped below is on screen. */
 async function afastar(page: Page) {
-  await page.evaluate(() => window.__mapa?.jumpTo({ zoom: window.innerWidth < 900 ? 2.9 : 4.0, center: [-52, -20] }));
+  // On a phone the bottom sheet covers the lower part of the map: slide the picture up into what is left above it (a pan, not `padding`: that
+  // one stays on the camera and the next fitBounds would add its own on top).
+  await page.evaluate(() => {
+    const celular = window.innerWidth < 900;
+    window.__mapa?.jumpTo({ zoom: celular ? 2.9 : 4.0, center: [-52, -20] });
+    if (celular) window.__mapa?.panBy([0, Math.round(document.querySelector("aside")!.getBoundingClientRect().height / 2)], { duration: 0 });
+  });
   await parado(page);
 }
 async function tocarUf(page: Page, uf: string) {
@@ -41,6 +48,7 @@ async function tocarUf(page: Page, uf: string) {
   await parado(page);
 }
 const painel = (page: Page) => page.getByRole("complementary", { name: "Detalhes do que está no mapa" });
+const busca = (page: Page) => page.getByRole("combobox", { name: "Buscar cidade" });
 
 test.describe("mapa das origens", () => {
   test("opens with the panel, the totals and the map drawn", async ({ page }) => {
@@ -93,6 +101,44 @@ test.describe("mapa das origens", () => {
     expect(zoom).toBeGreaterThanOrEqual(8);
   });
 
+  test("the borders between the municipalities arrive after the first paint and are drawn over the state", async ({ page }) => {
+    const resposta = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/mapa/sul/divisas");
+    await abrir(page);
+    expect((await resposta).status()).toBe(200);
+    await expect.poll(() => page.evaluate(() => window.__mapa!.querySourceFeatures("divisas").length), { timeout: 20_000 }).toBeGreaterThan(0);
+    // The map is in the region's palette: the warm ground of the Sul, not a grey.
+    const chao = await page.evaluate(() => (window.__mapa as unknown as { getPaintProperty(l: string, p: string): unknown }).getPaintProperty("fundo", "background-color"));
+    expect(chao).toBe("#ece4d4");
+  });
+
+  test("searching a city by name (without accents) and picking it opens its panel and zooms the map to it", async ({ page }) => {
+    await abrir(page);
+    const antes = await page.evaluate(() => window.__mapa!.getZoom());
+    await busca(page).fill("sao leopoldo");
+    const opcao = page.getByRole("option", { name: /São Leopoldo/ });
+    await expect(opcao).toBeVisible();
+    await opcao.click();
+    await expect(painel(page).getByRole("heading", { name: /São Leopoldo/ })).toBeVisible();
+    await parado(page);
+    expect(await page.evaluate(() => window.__mapa!.getZoom())).toBeGreaterThanOrEqual(8);
+    expect(await page.evaluate(() => window.__mapa!.getZoom())).toBeGreaterThan(antes + 2);
+    // The field is cleared and the list is gone: the city is the picture.
+    await expect(busca(page)).toHaveValue("");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+  });
+
+  test("the keyboard drives the search: arrows move, Enter picks, and a name that is not there offers 'Quero minha cidade'", async ({ page }) => {
+    await abrir(page);
+    await busca(page).fill("gra");
+    await expect(page.getByRole("option").first()).toHaveAccessibleName(/Gramado/);
+    await busca(page).press("ArrowDown");
+    await expect(page.getByRole("option", { selected: true })).toHaveAccessibleName(/Gramado dos Loureiros|Gramado Xavier/);
+    await busca(page).press("Enter");
+    await expect(painel(page).getByRole("heading", { name: /Gramado/ })).toBeVisible();
+    await busca(page).fill("xyzzy");
+    await expect(painel(page).getByRole("link", { name: "Quero minha cidade" })).toHaveAttribute("href", "/sul/minha-cidade");
+  });
+
   test("'Fechar' and 'Ver a região toda' go back to the opening panel", async ({ page }) => {
     await abrir(page);
     await afastar(page);
@@ -123,5 +169,29 @@ test.describe("mapa das origens no celular", () => {
     expect(aberto!.height).toBeLessThanOrEqual(844 * 0.53);
     // No horizontal scroll from the page itself.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+
+  test("the search takes the whole screen while it has focus, 'Cancelar' gives the map back, and picking a city zooms to it", async ({ page }) => {
+    await abrir(page);
+    await busca(page).click();
+    await busca(page).fill("gram");
+    await expect(page.getByRole("option").first()).toBeVisible();
+    // Matches sit above the keyboard: the sheet is the full height while the field is focused.
+    const cheio = await painel(page).boundingBox();
+    expect(cheio!.y).toBe(0);
+    expect(Math.round(cheio!.height)).toBe(844);
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await expect(busca(page)).toHaveValue("");
+    const folha = await painel(page).boundingBox();
+    expect(folha!.y).toBeGreaterThan(844 * 0.45);
+
+    await busca(page).click();
+    await busca(page).fill("gramado");
+    await page.getByRole("option", { name: /^Gramado RS/ }).click();
+    await expect(painel(page).getByRole("heading", { name: /Gramado/ })).toBeVisible();
+    await parado(page);
+    expect(await page.evaluate(() => window.__mapa!.getZoom())).toBeGreaterThanOrEqual(8);
+    // Back to the sheet (not full screen) once the field lost focus.
+    expect((await painel(page).boundingBox())!.height).toBeLessThanOrEqual(844 * 0.53);
   });
 });

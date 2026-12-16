@@ -11,6 +11,7 @@
     "geo:build": "tsx scripts/build-geo.mts",
     "mapa:worker": "cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/mapa/maplibre-gl-worker.mjs",
     "mapa:ufs": "tsx scripts/build-mapa-ufs.mts",
+    "mapa:divisas": "tsx scripts/build-mapa-divisas.mts",
     "catalog:sync": "node --env-file=.env.local --conditions=react-server --import tsx scripts/sync-catalog.mts",
     "garments:sync": "node --env-file=.env.local --conditions=react-server --import tsx scripts/sync-garments.mts",
     "garments:migrate-index": "node --conditions=react-server --import tsx scripts/migrate-garment-index.mts",
