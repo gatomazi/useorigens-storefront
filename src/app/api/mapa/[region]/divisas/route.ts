@@ -1,3 +1,5 @@
+import divisasCentroOeste from "../../../../../../data/geo/mapa-divisas-centro-oeste.json";
+import divisasNorte from "../../../../../../data/geo/mapa-divisas-norte.json";
 import divisasSul from "../../../../../../data/geo/mapa-divisas-sul.json";
 import { mapaAtivo } from "@/lib/mapa/flag";
 import { isRegionSlug } from "@/lib/geo/regions";
@@ -7,7 +9,7 @@ import { isRegionLaunched } from "@/lib/regions/launched";
 export const dynamic = "force-dynamic";
 
 /** One file per region, built by scripts/build-mapa-divisas.mts; a region without a file has no borders to draw yet. */
-const DIVISAS: Readonly<Record<string, unknown>> = { sul: divisasSul };
+const DIVISAS: Readonly<Record<string, unknown>> = { sul: divisasSul, norte: divisasNorte, "centro-oeste": divisasCentroOeste };
 
 /**
  * `GET /api/mapa/<region>/divisas` — the borders between the municipalities of the region (GeoJSON MultiLineString, one Feature per state;

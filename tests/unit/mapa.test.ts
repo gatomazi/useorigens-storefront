@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { paletaDaRegiao } from "@/components/mapa/estilo";
+import { CAMADAS_TOCAVEIS, camadas, paletaDoMapa, zoomDeRepouso } from "@/components/mapa/estilo";
 import type { CentroidTable } from "@/lib/geo/centroids";
+import { REGION_SLUGS, REGIONS, type RegionSlug } from "@/lib/geo/regions";
 import { buscar, indexar } from "@/lib/mapa/busca";
 import { pontosDoMapa, type MapaLugar, type MapaPonto } from "@/lib/mapa/pontos";
+import { regiaoDaUf, ufsDasRegioes } from "@/lib/mapa/regioes";
 import { REGION_THEME } from "@/lib/theme/region-theme";
 
 const ROOT = path.join(import.meta.dirname, "..", "..");
@@ -42,11 +44,40 @@ describe("pontosDoMapa", () => {
 });
 
 describe("the join key against the real data", () => {
-  test("every municipality of the Sul (the catalog's ids) has a centroid, so no covered city drops off the map", () => {
-    const sul = regionRows.filter(([, , uf]) => ["PR", "SC", "RS"].includes(uf));
-    expect(sul.length).toBeGreaterThan(1100);
-    const missing = sul.filter(([id]) => !table.municipios[String(id)]).map(([, name, uf]) => `${name}/${uf}`);
-    expect(missing).toEqual([]);
+  const semCentroide = (region: RegionSlug) =>
+    regionRows
+      .filter(([, , uf]) => REGIONS[region].ufs.includes(uf))
+      .filter(([id]) => !table.municipios[String(id)])
+      .map(([, name, uf]) => `${name}/${uf}`);
+
+  test("every municipality of the Sul and of the Norte (the catalog's ids) has a centroid, so no covered city drops off the map", () => {
+    expect(regionRows.filter(([, , uf]) => REGIONS.sul.ufs.includes(uf)).length).toBeGreaterThan(1100);
+    expect(regionRows.filter(([, , uf]) => REGIONS.norte.ufs.includes(uf)).length).toBeGreaterThan(400);
+    expect(semCentroide("sul")).toEqual([]);
+    expect(semCentroide("norte")).toEqual([]);
+  });
+
+  test("the Centro-Oeste has ONE known gap: Boa Esperança do Norte (created in 2025, not in the IBGE mesh yet); the Federal District's administrative regions have no centroid either", () => {
+    // If this fails because the centroid table gained the municipality, the gap is closed: drop it from here and from SEM_MALHA in scripts/build-mapa-divisas.mts.
+    expect(semCentroide("centro-oeste")).toEqual(["Boa Esperança do Norte/MT"]);
+  });
+});
+
+describe("the region of a state (src/lib/mapa/regioes.ts)", () => {
+  test("every state of every region is on the map's state table, and belongs to the one region", () => {
+    const tabela = new Set((JSON.parse(read("data", "geo", "mapa-ufs.json")) as { features: { properties: { uf: string } }[] }).features.map((f) => f.properties.uf));
+    for (const r of REGION_SLUGS) {
+      for (const uf of REGIONS[r].ufs) {
+        expect(tabela.has(uf)).toBe(true);
+        expect(regiaoDaUf(uf)).toBe(r);
+      }
+    }
+  });
+
+  test("a state the store does not cover (Bahia) has no region, and the states of several regions come in the order given", () => {
+    expect(regiaoDaUf("BA")).toBeUndefined();
+    expect(ufsDasRegioes(["sul", "centro-oeste"])).toEqual(["PR", "SC", "RS", "DF", "GO", "MS", "MT"]);
+    expect(ufsDasRegioes([])).toEqual([]);
   });
 });
 
@@ -129,23 +160,29 @@ describe("buscar (the map's city search)", () => {
   });
 });
 
-describe("data/geo/mapa-divisas-sul.json", () => {
+describe.each([
+  { region: "sul" as const, minimo: 2500 },
+  { region: "norte" as const, minimo: 1000 },
+  { region: "centro-oeste" as const, minimo: 1000 },
+])("data/geo/mapa-divisas-$region.json", ({ region, minimo }) => {
   type Divisas = { features: { properties: { uf: string }; geometry: { type: string; coordinates: number[][][] } }[] };
-  const divisas = JSON.parse(read("data", "geo", "mapa-divisas-sul.json")) as Divisas;
+  const divisas = JSON.parse(read("data", "geo", `mapa-divisas-${region}.json`)) as Divisas;
   const ufs = JSON.parse(read("data", "geo", "mapa-ufs.json")) as { features: { properties: { uf: string; bbox: [number, number, number, number] } }[] };
 
-  test("has one set of borders per state of the Sul, as lines (never areas: every border exactly once)", () => {
-    expect(divisas.features.map((f) => f.properties.uf)).toEqual(["PR", "SC", "RS"]);
+  test("has one set of borders per state of the region, as lines (never areas: every border exactly once)", () => {
+    expect(divisas.features.map((f) => f.properties.uf)).toEqual(REGIONS[region].ufs);
     expect(divisas.features.every((f) => f.geometry.type === "MultiLineString")).toBe(true);
   });
 
   test("has about as many borders as the municipalities need, and every vertex lies inside its state's box", () => {
-    // 399 + 295 + 497 municipalities share roughly 2.7 borders each (3,273 at the time of writing): a drop under a thousand would be a broken build.
+    // The municipalities of a region share roughly 2.7 borders each (Sul 3,273; Norte 1,115; Centro-Oeste 1,249 at the time of writing): a drop under
+    // the floor would be a broken build. The Federal District is ONE municipality: it has no border inside it, an empty set and not an error.
     const linhas = divisas.features.reduce((n, f) => n + f.geometry.coordinates.length, 0);
-    expect(linhas).toBeGreaterThan(2500);
+    expect(linhas).toBeGreaterThan(minimo);
     const margem = 0.05;
     for (const f of divisas.features) {
       const [w, s, e, n] = ufs.features.find((u) => u.properties.uf === f.properties.uf)!.properties.bbox;
+      if (f.properties.uf !== "DF") expect(f.geometry.coordinates.length).toBeGreaterThan(0);
       for (const linha of f.geometry.coordinates) {
         expect(linha.length).toBeGreaterThanOrEqual(2);
         for (const [lon, lat] of linha) {
@@ -159,18 +196,65 @@ describe("data/geo/mapa-divisas-sul.json", () => {
   });
 });
 
-describe("paletaDaRegiao", () => {
-  test("takes the region's own colours from the theme (no second copy of a hex in the map)", () => {
-    const sul = paletaDaRegiao("sul");
-    expect(sul.primaria).toBe(REGION_THEME.sul.primary);
-    expect(sul.destaque).toBe(REGION_THEME.sul.accent);
-    // The ground is the warm wash of the hero (236 228 212), not a grey.
-    expect(sul.chao).toBe("#ece4d4");
-    for (const cor of Object.values(sul)) expect(cor).toMatch(/^#[0-9a-f]{6}$/);
+describe("paletaDoMapa", () => {
+  const paleta = paletaDoMapa();
+
+  test("takes every region's own colours from the theme (no second copy of a hex in the map)", () => {
+    for (const r of REGION_SLUGS) {
+      expect(paleta.regioes[r].primaria).toBe(REGION_THEME[r].primary);
+      expect(paleta.regioes[r].destaque).toBe(REGION_THEME[r].accent);
+      for (const cor of Object.values(paleta.regioes[r])) expect(cor).toMatch(/^#[0-9a-f]{6}$/);
+    }
+    for (const cor of [paleta.chao, paleta.terra, paleta.foraTerra, paleta.foraLinha, paleta.foraTexto]) expect(cor).toMatch(/^#[0-9a-f]{6}$/);
   });
 
-  test("another region gets its own palette", () => {
-    expect(paletaDaRegiao("norte").primaria).toBe(REGION_THEME.norte.primary);
-    expect(paletaDaRegiao("norte").primaria).not.toBe(paletaDaRegiao("sul").primaria);
+  test("a map of the Sul alone keeps the Sul's own warm ground (236 228 212), as before the other regions joined", () => {
+    expect(paletaDoMapa(["sul"]).chao).toBe("#ece4d4");
+  });
+
+  test("the three regions are told apart, and the ground is the blend of their warm washes (between the lightest and the darkest), not a grey", () => {
+    expect(new Set(REGION_SLUGS.map((r) => paleta.regioes[r].primaria)).size).toBe(3);
+    const canais = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+    const washes = REGION_SLUGS.map((r) => REGION_THEME[r].heroWash.split(" ").map(Number));
+    canais(paleta.chao).forEach((valor, i) => {
+      expect(valor).toBeGreaterThanOrEqual(Math.min(...washes.map((w) => w[i])));
+      expect(valor).toBeLessThanOrEqual(Math.max(...washes.map((w) => w[i])));
+    });
+    const [r, g, b] = canais(paleta.chao);
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b);
+  });
+});
+
+describe("the layers of the map (estilo.ts)", () => {
+  const lista = camadas(paletaDoMapa());
+  /** Every expression of a layer's paint, as text. */
+  const pinturas = lista.flatMap((l) => Object.entries(("paint" in l ? l.paint : undefined) ?? {}).map(([nome, v]) => ({ id: l.id, nome, texto: JSON.stringify(v) })));
+
+  test("has a set of layers per region, with unique ids, and every tappable layer exists", () => {
+    const ids = lista.map((l) => l.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const r of REGION_SLUGS) for (const base of ["uf-com", "divisas", "uf-linha-com", "uf-selecao", "agrupamento", "cidade"]) expect(ids).toContain(`${base}-${r}`);
+    for (const id of CAMADAS_TOCAVEIS) expect(ids).toContain(id);
+    // The labels of the states with designs change with the zoom (initials, then initials + count) and the tiny state has its own, later one.
+    for (const id of ["uf-rotulo-sigla", "uf-rotulo-com", "uf-rotulo-pequeno"]) expect(ids).toContain(id);
+  });
+
+  test("no colour depends on the zoom AND on a property: MapLibre would blend it at whole zoom levels and the fade to paper would no longer be short", () => {
+    const misturadas = pinturas.filter((p) => p.texto.includes('"zoom"') && p.texto.includes('"get"')).map((p) => `${p.id}.${p.nome}`);
+    expect(misturadas).toEqual([]);
+  });
+});
+
+describe("zoomDeRepouso (where a tapped state may be framed)", () => {
+  test("never farther than the cities show, never inside the band where the state is half faded to paper", () => {
+    expect(zoomDeRepouso(3.76)).toBe(4.9); // Amazonas on a phone: held where the cities exist
+    expect(zoomDeRepouso(4.8)).toBe(4.9); // inside the label → cities swap
+    expect(zoomDeRepouso(5.68)).toBe(5.55); // the nearer side of the fade is the one before it: the whole state stays in view
+    expect(zoomDeRepouso(5.95)).toBe(6);
+  });
+
+  test("leaves every other zoom as it is (the Sul's resting views were tuned and do not move)", () => {
+    for (const z of [4.93, 5.46, 5.55, 6, 6.16, 6.59, 6.86, 9.35]) expect(zoomDeRepouso(z)).toBe(z);
   });
 });

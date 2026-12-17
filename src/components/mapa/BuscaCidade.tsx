@@ -1,16 +1,17 @@
 "use client";
 
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { minhaCidadeHref } from "@/lib/catalog/city-finder-shared";
 import type { RegionSlug } from "@/lib/geo/regions";
 import { buscar, indexar } from "@/lib/mapa/busca";
 import type { MapaPonto } from "@/lib/mapa/pontos";
 import styles from "./mapa.module.css";
 
 /**
- * Search by city name (the matching is src/lib/mapa/busca.ts). Picking one is the same as tapping its dot: the panel opens on it and the map
+ * Search by city name, across every region on the map (the matching is src/lib/mapa/busca.ts; `regiaoPadrao` is only where "Quero minha cidade" opens). Picking one is the same as tapping its dot: the panel opens on it and the map
  * zooms to it (`onEscolher`). A combobox: arrows move, Enter picks, Escape closes.
  */
-export function BuscaCidade({ region, cidades, onEscolher }: { region: RegionSlug; cidades: readonly MapaPonto[]; onEscolher: (p: MapaPonto) => void }) {
+export function BuscaCidade({ regiaoPadrao, cidades, onEscolher }: { regiaoPadrao: RegionSlug; cidades: readonly MapaPonto[]; onEscolher: (p: MapaPonto) => void }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [texto, setTexto] = useState("");
@@ -128,7 +129,7 @@ export function BuscaCidade({ region, cidades, onEscolher }: { region: RegionSlu
         ) : (
           <p className={styles.semResultado} role="status">
             Nenhuma cidade com esse nome por aqui.{" "}
-            <a className={styles.botaoTexto} href={`/${region}/minha-cidade`} onMouseDown={(e) => e.preventDefault()}>
+            <a className={styles.botaoTexto} href={minhaCidadeHref(regiaoPadrao)} onMouseDown={(e) => e.preventDefault()}>
               Quero minha cidade
             </a>
           </p>

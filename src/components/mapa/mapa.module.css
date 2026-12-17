@@ -206,6 +206,28 @@
   border-color: var(--region-primary);
   color: #fff;
 }
+/* The key of the regions (the opening panel, when the map holds more than one): a swatch in the region's own colour, which the button's inline
+   `--region-primary` sets. On hover the chip is filled with it, like every chip, so the swatch gives way to the white of the text. */
+.chipRegiao::before {
+  content: "";
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  background: var(--region-primary);
+  border: 1px solid #fff;
+  outline: 1px solid var(--region-primary);
+}
+.chipRegiao:hover::before {
+  background: #fff;
+  outline-color: #fff;
+}
+.chipNum {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+.chipRegiao:hover .chipNum {
+  color: #fff;
+}
 
 /* ---- city search: a field under the panel's top bar, its matches in the flow right below (never a floating list: the panel clips it) ---- */
 .busca {

@@ -14,6 +14,6 @@ const MapaCidades = dynamic(() => import("./MapaCidades"), {
   ),
 });
 
-export function MapaLoader({ region, ufsDaRegiao }: { region: RegionSlug; ufsDaRegiao: readonly string[] }) {
-  return <MapaCidades region={region} ufsDaRegiao={ufsDaRegiao} />;
+export function MapaLoader({ regioes }: { regioes: readonly RegionSlug[] }) {
+  return <MapaCidades regioes={regioes} />;
 }

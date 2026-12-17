@@ -17,6 +17,8 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 180_000,
     env: {
+      // The interactive map (/mapa) holds every launched region at once: with Norte and Centro-Oeste launched here it is the three-region case.
+      MAPA_CIDADES: "on",
       SITE_CONFIG_HOME: "on",
       SITE_CONFIG_DIR: path.resolve("tests/e2e-regions/fixtures"),
       NEXT_PUBLIC_MEASUREMENT_REQUIRES_CONSENT: "true",

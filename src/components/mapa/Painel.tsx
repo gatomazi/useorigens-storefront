@@ -2,9 +2,12 @@
 
 import Image from "next/image";
 import type { CityJourneyData } from "@/lib/catalog/city-journey";
+import { minhaCidadeHref } from "@/lib/catalog/city-finder-shared";
 import { formatPrice, numberPt, pluralCidades } from "@/lib/format";
-import type { RegionSlug } from "@/lib/geo/regions";
+import { REGIONS, type RegionSlug } from "@/lib/geo/regions";
 import type { MapaPonto } from "@/lib/mapa/pontos";
+import { regiaoDaUf } from "@/lib/mapa/regioes";
+import { regionThemeStyle } from "@/lib/theme/region-theme";
 import { BuscaCidade } from "./BuscaCidade";
 import styles from "./mapa.module.css";
 import type { DadosMapa, Selecao } from "./tipos";
@@ -16,13 +19,15 @@ export type EstadoJornada =
   | { status: "ok"; data: CityJourneyData };
 
 type Props = {
-  region: RegionSlug;
+  /** The regions on the map (Sul first). */
+  regioes: readonly RegionSlug[];
   dados: DadosMapa | null;
   sel: Selecao | null;
   jornada: EstadoJornada;
   onCidade: (ponto: MapaPonto) => void;
   onFechar: () => void;
-  onRegiao: () => void;
+  /** Back to the whole map, or to one region of it. */
+  onRegiao: (regiao?: RegionSlug) => void;
   onRepetir: () => void;
 };
 
@@ -33,8 +38,11 @@ const MODELOS = (n: number) => `${numberPt.format(n)} ${n === 1 ? "modelo" : "mo
  * nothing picked (how the map works), a state, a city. A state without designs says so and points to "Quero minha cidade" instead of
  * going quiet; every path ends in the store (the city page or an INK product), the same destinations as the "Sua cidade" journey.
  */
-export function Painel({ region, dados, sel, jornada, onCidade, onFechar, onRegiao, onRepetir }: Props) {
-  const lojaHref = `/${region}`;
+export function Painel({ regioes, dados, sel, jornada, onCidade, onFechar, onRegiao, onRepetir }: Props) {
+  // One region: its store. Several: the page where you pick the region.
+  const lojaHref = regioes.length === 1 ? `/${regioes[0]}` : "/";
+  const verTudo = () => onRegiao();
+  const rotuloTudo = regioes.length === 1 ? "Ver a região toda" : "Ver o mapa todo";
   return (
     <aside className={styles.painel} data-estado={sel?.tipo ?? "vazio"} aria-label="Detalhes do que está no mapa" aria-live="polite">
       <div className={styles.painelTopo}>
@@ -47,20 +55,26 @@ export function Painel({ region, dados, sel, jornada, onCidade, onFechar, onRegi
           </button>
         )}
       </div>
-      {dados && <BuscaCidade region={region} cidades={dados.cidades} onEscolher={onCidade} />}
+      {dados && <BuscaCidade regiaoPadrao={regioes[0]} cidades={dados.cidades} onEscolher={onCidade} />}
       {!dados ? null : sel === null ? (
-        <Inicio dados={dados} onRegiao={onRegiao} />
+        <Inicio dados={dados} regioes={regioes} onRegiao={onRegiao} rotuloTudo={rotuloTudo} onTudo={verTudo} />
       ) : sel.tipo === "uf" ? (
-        <Estado region={region} dados={dados} uf={sel.uf} onCidade={onCidade} onRegiao={onRegiao} />
+        <Estado regioes={regioes} dados={dados} uf={sel.uf} onCidade={onCidade} onTudo={verTudo} rotuloTudo={rotuloTudo} />
       ) : (
-        <Cidade jornada={jornada} onRegiao={onRegiao} onRepetir={onRepetir} />
+        <Cidade jornada={jornada} onTudo={verTudo} rotuloTudo={rotuloTudo} onRepetir={onRepetir} />
       )}
     </aside>
   );
 }
 
-function Inicio({ dados, onRegiao }: { dados: DadosMapa; onRegiao: () => void }) {
+function Inicio({ dados, regioes, onRegiao, rotuloTudo, onTudo }: { dados: DadosMapa; regioes: readonly RegionSlug[]; onRegiao: (r: RegionSlug) => void; rotuloTudo: string; onTudo: () => void }) {
   const modelos = dados.cidades.reduce((soma, c) => soma + c.m, 0);
+  // With several regions the colours mean something: the key says which is which, and each one is also a way to go to that region.
+  const porRegiao = new Map<RegionSlug, number>();
+  for (const c of dados.cidades) {
+    const r = regiaoDaUf(c.u);
+    if (r) porRegiao.set(r, (porRegiao.get(r) ?? 0) + 1);
+  }
   return (
     <div className={styles.corpo}>
       <h1 className={styles.titulo}>Mapa das origens</h1>
@@ -70,16 +84,30 @@ function Inicio({ dados, onRegiao }: { dados: DadosMapa; onRegiao: () => void })
       <p className={styles.numeros}>
         {pluralCidades(dados.cidades.length)} · {MODELOS(modelos)}
       </p>
+      {regioes.length > 1 && (
+        <ul className={styles.chips} aria-label="Regiões no mapa">
+          {regioes.map((r) => (
+            <li key={r}>
+              {/* The button carries its own region's colours (the swatch and the hover), whatever the panel wears. */}
+              <button type="button" className={`${styles.chip} ${styles.chipRegiao}`} style={regionThemeStyle(r)} onClick={() => onRegiao(r)}>
+                {REGIONS[r].name} <span className={styles.chipNum}>{numberPt.format(porRegiao.get(r) ?? 0)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className={styles.acoes}>
-        <button type="button" className={styles.botaoTexto} onClick={onRegiao}>
-          Ver a região toda
+        <button type="button" className={styles.botaoTexto} onClick={onTudo}>
+          {rotuloTudo}
         </button>
       </div>
     </div>
   );
 }
 
-function Estado({ region, dados, uf, onCidade, onRegiao }: { region: RegionSlug; dados: DadosMapa; uf: string; onCidade: (p: MapaPonto) => void; onRegiao: () => void }) {
+function Estado({ regioes, dados, uf, onCidade, onTudo, rotuloTudo }: { regioes: readonly RegionSlug[]; dados: DadosMapa; uf: string; onCidade: (p: MapaPonto) => void; onTudo: () => void; rotuloTudo: string }) {
+  // The state's own region; a state the store does not cover (Bahia) has none, and "Quero minha cidade" opens in the first region on the map.
+  const region = regiaoDaUf(uf);
   const nome = dados.nomesUf[uf] ?? uf;
   const stats = dados.statsUf.get(uf);
   if (!stats) {
@@ -88,10 +116,10 @@ function Estado({ region, dados, uf, onCidade, onRegiao }: { region: RegionSlug;
         <h2 className={styles.titulo}>{nome}</h2>
         <p className={styles.texto}>Ainda não temos camisetas de {nome}. Quer ver a sua cidade por aqui? Conte para a gente.</p>
         <div className={styles.acoes}>
-          <a className={styles.botao} href={`/${region}/minha-cidade`}>
+          <a className={styles.botao} href={minhaCidadeHref(region ?? regioes[0])}>
             Quero minha cidade
           </a>
-          <button type="button" className={styles.botaoTexto} onClick={onRegiao}>
+          <button type="button" className={styles.botaoTexto} onClick={onTudo}>
             Voltar às camisetas
           </button>
         </div>
@@ -120,18 +148,18 @@ function Estado({ region, dados, uf, onCidade, onRegiao }: { region: RegionSlug;
         </>
       )}
       <div className={styles.acoes}>
-        <a className={styles.botao} href={`/${region}/${uf.toLowerCase()}`}>
+        <a className={styles.botao} href={`/${region ?? regioes[0]}/${uf.toLowerCase()}`}>
           Ver as camisetas de {nome}
         </a>
-        <button type="button" className={styles.botaoTexto} onClick={onRegiao}>
-          Ver a região toda
+        <button type="button" className={styles.botaoTexto} onClick={onTudo}>
+          {rotuloTudo}
         </button>
       </div>
     </div>
   );
 }
 
-function Cidade({ jornada, onRegiao, onRepetir }: { jornada: EstadoJornada; onRegiao: () => void; onRepetir: () => void }) {
+function Cidade({ jornada, onTudo, rotuloTudo, onRepetir }: { jornada: EstadoJornada; onTudo: () => void; rotuloTudo: string; onRepetir: () => void }) {
   if (jornada.status === "idle" || jornada.status === "carregando") {
     return (
       <div className={styles.corpo} aria-busy="true">
@@ -152,8 +180,8 @@ function Cidade({ jornada, onRegiao, onRepetir }: { jornada: EstadoJornada; onRe
           <button type="button" className={styles.botao} onClick={onRepetir}>
             Tentar de novo
           </button>
-          <button type="button" className={styles.botaoTexto} onClick={onRegiao}>
-            Ver a região toda
+          <button type="button" className={styles.botaoTexto} onClick={onTudo}>
+            {rotuloTudo}
           </button>
         </div>
       </div>
@@ -190,8 +218,8 @@ function Cidade({ jornada, onRegiao, onRepetir }: { jornada: EstadoJornada; onRe
         <a className={styles.botao} href={place.page}>
           Ver tudo de {place.name}
         </a>
-        <button type="button" className={styles.botaoTexto} onClick={onRegiao}>
-          Ver a região toda
+        <button type="button" className={styles.botaoTexto} onClick={onTudo}>
+          {rotuloTudo}
         </button>
       </div>
     </>

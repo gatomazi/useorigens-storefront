@@ -3,21 +3,6 @@ import { expect, test, type Page } from "@playwright/test";
 // The interactive map (/mapa) is WebGL: headless Chromium needs the software renderer or every canvas stays blank.
 test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"] } });
 
-declare global {
-  interface Window {
-    __mapa?: {
-      loaded(): boolean;
-      isMoving(): boolean;
-      areTilesLoaded(): boolean;
-      getZoom(): number;
-      jumpTo(o: { zoom: number; center: [number, number] }): void;
-      panBy(offset: [number, number], o: { duration: number }): void;
-      project(c: [number, number]): { x: number; y: number };
-      querySourceFeatures(s: string): { properties: Record<string, unknown>; geometry: { coordinates: [number, number] } }[];
-    };
-  }
-}
-
 async function abrir(page: Page) {
   await page.goto("/mapa");
   await page.waitForFunction(() => window.__mapa?.loaded(), null, { timeout: 60_000 });

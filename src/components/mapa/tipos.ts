@@ -7,7 +7,8 @@ export type Selecao = { tipo: "uf"; uf: string } | { tipo: "cidade"; u: string; 
 export type StatsUf = { c: number; m: number };
 
 export type DadosMapa = {
-  region: RegionSlug;
+  /** The regions that answered, Sul first: what is on the map. */
+  regioes: RegionSlug[];
   cidades: MapaPonto[];
   /** GeoJSON of the 27 states with `c` (cities with designs) and `m` (designs summed) added, and the label text. */
   ufs: GeoJSON.FeatureCollection;

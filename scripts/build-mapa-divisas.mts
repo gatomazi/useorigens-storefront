@@ -33,6 +33,10 @@ for (const [id, , uf] of municipios) {
   countOfUf.set(uf, (countOfUf.get(uf) ?? 0) + 1);
 }
 
+// Municipalities the table knows and the published IBGE mesh does not (yet): Boa Esperança do Norte (MT) was created in 2025. It has no borders to
+// draw and no centroid either (data/geo/centroides.json), so it is missing from the map as a whole, not only from its borders.
+const SEM_MALHA: Readonly<Record<string, number>> = { MT: 1 };
+
 type Geometry = { type: string; arcs?: unknown };
 type Topology = {
   transform: { scale: [number, number]; translate: [number, number] };
@@ -83,8 +87,9 @@ for (const uf of REGIONS[REGIAO].ufs) {
   if (topology.arcs === undefined || topology.transform === undefined) throw new Error(`IBGE mesh for ${uf} is not a quantized TopoJSON`);
 
   const geometries = Object.values(topology.objects).flatMap((o) => o.geometries ?? []);
-  if (geometries.length !== countOfUf.get(uf)) {
-    throw new Error(`${uf}: the mesh has ${geometries.length} municipalities, the municipal table ${countOfUf.get(uf)}`);
+  const esperados = (countOfUf.get(uf) ?? 0) - (SEM_MALHA[uf] ?? 0);
+  if (geometries.length !== esperados) {
+    throw new Error(`${uf}: the mesh has ${geometries.length} municipalities, the municipal table ${countOfUf.get(uf)} (${SEM_MALHA[uf] ?? 0} known without a mesh)`);
   }
   const uses = new Map<number, number>();
   for (const g of geometries) for (const i of arcsOf(g)) uses.set(i, (uses.get(i) ?? 0) + 1);
