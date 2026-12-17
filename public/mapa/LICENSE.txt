@@ -1,0 +1,4 @@
+maplibre-gl-worker.mjs: the web worker of MapLibre GL JS 6.22.0 (BSD 3-Clause, https://github.com/maplibre/maplibre-gl-js/blob/v6.22.0/LICENSE.txt),
+copied unchanged from node_modules/maplibre-gl/dist/. The bundler cannot emit this worker for the browser build, so the map loads it from here
+(setWorkerUrl in src/components/mapa/MapaCidades.tsx). It MUST be the same version as the maplibre-gl package: when you upgrade the package, run
+`npm run mapa:worker` and commit the file (tests/unit/mapa-worker.test.ts fails while they differ).

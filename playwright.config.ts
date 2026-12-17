@@ -23,6 +23,6 @@ export default defineConfig({
     // (src/lib/consent/policy.ts); that mode is covered by unit tests and by scripts/smoke-home-config.mts on a production build.
     // The design's own page is closed in production (it redirects to INK, src/lib/catalog/design-page.ts); this suite exercises the page itself, which is kept
     // for the day INK has a headless checkout, so it runs with the page open. The closed mode has its own suite (playwright.design-page.config.ts).
-    env: { DESIGN_PAGE: "on", NEXT_PUBLIC_META_PIXEL_ID: "1558923262073052", NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-8GYTEJ1F77", NEXT_PUBLIC_MEASUREMENT_REQUIRES_CONSENT: "true" },
+    env: { MAPA_CIDADES: "on", DESIGN_PAGE: "on", NEXT_PUBLIC_META_PIXEL_ID: "1558923262073052", NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-8GYTEJ1F77", NEXT_PUBLIC_MEASUREMENT_REQUIRES_CONSENT: "true" },
   },
 });

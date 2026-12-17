@@ -1,0 +1,3 @@
+OpenSans-Semibold/0-255.pbf: the Latin-1 glyph range (every Portuguese accent) of Open Sans Semibold, rendered to SDF glyphs by the
+MapLibre demo font set (https://github.com/maplibre/demotiles). Open Sans is licensed under the Apache License 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). Self-hosted so the map never calls a third-party server.
