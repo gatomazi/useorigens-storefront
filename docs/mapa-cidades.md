@@ -68,9 +68,9 @@ tem o chão do Sul (`#ece4d4`), como antes.
 | `GET /api/mapa/estados` | esse arquivo, com cache de 1 dia no navegador e 1 semana na CDN |
 | `data/geo/mapa-divisas-<região>.json` | (sul, norte, centro-oeste) as **divisas internas** entre os municípios (um MultiLineString por estado): da malha municipal do IBGE (TopoJSON), mantendo só os arcos compartilhados por dois municípios, então cada divisa aparece **uma vez** (polígonos desenhariam duas, e uma linha translúcida dobraria de opacidade) e o contorno do estado e a costa ficam com as camadas dos estados. Gerado por `npm run mapa:divisas -- --regiao=norte` (`scripts/build-mapa-divisas.mts`, também `--qualidade=`); nunca baixado em tempo de execução. O DF é um município só: conjunto vazio, não erro. Boa Esperança do Norte (MT, criado em 2025) ainda não está na malha do IBGE (`SEM_MALHA` no script) |
 | `GET /api/mapa/<região>/divisas` | esse arquivo (404 para região sem arquivo ou não lançada), mesmo cache de `estados`. O mapa só o busca **depois do primeiro quadro pronto** (`idle`), uma região por vez (o Sul não espera o Norte): é decoração, a abertura não espera por ele e, se falhar, estados e cidades seguem funcionando |
-| `GET /api/mapa/<região>` | (uma por região lançada; o mapa pede todas em paralelo e, se uma falhar, segue com as outras) cidades com estampa à venda: nome, UF, slug, lat/lon (centroide do município), nº de modelos e posição na vitrine. ISR de 1 h, como `/api/cidades/<região>`; 503 sem cache enquanto o catálogo não está pronto |
-| `src/lib/mapa/busca.ts` | a busca por nome (pura, com teste): sem acento, início do nome antes de "no meio", vitrine desempata, "gramado rs" separa cidades de mesmo nome |
-| `src/lib/mapa/pontos.ts` | a junção lugar → centroide (pura, com teste). Lugar sem centroide (**as 35 RAs do DF, 102 produtos**, e Boa Esperança do Norte/MT) fica fora do mapa em vez de ir para um lugar errado: o DF aparece só com Brasília (1 cidade, 2 modelos) |
+| `GET /api/mapa/<região>` | (uma por região lançada; o mapa pede todas em paralelo e, se uma falhar, segue com as outras) cidades com estampa à venda: nome, UF, slug, lat/lon (centroide do município), nº de modelos e posição na vitrine; mais `sp`, os lugares com estampa **sem centroide** (só a busca os lista: ver `pontos.ts`). ISR de 1 h, como `/api/cidades/<região>`; 503 sem cache enquanto o catálogo não está pronto |
+| `src/lib/mapa/busca.ts` | a busca por nome (pura, com teste): sem acento, início do nome antes de "no meio", vitrine desempata (depois o nome, depois o estado), "gramado rs" separa cidades de mesmo nome. Busca nas cidades com ponto **e** nos lugares sem ponto |
+| `src/lib/mapa/pontos.ts` | a junção lugar → centroide (pura, com teste). Lugar sem centroide (**as 35 RAs do DF, 104 produtos com Boa Esperança do Norte/MT**) não vira ponto: não vai para um lugar errado. `lugaresSemPonto` lista esses lugares à parte (`MapaSemPonto`, resposta `sp`); o mapa mostra o DF só com Brasília (1 cidade, 2 modelos), e as RAs aparecem **na busca** |
 | `src/lib/mapa/regioes.ts` | a região de um estado (`regiaoDaUf`) e os estados de um conjunto de regiões (pura, com teste): o que um toque pertence é a região do **estado**, não um parâmetro |
 
 Trocar a biblioteca do mapa (MapLibre → d3, por exemplo) só mexe em `src/components/mapa/`.
@@ -92,19 +92,24 @@ Trocar a biblioteca do mapa (MapLibre → d3, por exemplo) só mexe em `src/comp
 ## Testes
 
 - `tests/unit/mapa.test.ts`: junção com os dados reais (toda cidade do Sul e do Norte tem centroide; a única lacuna do Centro-Oeste é Boa Esperança do Norte), a região de cada estado,
-  integridade dos 27 estados e das divisas das três regiões (só linhas, tudo dentro da caixa do estado, DF vazio), a busca (acento, ordem, desempate, limite), a paleta vinda do tema
+  integridade dos 27 estados e das divisas das três regiões (só linhas, tudo dentro da caixa do estado, DF vazio), a busca (acento, ordem, desempate, limite, lugares sem ponto) e `lugaresSemPonto`, a paleta vinda do tema
   (chão do Sul sozinho = `#ece4d4`), as camadas (ids únicos, um conjunto por região, **nenhuma cor com zoom e propriedade juntos**), o zoom de repouso e a versão do worker.
 - `tests/e2e/mapa.spec.ts` (o `playwright.config.ts` sobe o servidor com `MAPA_CIDADES=on`, só o Sul lançado; WebGL headless pede `--use-angle=swiftshader`): é a regressão do
   comportamento de uma região só: abertura, divisas carregadas e chão da paleta, toque num estado afastado (um agrupamento invisível interceptava o toque), estado sem estampa,
   cidade → modelos → INK, busca (acento, teclado, sem resultado), fechar, celular (folha embaixo, busca em tela cheia e "Cancelar").
+- **Rodar o e2e do Sul com o `next dev` frio, numa máquina muito carregada, falhou aqui** em "Fechar e Ver a região toda" (4 de 4): o mapa voltava à abertura e o painel perdia a seleção no meio do
+  teste (provavelmente o Next recarregando a página depois da primeira compilação; não confirmei a causa). Com o servidor aquecido (abrir `/mapa` e a API uma vez no servidor que o Playwright
+  reaproveita, `reuseExistingServer`) passaram 10 de 10. Se falhar só ali, aquecer e rodar de novo antes de procurar bug.
 - `tests/e2e-regions/mapa-regioes.spec.ts` (`playwright.regions.config.ts`: CMS ligado e Norte/Centro-Oeste lançados): as três regiões juntas: legenda e totais, cor de cada região,
-  toque em PA e GO (link na região do estado, cor do painel, repouso fora das faixas), busca "belem" e "goiania" (cada uma no endpoint da sua região), Bahia, divisas das três regiões,
+  toque em PA e GO (link na região do estado, cor do painel, repouso fora das faixas), busca "belem" e "goiania" (cada uma no endpoint da sua região), busca "ceilandia" (RA do DF, sem ponto: enquadra o DF, contorna, abre a jornada) e "boa esperança do norte", Bahia, divisas das três regiões,
   a legenda leva à região, "Ver o mapa todo" depois de um toque volta ao enquadramento da abertura (regressão do padding), e no celular os maiores estados mostram cidades.
 
 ## Limites conhecidos / próximos passos
 
-- **DF:** as 35 RAs (Taguatinga, Ceilândia…; 102 produtos) não têm centroide (o IBGE só publica o município de Brasília), então não são pontos do mapa nem entram na busca por nome:
-  o DF aparece com "1 cidade". Resolver pede uma fonte de coordenadas das RAs (a malha oficial do GDF, por exemplo); inventar coordenada está fora de questão.
+- **DF:** as 35 RAs (Taguatinga, Ceilândia…) não têm centroide (o IBGE só publica o município de Brasília), então não são pontos do mapa. Elas (e Boa Esperança do Norte/MT, a única
+  cidade sem malha) **entram na busca, sem ponto**: escolher uma enquadra o estado (nunca mais perto que uma cidade, zoom 8,4), contorna o estado com a cor da região (não há ponto para
+  acender) e abre o painel dela, com o `/api/cidades/<região>/<uf>/<slug>` de sempre (o subtítulo diz "Distrito Federal · Região Administrativa"). Os totais do painel de abertura e a
+  contagem do estado ("1 cidade" no DF) contam só o que tem ponto. Pôr as RAs como pontos pede uma fonte de coordenadas (a malha oficial do GDF, por exemplo); inventar coordenada está fora de questão.
 - Norte e Centro-Oeste só aparecem se o CMS as lançar (`launchedRegions()`); em produção, hoje, depende do que está publicado. Sem o CMS ligado, o mapa é o do Sul, como antes.
 - Sem medição (GA4): nenhum evento `origens_mapa_*` ainda.
 - A busca (campo com setas/Enter) é a alternativa de teclado para escolher a cidade; o MapLibre aceita setas e +/- com o mapa focado.

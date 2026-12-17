@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CityJourneyData } from "@/lib/catalog/city-journey";
 import { pluralCidades } from "@/lib/format";
 import { REGION_SLUGS, type RegionSlug } from "@/lib/geo/regions";
-import type { MapaPonto, MapaPontos } from "@/lib/mapa/pontos";
+import type { MapaPonto, MapaPontos, MapaSemPonto } from "@/lib/mapa/pontos";
 import { regiaoDaUf, ufsDasRegioes } from "@/lib/mapa/regioes";
 import { CAMADAS_TOCAVEIS, CIDADE_SEM_SELECAO, CONTAGEM_POR_REGIAO, camadas, estiloBase, filtroSelecaoUf, idSelecaoUf, paletaDoMapa, zoomDeRepouso } from "./estilo";
 import { Painel, type EstadoJornada } from "./Painel";
@@ -25,7 +25,7 @@ const LARGURA_DESKTOP = 900;
 type Estatico = { type: "FeatureCollection"; features: GeoJSON.Feature[] };
 
 /** The state outlines with what the style reads from each: its region, how many cities/designs the store has there and the label's second line. */
-function prepararDados(regioes: RegionSlug[], pontos: MapaPonto[], estados: GeoJSON.FeatureCollection): DadosMapa {
+function prepararDados(regioes: RegionSlug[], pontos: MapaPonto[], semPonto: MapaSemPonto[], estados: GeoJSON.FeatureCollection): DadosMapa {
   const statsUf = new Map<string, StatsUf>();
   for (const p of pontos) {
     const atual = statsUf.get(p.u) ?? { c: 0, m: 0 };
@@ -42,7 +42,7 @@ function prepararDados(regioes: RegionSlug[], pontos: MapaPonto[], estados: GeoJ
     const c = statsUf.get(uf)?.c ?? 0;
     return { ...f, properties: { ...f.properties, r: regiaoDaUf(uf), c, m: statsUf.get(uf)?.m ?? 0, sub: c > 0 ? pluralCidades(c) : "", ordem: ordenados.indexOf(f), pequena: areaDaCaixa(f.properties?.bbox) < AREA_PEQUENA } };
   });
-  return { regioes, cidades: pontos, ufs: { type: "FeatureCollection", features }, statsUf, nomesUf };
+  return { regioes, cidades: pontos, semPonto, ufs: { type: "FeatureCollection", features }, statsUf, nomesUf };
 }
 
 function caixaDasUfs(ufs: GeoJSON.FeatureCollection, lista: readonly string[]): [number, number, number, number] {
@@ -135,6 +135,7 @@ export default function MapaCidades({ regioes }: { regioes: readonly RegionSlug[
         const montado = prepararDados(
           carregadas.map((c) => c.region),
           carregadas.flatMap((c) => c.cities),
+          carregadas.flatMap((c) => c.sp ?? []),
           estados,
         );
         dadosRef.current = montado;
@@ -274,9 +275,10 @@ export default function MapaCidades({ regioes }: { regioes: readonly RegionSlug[
     if (!map) return;
     const aplicar = () => {
       if (!map.getLayer(idSelecaoUf("sul"))) return;
-      const uf = sel?.tipo === "uf" ? sel.uf : "";
+      // A place without a dot (a Federal District administrative region) outlines its state: there is no dot to light up.
+      const uf = sel?.tipo === "uf" ? sel.uf : sel?.tipo === "cidade" && sel.semPonto ? sel.u : "";
       for (const r of REGION_SLUGS) map.setFilter(idSelecaoUf(r), filtroSelecaoUf(r, uf));
-      map.setFilter("cidade-selecao", sel?.tipo === "cidade" ? ["all", ["!", ["has", "point_count"]], ["==", ["get", "u"], sel.u], ["==", ["get", "s"], sel.s]] : CIDADE_SEM_SELECAO);
+      map.setFilter("cidade-selecao", sel?.tipo === "cidade" && !sel.semPonto ? ["all", ["!", ["has", "point_count"]], ["==", ["get", "u"], sel.u], ["==", ["get", "s"], sel.s]] : CIDADE_SEM_SELECAO);
     };
     if (map.isStyleLoaded() && map.getLayer(idSelecaoUf("sul"))) aplicar();
     else map.once("idle", aplicar);
@@ -314,11 +316,18 @@ export default function MapaCidades({ regioes }: { regioes: readonly RegionSlug[
   );
 
   const irParaCidade = useCallback(
-    (p: MapaPonto) => {
-      escolher({ tipo: "cidade", u: p.u, s: p.s });
-      mapRef.current?.easeTo({ center: [p.lo, p.la], zoom: Math.max(mapRef.current.getZoom(), ZOOM_CIDADE), duration: duracao(), padding: margem(true) });
+    (p: MapaPonto | MapaSemPonto) => {
+      if ("la" in p) {
+        escolher({ tipo: "cidade", u: p.u, s: p.s });
+        mapRef.current?.easeTo({ center: [p.lo, p.la], zoom: Math.max(mapRef.current.getZoom(), ZOOM_CIDADE), duration: duracao(), padding: margem(true) });
+        return;
+      }
+      // No position to go to (and none is made up): the camera frames the state it is in, never closer than a city is framed, and its outline marks it.
+      escolher({ tipo: "cidade", u: p.u, s: p.s, semPonto: true });
+      const caixa = dadosRef.current?.ufs.features.find((u) => u.properties?.uf === p.u)?.properties?.bbox as Caixa | undefined;
+      if (caixa) enquadrar(caixa, true, (zoom) => Math.min(zoomDeRepouso(zoom), ZOOM_CIDADE));
     },
-    [escolher, margem],
+    [escolher, margem, enquadrar],
   );
 
   // The panel wears the colour of the region of what is picked; with nothing picked, the brand's own, unless the map holds a single region.

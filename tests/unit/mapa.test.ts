@@ -5,7 +5,7 @@ import { CAMADAS_TOCAVEIS, camadas, paletaDoMapa, zoomDeRepouso } from "@/compon
 import type { CentroidTable } from "@/lib/geo/centroids";
 import { REGION_SLUGS, REGIONS, type RegionSlug } from "@/lib/geo/regions";
 import { buscar, indexar } from "@/lib/mapa/busca";
-import { pontosDoMapa, type MapaLugar, type MapaPonto } from "@/lib/mapa/pontos";
+import { lugaresSemPonto, pontosDoMapa, type MapaLugar, type MapaPonto, type MapaSemPonto } from "@/lib/mapa/pontos";
 import { regiaoDaUf, ufsDasRegioes } from "@/lib/mapa/regioes";
 import { REGION_THEME } from "@/lib/theme/region-theme";
 
@@ -40,6 +40,27 @@ describe("pontosDoMapa", () => {
     const out = pontosDoMapa([lugar("2", "Zeta", "SC", "zeta"), lugar("1", "Beta", "RS", "beta")], centroids, () => 1, featured);
     expect(out.find((p) => p.s === "zeta")?.d).toBe(2);
     expect(out.find((p) => p.s === "beta")).not.toHaveProperty("d");
+  });
+});
+
+describe("lugaresSemPonto (the places with designs that the map has no dot for)", () => {
+  const centroids = { "1": [-10, -50, 5] } as const;
+
+  test("lists exactly what pontosDoMapa leaves out for lack of a centroid, with its design count and no position", () => {
+    const places = [lugar("1", "Com ponto", "GO", "com-ponto"), lugar("9", "Taguatinga", "DF", "taguatinga"), lugar("8", "Ceilândia", "DF", "ceilandia"), lugar("7", "Sem modelo", "DF", "vazio")];
+    const designs = (id: string) => (id === "7" ? 0 : id === "8" ? 3 : 2);
+    expect(lugaresSemPonto(places, centroids, designs)).toEqual([
+      { n: "Ceilândia", u: "DF", s: "ceilandia", m: 3 },
+      { n: "Taguatinga", u: "DF", s: "taguatinga", m: 2 },
+    ]);
+    // Between the two lists every place with designs appears once: nothing is lost, nothing twice.
+    const naMapa = pontosDoMapa(places, centroids, designs).map((p) => p.s);
+    expect([...naMapa, ...lugaresSemPonto(places, centroids, designs).map((p) => p.s)].sort()).toEqual(["ceilandia", "com-ponto", "taguatinga"]);
+  });
+
+  test("is sorted by state, then name (pt-BR), so the cached answer is stable", () => {
+    const places = [lugar("9", "Sobradinho", "DF", "sobradinho"), lugar("8", "Águas Claras", "DF", "aguas-claras"), lugar("7", "Boa Esperança do Norte", "MT", "boa-esperanca-do-norte")];
+    expect(lugaresSemPonto(places, centroids, () => 3).map((p) => p.s)).toEqual(["aguas-claras", "sobradinho", "boa-esperanca-do-norte"]);
   });
 });
 
@@ -120,7 +141,7 @@ describe("the vendored MapLibre worker", () => {
 
 describe("buscar (the map's city search)", () => {
   const ponto = (n: string, u: string, d?: number): MapaPonto => ({ n, u, s: n.toLowerCase().replace(/\s+/g, "-"), la: 0, lo: 0, m: 6, ...(d ? { d } : {}) });
-  const indice = indexar([
+  const cidades = [
     ponto("Arroio Grande", "RS"),
     ponto("Gramado", "RS", 2),
     ponto("Gramado Xavier", "RS"),
@@ -130,7 +151,8 @@ describe("buscar (the map's city search)", () => {
     ponto("Santa Maria", "SC"),
     ponto("Porto Alegre", "RS", 1),
     ponto("Porto União", "SC"),
-  ]);
+  ];
+  const indice = indexar(cidades);
   const nomes = (texto: string, max?: number) => buscar(indice, texto, max).map((p) => `${p.n}/${p.u}`);
 
   test("ignores accents and case, so what people type without them still finds the city", () => {
@@ -151,6 +173,21 @@ describe("buscar (the map's city search)", () => {
   test("the showcase wins a tie (Porto Alegre, position 1, before Porto União), and the list is capped", () => {
     expect(nomes("porto")).toEqual(["Porto Alegre/RS", "Porto União/SC"]);
     expect(nomes("a", 3)).toHaveLength(3);
+  });
+
+  test("finds the places that have no dot (a Federal District administrative region) next to the cities, by the same rules", () => {
+    const semPonto: MapaSemPonto[] = [
+      { n: "Taguatinga", u: "DF", s: "taguatinga", m: 3 },
+      { n: "Santa Maria", u: "DF", s: "santa-maria", m: 3 },
+    ];
+    const todos = indexar<MapaPonto | MapaSemPonto>([...cidades, ...semPonto]);
+    const achar = (texto: string) => buscar(todos, texto).map((p) => `${p.n}/${p.u}`);
+    expect(achar("taguatinga")).toEqual(["Taguatinga/DF"]);
+    expect(achar("TAGUATINGA")).toEqual(["Taguatinga/DF"]);
+    // The state's initials tell the DF's Santa Maria from the other two, and "df" lists the DF's places.
+    expect(achar("santa maria")).toEqual(["Santa Maria/DF", "Santa Maria/RS", "Santa Maria/SC"]);
+    expect(achar("santa maria df")).toEqual(["Santa Maria/DF"]);
+    expect(achar("df")).toEqual(["Santa Maria/DF", "Taguatinga/DF"]);
   });
 
   test("an empty or blank query finds nothing, and so does a name that is not there", () => {

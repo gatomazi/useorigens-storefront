@@ -5,7 +5,7 @@ import type { CityJourneyData } from "@/lib/catalog/city-journey";
 import { minhaCidadeHref } from "@/lib/catalog/city-finder-shared";
 import { formatPrice, numberPt, pluralCidades } from "@/lib/format";
 import { REGIONS, type RegionSlug } from "@/lib/geo/regions";
-import type { MapaPonto } from "@/lib/mapa/pontos";
+import type { MapaPonto, MapaSemPonto } from "@/lib/mapa/pontos";
 import { regiaoDaUf } from "@/lib/mapa/regioes";
 import { regionThemeStyle } from "@/lib/theme/region-theme";
 import { BuscaCidade } from "./BuscaCidade";
@@ -24,7 +24,7 @@ type Props = {
   dados: DadosMapa | null;
   sel: Selecao | null;
   jornada: EstadoJornada;
-  onCidade: (ponto: MapaPonto) => void;
+  onCidade: (lugar: MapaPonto | MapaSemPonto) => void;
   onFechar: () => void;
   /** Back to the whole map, or to one region of it. */
   onRegiao: (regiao?: RegionSlug) => void;
@@ -55,7 +55,7 @@ export function Painel({ regioes, dados, sel, jornada, onCidade, onFechar, onReg
           </button>
         )}
       </div>
-      {dados && <BuscaCidade regiaoPadrao={regioes[0]} cidades={dados.cidades} onEscolher={onCidade} />}
+      {dados && <BuscaCidade regiaoPadrao={regioes[0]} cidades={dados.cidades} semPonto={dados.semPonto} onEscolher={onCidade} />}
       {!dados ? null : sel === null ? (
         <Inicio dados={dados} regioes={regioes} onRegiao={onRegiao} rotuloTudo={rotuloTudo} onTudo={verTudo} />
       ) : sel.tipo === "uf" ? (

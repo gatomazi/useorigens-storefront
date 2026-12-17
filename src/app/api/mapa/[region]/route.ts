@@ -5,7 +5,7 @@ import type { CentroidRow } from "@/lib/geo/centroids";
 import { localitiesOfRegion } from "@/lib/geo/localities";
 import { isRegionSlug } from "@/lib/geo/regions";
 import { mapaAtivo } from "@/lib/mapa/flag";
-import { pontosDoMapa, type MapaPontos } from "@/lib/mapa/pontos";
+import { lugaresSemPonto, pontosDoMapa, type MapaPontos } from "@/lib/mapa/pontos";
 import { isRegionLaunched } from "@/lib/regions/launched";
 import { SHOWCASE } from "@/lib/site";
 
@@ -37,15 +37,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ reg
     const key = `${uf.toUpperCase()}:${slug}`;
     if (!featured.has(key)) featured.set(key, featured.size + 1);
   }
+  const places = localitiesOfRegion(region).filter((place) => covered.has(place.id));
+  const centroidTable = centroids.municipios as unknown as Record<string, CentroidRow>;
+  const designCount = (id: string) => catalog.cityFamilies(id).length;
   const body: MapaPontos = {
     v: 1,
     region,
-    cities: pontosDoMapa(
-      localitiesOfRegion(region).filter((place) => covered.has(place.id)),
-      centroids.municipios as unknown as Record<string, CentroidRow>,
-      (id) => catalog.cityFamilies(id).length,
-      featured,
-    ),
+    cities: pontosDoMapa(places, centroidTable, designCount, featured),
+    // The Federal District's administrative regions and the like: no dot, but the search finds them.
+    sp: lugaresSemPonto(places, centroidTable, designCount),
   };
   return Response.json(body, { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" } });
 }

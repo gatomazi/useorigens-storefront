@@ -4,14 +4,15 @@ import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { minhaCidadeHref } from "@/lib/catalog/city-finder-shared";
 import type { RegionSlug } from "@/lib/geo/regions";
 import { buscar, indexar } from "@/lib/mapa/busca";
-import type { MapaPonto } from "@/lib/mapa/pontos";
+import type { MapaPonto, MapaSemPonto } from "@/lib/mapa/pontos";
 import styles from "./mapa.module.css";
 
 /**
  * Search by city name, across every region on the map (the matching is src/lib/mapa/busca.ts; `regiaoPadrao` is only where "Quero minha cidade" opens). Picking one is the same as tapping its dot: the panel opens on it and the map
- * zooms to it (`onEscolher`). A combobox: arrows move, Enter picks, Escape closes.
+ * zooms to it (`onEscolher`). A combobox: arrows move, Enter picks, Escape closes. It also lists the places that have designs but no dot on the map
+ * (`semPonto`: the Federal District's administrative regions); picking one frames its state.
  */
-export function BuscaCidade({ regiaoPadrao, cidades, onEscolher }: { regiaoPadrao: RegionSlug; cidades: readonly MapaPonto[]; onEscolher: (p: MapaPonto) => void }) {
+export function BuscaCidade({ regiaoPadrao, cidades, semPonto, onEscolher }: { regiaoPadrao: RegionSlug; cidades: readonly MapaPonto[]; semPonto: readonly MapaSemPonto[]; onEscolher: (p: MapaPonto | MapaSemPonto) => void }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [texto, setTexto] = useState("");
@@ -19,14 +20,14 @@ export function BuscaCidade({ regiaoPadrao, cidades, onEscolher }: { regiaoPadra
   const [ativo, setAtivo] = useState(0);
   const [focado, setFocado] = useState(false);
 
-  const indice = useMemo(() => indexar(cidades), [cidades]);
+  const indice = useMemo(() => indexar<MapaPonto | MapaSemPonto>([...cidades, ...semPonto]), [cidades, semPonto]);
   const resultados = useMemo(() => buscar(indice, texto), [indice, texto]);
   const q = texto.trim();
 
   const lista = aberto && q !== "";
   const idOpcao = (i: number) => `${id}-opcao-${i}`;
 
-  const escolher = (p: MapaPonto) => {
+  const escolher = (p: MapaPonto | MapaSemPonto) => {
     setTexto("");
     setAberto(false);
     setAtivo(0);

@@ -105,6 +105,41 @@ test.describe("mapa das origens: Sul, Norte e Centro-Oeste juntos", () => {
     await expect(painel(page).getByRole("link", { name: "Ver tudo de Goiânia" })).toHaveAttribute("href", "/centro-oeste/go/goiania");
   });
 
+  test("a Federal District administrative region has no dot but the search finds it: the camera frames the DF, its outline marks it and its designs load", async ({ page }) => {
+    await abrir(page);
+    await busca(page).fill("ceilandia"); // no accent, like people type it
+    const resposta = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/cidades/centro-oeste/df/ceilandia");
+    await page.getByRole("option", { name: /Ceilândia/ }).click();
+    expect((await resposta).status()).toBe(200);
+    await parado(page);
+    await expect(painel(page).getByRole("heading", { name: /Ceilândia/ })).toBeVisible();
+    await expect(painel(page)).toContainText("Região Administrativa");
+    await expect(painel(page).getByRole("link", { name: "Ver tudo de Ceilândia" })).toHaveAttribute("href", "/centro-oeste/df/ceilandia");
+    expect(await corDaRegiao(page)).toBe(REGION_THEME["centro-oeste"].primary);
+    // The DF (0.5 square degrees) framed like a city, not closer; the Distrito Federal's own outline is what lights up, since no dot does.
+    const z = await zoom(page);
+    expect(z).toBeGreaterThan(7.5);
+    expect(z).toBeLessThanOrEqual(8.45);
+    const contornos = await page.evaluate(() => window.__mapa!.queryRenderedFeatures({ layers: ["uf-selecao-centro-oeste"] }).map((f) => String(f.properties.uf)));
+    expect(new Set(contornos)).toEqual(new Set(["DF"]));
+    // ... and a search that finds a place is no longer "nothing here".
+    await busca(page).fill("taguatinga");
+    // (There is a Taguatinga in Tocantins too: the list tells them apart by the state.)
+    await expect(page.getByRole("option", { name: "Taguatinga DF" })).toBeVisible();
+    await expect(page.getByRole("option", { name: "Taguatinga TO" })).toBeVisible();
+  });
+
+  test("the one municipality without a position (Boa Esperança do Norte, MT) is found too, and the camera frames its state", async ({ page }) => {
+    await abrir(page);
+    await busca(page).fill("boa esperanca do norte");
+    await page.getByRole("option", { name: /Boa Esperança do Norte/ }).click();
+    await parado(page);
+    await expect(painel(page).getByRole("heading", { name: /Boa Esperança do Norte/ })).toBeVisible();
+    const z = await zoom(page);
+    expect(z).toBeGreaterThanOrEqual(4.9); // Mato Grosso, resting where its cities show
+    expect(foraDasFaixas(z)).toBe(true);
+  });
+
   test("a state the store does not cover (Bahia) still says so and points to \"Quero minha cidade\" in the first region", async ({ page }) => {
     await abrir(page);
     await tocarUf(page, "BA");
